@@ -1,11 +1,12 @@
-# 6e58802f - instructions for agents
-<One paragraph: what this project is and who it is for.>
+# stoke - instructions for agents
+Hot reload for iOS apps: an edit to a Swift file is swapped into the app running in the simulator with no rebuild.
+It is a Swift package and tooling project for iOS app developers. Status: design only, no code yet (see README.md).
 ## Layout
-- <folder>: <what lives there>
+- README.md: design summary, goals and third-party notices
+- LICENSES, NOTICE: license texts for adapted code
 ## Run and test
-- <how to run it>
-- <how to test it>
-- <how to run the quick check>
+- Nothing to run yet: no code exists.
+- Tests and the quick check come with the first code; add them to `.baseline/profile.json` then.
 <!-- baseline:start v2 - kept current by baseline -->
 ## Working rules
 - Find or create the issue first. Name the branch `<type>/<short-topic>`.
@@ -17,7 +18,7 @@
 - Write and fix tests by the test rules in `~/.baseline/rules/test-rules.md`.
 <!-- baseline:end -->
 ## Project rules
-<Rules that are true only in this project.>
+- Add no app code until the architecture document and the product requirements document exist.
 ## Maintaining this file
 Keep it for what almost every session here needs.
 Do not repeat the code or the personal rule file.
