@@ -105,7 +105,7 @@ The CLI launches the app with `simctl launch` and the variable `SIMCTL_CHILD_DYL
 The loader never links into an app, so the app's project, dependencies and shipping binary stay untouched (lab: a 40-line loader worked this way).
 
 **Drop folder.**
-The loader watches a folder in the app's simulator data area for new bundles named by generation number.
+The loader watches `drop/` in the session folder (section 4) for new bundles named by generation number.
 For each new bundle it:
 
 1. Loads it with `dlopen(RTLD_NOW | RTLD_LOCAL)`.
@@ -115,7 +115,7 @@ For each new bundle it:
 
 Lab: loading took 6.2 ms for the first bundle and 3.6 ms for the second.
 
-`RTLD_NOW` makes a bundle with an unresolved symbol fail at load, which becomes an error event.
+`RTLD_NOW` makes a bundle with an unresolved symbol fail at load, which the loader answers with a `rebuild` event naming the load error, so `wait` exits 2 as today's tool does.
 A failed load is never reported as reloaded.
 
 **Status pill.**
@@ -130,8 +130,10 @@ Design:
 | --- | --- | --- |
 | CLI to loader | `drop/` folder | one bundle per generation |
 | CLI to loader | `control.json`, watched by the loader | pill state the loader cannot know (compile error with a short message, rebuild needed with the reason), and a request to hide or show the pill, which `shot` uses |
-| CLI to loader | launch environment | the session folder path and the build's source id |
-| loader to CLI | `events.jsonl` | `ready` (with the source id the app runs), `pill-hidden`, `reloaded`, `failed`, `rebuild`, `compiling` |
+| CLI to loader | launch environment | the session folder path |
+| CLI to app bundle | `stoke-source-id` file, written into the built app after the hot build and before install | the build's source id, which the loader reads from the installed app |
+| loader to CLI | `events.jsonl` | `ready` (with the source id read from the installed app), `pill-hidden`, `reloaded`, and `rebuild` for a failed load |
+| CLI to `events.jsonl` | same file | `compiling`, `failed` (compile error) and `rebuild` (edit check refusal), written by the CLI |
 
 `start` and `relaunch` empty `drop/` before launching, so a relaunched loader never loads a bundle built against an older executable.
 
@@ -232,7 +234,7 @@ After 50 loads the CLI rebuilds and relaunches.
 A new hot build also resets the built-copy baseline for the edit check.
 The limit is HotReloadKit's; tune it from measurement.
 
-**Compile errors.** swiftc output is parsed into `file:line: message`, written as an error event, and answered as exit 1. The app keeps running the previous generation.
+**Compile errors.** swiftc output is parsed into `path:line:column: error: message`, written as a `failed` event with an `errors` field, and answered as exit 1. The app keeps running the previous generation.
 Inference: reported in about 1 s, since a good compile takes 0.63 s. Not measured.
 
 **Lab totals.**
@@ -270,7 +272,8 @@ New fields: `generation`, `sourceId` and, on `failed`, `errors` (the CLI compile
 
 **Stale check.**
 Design, from simless (Apache-2.0).
-Each hot build records a source id derived from the files it built. `wait` compares the `sourceId` in the `ready` event, taken from the launch environment, with the files on disk, and exits 3 with a warning when the app runs older code than the files.
+Each hot build records a source id derived from the files it built.
+The CLI writes it into the built app as `stoke-source-id`, and the loader reads it from the installed app and reports it in the `ready` event. `wait` compares that `sourceId` with the files on disk, and exits 3 with a warning when the app runs older code than the files.
 This catches a watcher that died, an edit made before `start`, and a relaunch from an old build.
 
 ## 9. Screen text tree and layout checks
@@ -339,7 +342,7 @@ An app with no code yet pins it when it has some.
 - End to end on a simulator against a small SwiftUI test app kept in this repository:
   - value edit and added modifier answer 0, with pictures
   - stored-property edit answers 2
-  - compile error answers 1 with `file:line`
+  - compile error answers 1 with `path:line:column: error: message`
   - second generation loads on the first
   - the 50th load triggers the fresh rebuild
 - A build check: normal Debug and Release builds of the test app carry none of the hot flags, the loader or the hook.

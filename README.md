@@ -6,7 +6,7 @@ Status: design only. This repository holds no code yet. The [architecture docume
 
 ## Why
 
-In a lab run on a real app (Xcode 27.2, iPhone simulator), an edit that added a fade showed on screen in 2.5 s with no rebuild. InjectionLite needed 16.7 s for the same edit, because it falls back to a full rebuild, install and relaunch when an edit adds a modifier. Value edits are close to equal (about 2.7 s), so the gain is in structural view edits.
+In a lab run on a real app (Xcode 27.2, iPhone simulator), an edit that added a fade showed on screen in 2.5 s with no rebuild. InjectionLite needed 16.7 s for the same edit, because it falls back to a full rebuild, install and relaunch when an edit adds a modifier. InjectionLite answered a value edit at 2.7 s and stoke loaded a second edit in 0.7 s, so the largest gain is in structural view edits.
 
 ## Design summary
 
