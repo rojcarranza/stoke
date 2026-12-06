@@ -333,9 +333,6 @@ Everything else lives in stoke.
 The loader, the CLI, the edit check, the event format, and the exit codes.
 Apps never copy them.
 
-Rollout order: the lab app first, replacing its current tool, then other apps.
-An app with no code yet pins it when it has some.
-
 ## 11. Testing
 
 - Unit tests of the edit check: one per allowed and one per refused kind, from real Swift fixtures.
