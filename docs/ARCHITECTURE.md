@@ -6,7 +6,7 @@ This document says how stoke will work, which parts a lab run has already shown,
 
 Labels used below:
 
-- **Lab** - ran on a real app (PraiseLineup, Xcode 27.2, Swift 6.4.2, iPhone 18 Pro simulator on iOS 27.0).
+- **Lab** - ran on a real app (a real SwiftUI app, Xcode 27.2, Swift 6.4.2, iPhone 18 Pro simulator on iOS 27.0).
 - **Design** - decided here, not built, not run.
 - **Inference** - expected from lab numbers, not measured.
 
@@ -82,12 +82,12 @@ The flags are passed on the `xcodebuild` command line.
 | `OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -enable-implicit-dynamic -Xfrontend -enable-private-imports'` | `-enable-implicit-dynamic` makes every function and computed property replaceable. `-enable-private-imports` lets the replacement file reach `private` and `fileprivate` members of the original file. |
 | `OTHER_LDFLAGS='$(inherited) -Xlinker -export_dynamic'` | Exports the app's symbols so a loaded bundle can bind to them. |
 | `SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) <app condition>'` | The app's own one-line hook (section 5) compiles only here. |
-| no compilation cache | Design. PraiseLineup's current tool turns the cache off because the build log then holds `llvmcas://` references that InjectionLite cannot read. stoke does not read that log, so whether it needs this setting is open until the engine is built. |
+| no compilation cache | Design. The lab app's current tool turns the cache off because the build log then holds `llvmcas://` references that InjectionLite cannot read. stoke does not read that log, so whether it needs this setting is open until the engine is built. |
 
 `$(inherited)` keeps the app's own flags.
 Flags passed bare would replace them.
 
-Lab: PraiseLineup built and ran with these flags, project file untouched.
+Lab: the app built and ran with these flags, project file untouched.
 
 Cost: every function is dynamic and every `some View` is type-erased in the hot build.
 It may run slower and animations may differ slightly from a normal build.
@@ -147,7 +147,7 @@ The notification name comes from the settings file.
 
 The root redraw is the cheapest way to make replaced bodies show without lines in each view.
 Its cost is that it resets sheets and scroll.
-This was chosen over per-view hooks in PraiseLineup's earlier plan and is kept.
+An earlier plan for the lab app chose it over per-view hooks, and stoke keeps that choice.
 
 ## 6. Edit check
 
@@ -189,15 +189,15 @@ For each accepted edit the CLI writes a replacement file, compiles it and links 
 Design, shaped by the lab's hand-written files:
 
 ```swift
-@_private(sourceFile: "MyPartTiles.swift") import PraiseLineup
+@_private(sourceFile: "MyView.swift") import MyApp
 import SwiftUI            // the original file's imports, copied
 
-extension MyPartTiles {
+extension MyView {
     @_dynamicReplacement(for: body)
     var stoke_body: some View { /* edited body */ }
 
     @_dynamicReplacement(for: tile(_:selected:))
-    private func stoke_tile(_ p: Part, selected: Bool) -> some View { /* edited */ }
+    private func stoke_tile(_ p: Item, selected: Bool) -> some View { /* edited */ }
 }
 ```
 
@@ -241,7 +241,7 @@ Second edit: 0.71 s.
 
 ## 8. Commands, events and exit codes
 
-Commands. `start`, `wait`, `shot` and `stop` keep the behavior of PraiseLineup's current tool (`hot_reload.sh` and `hot_reload_wait.py`) so callers do not change. `tree` is new.
+Commands. `start`, `wait`, `shot` and `stop` keep the behavior of the lab app's current tool (`hot_reload.sh` and `hot_reload_wait.py`) so callers do not change. `tree` is new.
 
 | Command | Does |
 | --- | --- |
@@ -304,11 +304,11 @@ Design.
 {
   "stoke": "1.0.0",
   "checksum": "sha256:<digest of the release binary>",
-  "scheme": "PraiseLineup",
-  "bundleId": "com.example.praiselineup",
-  "module": "PraiseLineup",
-  "compileCondition": "PL_HOT_RELOAD",
-  "redrawNotification": "PLHotReloadRedraw"
+  "scheme": "MyApp",
+  "bundleId": "com.example.myapp",
+  "module": "MyApp",
+  "compileCondition": "APP_HOT_RELOAD",
+  "redrawNotification": "AppHotReloadRedraw"
 }
 ```
 
@@ -330,8 +330,8 @@ Everything else lives in stoke.
 The loader, the CLI, the edit check, the event format, and the exit codes.
 Apps never copy them.
 
-Rollout order: PraiseLineup first (replacing InjectionLite), then Loont.
-Purity Armor pins it once it has app code.
+Rollout order: the lab app first, replacing its current tool, then other apps.
+An app with no code yet pins it when it has some.
 
 ## 11. Testing
 
@@ -400,7 +400,7 @@ For each: what was chosen, what was left, and why.
    Chosen: root redraw.
    Keeps views clean.
    Cost: sheets close, scroll resets.
-   Left: per-view hooks, roughly 220 lines in PraiseLineup.
+   Left: per-view hooks, roughly one added line in each of about 220 views in the lab app.
 6. **Text tree for agents, versus JSON or screenshots.**
    Chosen: compact text lines, with JSON lines only for check findings.
    Smaller for agents, readable by humans.
@@ -421,6 +421,6 @@ SwiftReload has no license, so only its idea (SwiftPM apps only) is noted.
 
 ## 15. Not yet tried
 
-The lab did not try: the SwiftSyntax edit check itself, a stored-property edit, a large view file, model code outside views, the iPad, or an iOS 17 target (Loont).
+The lab did not try: the SwiftSyntax edit check itself, a stored-property edit, a large view file, model code outside views, the iPad, or an older iOS target such as iOS 17.
 Each is a test in section 11 before the first release.
 Also unmeasured: a compile error's report time, and the cost of the hot build's type erasure and dynamic calls.
