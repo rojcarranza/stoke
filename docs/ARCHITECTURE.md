@@ -6,7 +6,7 @@ This document says how stoke will work, which parts a lab run has already shown,
 
 Labels used below:
 
-- **Lab** - ran on a real app (a real SwiftUI app, Xcode 27.2, Swift 6.4.2, iPhone 18 Pro simulator on iOS 27.0).
+- **Lab** - ran on a real SwiftUI app (Xcode 27.2, Swift 6.4.2, iPhone 18 Pro simulator on iOS 27.0).
 - **Design** - decided here, not built, not run.
 - **Inference** - expected from lab numbers, not measured.
 
