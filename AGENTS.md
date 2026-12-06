@@ -1,8 +1,10 @@
 # stoke - instructions for agents
 Hot reload for iOS apps: an edit to a Swift file is swapped into the app running in the simulator with no rebuild.
-It is a Swift package and tooling project for iOS app developers. Status: design only, no code yet (see README.md).
+It is a Swift package and tooling project for iOS app developers.
+Status: design only, no code yet (see README.md).
 ## Layout
 - README.md: design summary, goals and third-party notices
+- docs/ARCHITECTURE.md: how the loader, edit check, compile and link, text tree and release pin fit
 - LICENSES, NOTICE: license texts for adapted code
 ## Run and test
 - Nothing to run yet: no code exists.
