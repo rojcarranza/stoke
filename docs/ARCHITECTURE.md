@@ -36,26 +36,31 @@ It changes nothing an app's users see: it is never part of a Release build.
 
 ## 2. Parts
 
+```mermaid
+flowchart TD
+    source["Swift file saved"] -- watched --> check
+    settings[".stoke.json in the app repo"] --> check
+
+    subgraph cli["stoke CLI on the Mac"]
+        check{"Edit check"}
+        check -- allowed --> write["Replacement file<br/>@_dynamicReplacement"]
+        write --> build["swiftc, then clang -bundle"]
+    end
+
+    build -- linked --> drop["drop/gen-N.bundle"]
+    check -- refused --> refused["rebuild event, exit 2"]
+    build -- compile error --> failed["failed event, exit 1"]
+
+    loader["Loader inside the simulator app"]
+    loader -- redraw notification --> hook["App hook redraws the root"]
+
+    drop -- dlopen --> loader
+    loader -- loaded --> reloaded["reloaded event, exit 0"]
+    loader -- load fails --> loadfail["rebuild event, exit 2"]
 ```
- app repo                         stoke                          simulator
- --------                         -----                          ---------
- .stoke.json  --- pinned ---->  stoke CLI (Swift, SwiftSyntax)
- (settings)                       |  start / relaunch / wait / tree / shot / stop
-                                  |
-   Swift file saved  --watch-->   edit check  --refused--> exit 2 (before compiling)
-                                  |  allowed
-                                  v
-                                  replacement file (@_dynamicReplacement)
-                                  |  swiftc -emit-object, clang -bundle
-                                  v
-                                  gen-N.bundle  --written to-->  drop folder
-                                                                    |
-                                  loader (Objective-C dylib,  <-----+  watches it
-                                  inserted into the app)
-                                    dlopen -> redraw notification -> events.jsonl
-                                                                    |
-                                  wait / tree read  <---------------+
-```
+
+Every event is one line in `events.jsonl`, which `wait` turns into its exit code.
+The CLI also tells the loader what the status pill shows through `control.json` (section 4).
 
 | Part | Language | Runs where | Job |
 | --- | --- | --- | --- |
