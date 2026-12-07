@@ -3,9 +3,9 @@ Hot reload for iOS apps: an edit to a Swift file is swapped into the app running
 It is a Swift package and tooling project for iOS app developers.
 Status: design only, no code yet (see README.md).
 ## Layout
-- README.md: design summary, goals and third-party notices
+- README.md: design summary and goals
 - docs/ARCHITECTURE.md: how the loader, edit check, compile and link, text tree and release pin fit
-- LICENSES, NOTICE: license texts for adapted code
+- LICENSE: Apache License 2.0
 ## Run and test
 - Nothing to run yet: no code exists.
 - Tests and the quick check come with the first code; add them to `.baseline/profile.json` then.

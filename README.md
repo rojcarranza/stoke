@@ -27,14 +27,3 @@ Risk: `@_dynamicReplacement`, `@_private` imports and the two frontend flags are
 stoke is licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
 
 Apache-2.0 was chosen because stoke adapts code from an MIT project and an Apache-2.0 project, and it carries both cleanly, with an explicit patent grant.
-
-## Third-party notices
-
-stoke will adapt code from these projects. Their license texts are in [LICENSES](LICENSES) and [NOTICE](NOTICE).
-
-| Project | License | Used for |
-| --- | --- | --- |
-| [HotReloadKit](https://github.com/erzailham/hotreloadkit) | MIT | the edit check (replacement planning) |
-| [simless](https://github.com/abacusai/simless) | Apache-2.0 | the screen text tree and stale check |
-
-Also studied, with no code taken: InjectionLite, InjectionNext, Inject and HotSwiftUI.

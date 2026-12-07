@@ -159,7 +159,7 @@ An earlier plan for the lab app chose it over per-view hooks, and stoke keeps th
 ## 6. Edit check
 
 Runs in the CLI before any compile.
-Design, ported from HotReloadKit's replacement planner (MIT, see NOTICE).
+Design, ported from HotReloadKit's replacement planner (MIT).
 
 The CLI keeps a copy of each source file **as built**.
 On save it parses both the built copy and the edited file with SwiftSyntax and compares them declaration by declaration.
@@ -413,18 +413,7 @@ For each: what was chosen, what was left, and why.
 7. **Settings file and a thin script per app, versus a global install.**
    Chosen: per-app exact pin, so every app moves on its own schedule.
 
-## 14. Third-party code
-
-Adapted code keeps its notices in `NOTICE` and `LICENSES`:
-
-- HotReloadKit, MIT: the edit check and the 50-load rebuild limit.
-- simless, Apache-2.0: the text tree, the layout checks and the stale check.
-
-InjectionLite, InjectionNext, Inject, HotSwiftUI and SwiftReload were studied.
-No code is taken from them.
-SwiftReload has no license, so only its idea (SwiftPM apps only) is noted.
-
-## 15. Not yet tried
+## 14. Not yet tried
 
 The lab did not try: the SwiftSyntax edit check itself, a stored-property edit, a large view file, model code outside views, the iPad, or an older iOS target such as iOS 17.
 Each is a test in section 11 before the first release.
