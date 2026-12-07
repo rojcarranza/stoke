@@ -175,7 +175,7 @@ On save it parses both the built copy and the edited file with SwiftSyntax and c
 | Top-level code | exit 2 |
 | File not in the built set | exit 2 |
 
-Every refusal names the declaration and the reason, before compiling.
+Every refusal names the declaration (or the file) and the reason, before compiling.
 Refusing early is why "rebuild needed" answers in under a second (lab with InjectionLite: 0.92 s, though stoke's check is not built yet).
 
 The check is conservative on purpose.
@@ -265,7 +265,7 @@ Exit codes of `wait`:
 | --- | --- |
 | 0 | reloaded: the bundle loaded and the loader confirmed it |
 | 1 | compile error, printed as `path:line:column: error: message` |
-| 2 | rebuild needed, with the declaration and reason |
+| 2 | rebuild needed, with the declaration or file and the reason, or the load error |
 | 3 | stale, or nothing came back in time; prints a hint |
 
 **Rule: an exit code never claims a reload that did not happen.**
@@ -350,6 +350,7 @@ Apps never copy them.
 - A build check: normal Debug and Release builds of the test app carry none of the hot flags, the loader or the hook.
 - Screen-tree fixtures, once built.
 
+The [product requirements](PRD.md#61-engine) hold the full list of what the first release must show.
 Tests assert behavior of the CLI and the app.
 A pass at exit 0 requires the picture to show the edit.
 
@@ -416,5 +417,5 @@ For each: what was chosen, what was left, and why.
 ## 14. Not yet tried
 
 The lab did not try: the SwiftSyntax edit check itself, a stored-property edit, a large view file, model code outside views, the iPad, or an older iOS target such as iOS 17.
-Each is a test in section 11 before the first release.
+Each needs a result before the first release, as the [product requirements](PRD.md#61-engine) list.
 Also unmeasured: a compile error's report time, and the cost of the hot build's type erasure and dynamic calls.

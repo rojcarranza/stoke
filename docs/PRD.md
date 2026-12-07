@@ -42,7 +42,7 @@ Each is timed from the save of the file to the exit of `wait`, on the repository
 | --- | --- | --- |
 | First edit after `start` | 6 s or less | 4.7 s to compile and link cold, 2.48 s to loaded when warm |
 | Later edit | 2 s or less | 0.71 s |
-| Edit that needs a rebuild (exit 2) | 1 s or less | not measured, the edit check is not built |
+| Edit the check refuses (exit 2) | 1 s or less | not measured, the edit check is not built |
 | Compile error (exit 1) | 3 s or less | not measured |
 
 The lab times leave out the time to notice the save and to check the edit.
@@ -60,8 +60,9 @@ The lab times leave out the time to notice the save and to check the edit.
 | A generic type or generic function, or top-level code | exit 2 |
 | A file that was not part of the hot build | exit 2 |
 | Code that does not compile | exit 1: `path:line:column: error: message` |
+| A change that compiles but fails to load | exit 2, with the load error |
 
-Every exit 2 names the declaration and the reason.
+Every exit 2 says why: a refused edit names the declaration or file and the reason, and a failed load gives the load error.
 When stoke is unsure whether an edit can be replaced correctly, it answers exit 2.
 
 A reload redraws the app from its root, so open sheets close and scroll positions reset.
@@ -110,10 +111,11 @@ The hot build, loader, command-line tool and edit check.
   - an edit to a `private` function of a view answers 0
   - a second edit loads on top of the first
   - a stored-property edit answers 2 and names the property
+  - a bundle that compiles but fails to load answers 2 with the load error, and the app keeps running the last good code
   - a compile error answers 1 with `path:line:column: error: message`, and the app keeps running the last good code
   - an app running older code than the files on disk answers 3
   - the 50th load triggers a fresh rebuild and relaunch
-- The edit check has one unit test for each allowed kind and each refused kind in section 4.
+- The edit check has one unit test for each kind of edit it allows or refuses in section 4.
 - Cases the lab did not try each have a result written down: a large view file (over 400 lines), model code outside views, an iPad simulator, and an app that targets iOS 17.
   Each either works or answers exit 2 or 1.
   None answers 0 without the change on screen.
@@ -151,6 +153,8 @@ It has InjectionLite today.
 ### 6.4 Second app pins stoke
 
 The second app targets iOS 17 and Swift 6.0, and has no hot reload today.
+This piece starts only once a release answers 0 for a value edit and an added modifier on an app that targets iOS 17.
+If the engine answered 1 or 2 there, the engine is fixed first, and both apps pin the release that has the fix.
 
 - It has a `.stoke.json` that pins the same release as the first app, and the same thin launcher.
 - It has the redraw hook under its own compile condition.
