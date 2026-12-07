@@ -2,7 +2,7 @@
 
 Hot reload for iOS apps. Edit a Swift file, and the changed code is swapped into the app already running in the simulator, with no rebuild.
 
-Status: design only. This repository holds no code yet. The [architecture document](docs/ARCHITECTURE.md) is written. The product requirements document comes next, then the engine.
+Status: design only. This repository holds no code yet. The [architecture document](docs/ARCHITECTURE.md) and the [product requirements](docs/PRD.md) are written. The engine comes next.
 
 ## Why
 

@@ -1,0 +1,186 @@
+# stoke product requirements
+
+Status: requirements for a tool that is not built yet.
+No engine code exists.
+This document says who stoke is for, what it must do and how to tell each piece is done.
+How it works is in the [architecture document](ARCHITECTURE.md).
+If the two disagree about behavior, fix both in the same change.
+
+## 1. Problem
+
+Changing how an iOS screen looks means waiting for a rebuild, install and relaunch to see each try.
+In a lab run on a real SwiftUI app, that took 16.7 s.
+InjectionLite, the hot reload tool that app has today, showed a height edit in 2.7 s, but sent an added fade to the full rebuild.
+That app's agents also left it unused: none of the 37 agent sessions that built or tested the app after the tool arrived ran it.
+
+## 2. Who it serves
+
+| Who | Needs |
+| --- | --- |
+| Coding agents changing a SwiftUI screen | commands with exit codes that say what happened, text output they can read in one pass, and a screenshot on demand |
+| The developer who owns the apps | to see an edit on the simulator in seconds, and to know at a glance which state the running app is in |
+
+Both work on a simulator, from a working copy of an app that pins one stoke release.
+
+stoke is developer tooling.
+The people who use an app never see it.
+
+## 3. Goals
+
+1. A view edit is on screen seconds after the save, with no rebuild, install or relaunch.
+2. Structural view edits, such as an added modifier, reload live, not only changed numbers, colors and text.
+3. No exit code ever claims a reload that did not happen.
+4. Agents use it: a task that changes how a screen looks iterates in a hot session before it runs the app's UI tests.
+5. An app's normal Debug and Release builds are unchanged.
+
+### Time targets
+
+These are targets, not measurements.
+Each is timed from the save of the file to the exit of `wait`, on the repository's test app, on the development Mac.
+
+| Case | Target | Lab, timed from compile start |
+| --- | --- | --- |
+| First edit after `start` | 6 s or less | 4.7 s to compile and link cold, 2.48 s to loaded when warm |
+| Later edit | 2 s or less | 0.71 s |
+| Edit that needs a rebuild (exit 2) | 1 s or less | not measured, the edit check is not built |
+| Compile error (exit 1) | 3 s or less | not measured |
+
+The lab times leave out the time to notice the save and to check the edit.
+
+## 4. What it reloads
+
+| Edit to a Swift file | Result |
+| --- | --- |
+| A number, color or text inside a view body | reloads live |
+| A modifier added to or removed from a view | reloads live |
+| The body of a function or computed property on a non-generic top-level type, `private` ones included | reloads live |
+| A stored property added, removed or changed | exit 2: rebuild needed |
+| A member added or removed, or a signature changed | exit 2 |
+| A new type, nested type or enum case | exit 2 |
+| A generic type or generic function, or top-level code | exit 2 |
+| A file that was not part of the hot build | exit 2 |
+| Code that does not compile | exit 1: `path:line:column: error: message` |
+
+Every exit 2 names the declaration and the reason.
+When stoke is unsure whether an edit can be replaced correctly, it answers exit 2.
+
+A reload redraws the app from its root, so open sheets close and scroll positions reset.
+
+## 5. How a screen task uses it
+
+```mermaid
+flowchart TD
+    start["stoke start"] --> edit["Edit a Swift file"]
+    edit --> wait["stoke wait"]
+    wait -- "0: reloaded" --> look["Look: shot or tree"]
+    look -- "not right yet" --> edit
+    wait -- "1: compile error" --> edit
+    wait -- "2: rebuild needed" --> start
+    wait -- "3: stale or no answer" --> start
+    look -- "right" --> stop["stoke stop"]
+    stop --> suite["UI tests on a normal build"]
+```
+
+The hot session is for iterating.
+UI tests and pictures that count as evidence come from a normal build.
+
+## 6. Features and when each is done
+
+Four pieces ship in this order.
+Each starts when the one before it has merged.
+
+```mermaid
+flowchart LR
+    engine["Engine<br/>first tagged release"] --> tree["Screen tree<br/>next release"]
+    tree --> first["First app<br/>switches to stoke"]
+    first --> second["Second app<br/>pins stoke"]
+```
+
+A check is done only when someone ran it and kept the output or picture that shows it.
+A pass at exit 0 also needs a picture that shows the edit.
+
+### 6.1 Engine
+
+The hot build, loader, command-line tool and edit check.
+
+- `start`, `relaunch`, `wait`, `shot` and `stop` behave as the [architecture document](ARCHITECTURE.md#8-commands-events-and-exit-codes) describes, and `events.jsonl` records each step.
+- The status pill shows idle, reloaded with the generation, compile error or rebuild needed, and `shot` saves a screenshot without it.
+- On a small SwiftUI test app kept in this repository, on an iPhone simulator:
+  - a value edit and an added modifier each answer 0, with before and after pictures
+  - an edit to a `private` function of a view answers 0
+  - a second edit loads on top of the first
+  - a stored-property edit answers 2 and names the property
+  - a compile error answers 1 with `path:line:column: error: message`, and the app keeps running the last good code
+  - an app running older code than the files on disk answers 3
+  - the 50th load triggers a fresh rebuild and relaunch
+- The edit check has one unit test for each allowed kind and each refused kind in section 4.
+- Cases the lab did not try each have a result written down: a large view file (over 400 lines), model code outside views, an iPad simulator, and an app that targets iOS 17.
+  Each either works or answers exit 2 or 1.
+  None answers 0 without the change on screen.
+- The time targets in section 3 are measured and written down.
+  A missed target is fixed, or changed here with the measurement as the reason.
+- Normal Debug and Release builds of the test app carry none of the hot flags, the loader or the redraw hook.
+- Code copied or ported from another project keeps that project's copyright and license notice.
+- A first release is tagged, with a SHA-256 checksum an app can pin.
+
+### 6.2 Screen tree and layout checks
+
+- `tree` prints the current screen's accessibility elements, one line each: role, label, identifier and frame.
+- After a reload, `wait` can report, as one JSON line per finding with the element and its frame:
+  - a tap target under 44 pt
+  - a control with no accessibility label
+  - overlapping controls
+- The test app has a fixture screen for each of the three faults and one screen with none.
+  Each fault screen reports its fault, and the clean screen reports nothing.
+- A release that includes both is tagged.
+
+### 6.3 First app switches to stoke
+
+The first app is the one the lab ran on.
+It has InjectionLite today.
+
+- Its hot reload script is a thin launcher that fetches the exact release named in `.stoke.json` and refuses a binary whose checksum differs.
+- `.stoke.json` names the scheme, bundle id, module, compile condition and redraw notification.
+- InjectionLite, its dependency pins, the shim that loads it and its warm-up file are gone.
+  The redraw hook and its one line in the app stay.
+- The app's agent instructions tell a task that changes how a screen looks to iterate in a hot session before it runs the UI tests.
+  Its documents that describe hot reload say the same.
+- On one of its real screens: a value edit and an added modifier answer 0 with pictures, a stored-property edit answers 2, a compile error answers 1, and a second edit loads on the first.
+- Its normal Debug and Release builds carry none of the hot flags, the loader or the hook.
+
+### 6.4 Second app pins stoke
+
+The second app targets iOS 17 and Swift 6.0, and has no hot reload today.
+
+- It has a `.stoke.json` that pins the same release as the first app, and the same thin launcher.
+- It has the redraw hook under its own compile condition.
+- Its agent instructions carry the same rule for screen changes.
+- On one of its real screens: a value edit and an added modifier answer 0 with pictures, and a stored-property edit answers 2.
+- Its normal Debug and Release builds carry none of the hot flags, the loader or the hook.
+
+## 7. Success measure
+
+Two weeks after the first app switches, read the agent sessions on that app, as was done for InjectionLite.
+Count the sessions that changed how a screen looks, and how many of them ran a hot session.
+
+- Today: 0 of 37 sessions that built or tested the app used the existing tool.
+- Success: sessions that change a screen's look run a hot session as a matter of course, and a session that skips it says why.
+- If almost none use it, look again at whether stoke is worth keeping.
+
+## 8. Out of scope
+
+- Physical devices.
+- Release builds.
+- Keeping an open sheet or scroll position across a reload.
+- Running an app with no simulator.
+- Adding lines to each view.
+- A menu-bar app.
+- Support made for UIKit screens, macOS apps or other Apple platforms.
+- Replacing UI tests or their pictures with the screen tree.
+
+## 9. Risks
+
+stoke relies on Swift features that are not public, so an Xcode release could break it.
+A break stops hot reload, never an app's normal builds.
+Each app pins an exact release and moves when its owner chooses.
+The [architecture document](ARCHITECTURE.md#12-what-stoke-relies-on-and-what-breaks) lists each feature.
