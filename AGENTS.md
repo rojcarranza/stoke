@@ -4,6 +4,7 @@ It is a Swift package and tooling project for iOS app developers.
 Status: design only, no code yet (see README.md).
 ## Layout
 - README.md: design summary and goals
+- docs/PRD.md: who stoke serves, what it reloads, when each piece is done, what is out of scope
 - docs/ARCHITECTURE.md: how the loader, edit check, compile and link, text tree and release pin fit
 - LICENSE: Apache License 2.0
 ## Run and test
