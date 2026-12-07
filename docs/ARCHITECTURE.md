@@ -39,7 +39,7 @@ It changes nothing an app's users see: it is never part of a Release build.
 ```mermaid
 flowchart TD
     source["Swift file saved"] -- watched --> check
-    settings[".stoke.json in the app repo"] --> check
+    settings[".stoke.json in the app repo"] -- pins and configures --> cli
 
     subgraph cli["stoke CLI on the Mac"]
         check{"Edit check"}
