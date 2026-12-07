@@ -26,5 +26,7 @@ let package = Package(
             resources: [.embedInCode("Loader/StokeLoader.m")]
         ),
         .testTarget(name: "StokeCoreTests", dependencies: ["StokeCore"]),
+        // Runs the built `stoke` binary, which `swift test` builds with every other target.
+        .testTarget(name: "E2E"),
     ]
 )
