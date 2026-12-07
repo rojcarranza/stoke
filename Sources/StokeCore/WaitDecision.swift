@@ -1,0 +1,98 @@
+import CryptoKit
+import Foundation
+
+/// What `wait` answers for one file, from the events since the app last reported ready.
+public enum WaitAnswer: Equatable, Sendable {
+    /// Exit 0: the loader loaded a bundle with this version of the file and the screen redrew.
+    case reloaded(Event)
+    /// Exit 0: the app already runs this version of the file, so there was nothing to load.
+    case unchanged(String)
+    /// Exit 1: this version does not compile.
+    case compileError(Event)
+    /// Exit 2: the edit check refused this version, or its bundle failed to load.
+    case rebuild(Event)
+    /// Exit 3: the app does not run this session's build.
+    case stale(String)
+    /// No answer yet.
+    case pending
+}
+
+public enum WaitDecision {
+    /// - Parameters:
+    ///   - file: the file's absolute path, as events name it.
+    ///   - digest: SHA-256 of the file as it is on disk now.
+    ///   - builtDigest: SHA-256 of the file as the session's build compiled it.
+    ///   - sourceId: the source id of the session's build.
+    ///   - modified: the file's modification time, in seconds since 1970.
+    ///   - watcherRunning: whether the watcher that loads edits is alive.
+    public static func decide(
+        events: [Event], file: String, digest: String, builtDigest: String?, sourceId: String, modified: Double,
+        watcherRunning: Bool
+    ) -> WaitAnswer {
+        guard let readyIndex = events.lastIndex(where: { $0.event == "ready" }) else {
+            return events.contains { $0.event == "building" } ? .pending : .stale("the app never reported ready")
+        }
+        let ready = events[readyIndex]
+        let since = events[(readyIndex + 1)...]
+        // A fresh rebuild after the reload limit: the new build answers once it is ready.
+        let building = since.contains { $0.event == "building" }
+        if ready.sourceId != sourceId && !building {
+            return .stale(
+                "the app runs an older build (source id \(ready.sourceId ?? "none")) than this session built (\(sourceId))"
+            )
+        }
+        // The watcher starts on one version of a file at a time, in the order they were saved, so the app ends up
+        // running the version the watcher started on last. An earlier answer for the same text no longer holds once
+        // a later version replaced it, as when a file goes back to text an earlier generation loaded.
+        let fileEvents = Array(since.filter { $0.file == file })
+        if let index = fileEvents.lastIndex(where: startsVersion), fileEvents[index].digest == digest {
+            let started = fileEvents[index]
+            switch started.event {
+            case "unchanged": return .unchanged("the app already runs this version of \(file)")
+            case "rebuild": return .rebuild(started)
+            default:
+                let outcome = fileEvents[(index + 1)...].first { $0.generation == started.generation }
+                switch outcome?.event {
+                case "reloaded": return .reloaded(outcome!)
+                case "failed": return .compileError(outcome!)
+                case "rebuild": return .rebuild(outcome!)
+                default: break
+                }
+            }
+        }
+        if building { return .pending }
+        if digest == builtDigest && !since.contains(where: { $0.file == file }) {
+            return .unchanged("\(file) has not changed since the hot build")
+        }
+        if !watcherRunning {
+            return .stale("the watcher is not running, so no edit loads; the app runs older code than \(file)")
+        }
+        let handled = since.contains { $0.file == file && $0.digest == digest }
+        if !handled, let watching = since.last(where: { $0.event == "watching" }), modified <= watching.t {
+            return .stale("\(file) changed before the app launched, so the app runs an older version of it")
+        }
+        return .pending
+    }
+
+    /// The watcher writes one of these when it starts on a version of a file. A refused edit's `rebuild` has no
+    /// generation; a `rebuild` with one answers a compiled generation, from the linker or the loader.
+    static func startsVersion(_ event: Event) -> Bool {
+        event.event == "compiling" || event.event == "unchanged"
+            || (event.event == "rebuild" && event.generation == nil)
+    }
+}
+
+public func sha256Hex(_ data: Data) -> String {
+    SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+}
+
+/// Names the source a build compiled: one digest over every compiled file's path and content digest.
+public func sourceID(digests: [String: String]) -> String {
+    let lines = digests.keys.sorted().map { "\($0)\t\(digests[$0]!)\n" }.joined()
+    return String(sha256Hex(Data(lines.utf8)).prefix(16))
+}
+
+/// The error lines of compiler output, each `path:line:column: error: message`.
+public func compilerErrors(in output: String) -> [String] {
+    output.split(separator: "\n").map(String.init).filter { $0.contains(": error: ") || $0.hasPrefix("error: ") }
+}
