@@ -63,14 +63,20 @@ enum HotBuild {
                 continue
             }
             // A file saved while the build ran may have been compiled in either version, so its copy would not be
-            // what the app runs. Build again until no source changed after the build started.
+            // what the app runs. Build again until no source changed after the build started. Each file is read
+            // before that check, so a save between the check and the copy cannot pass for the text the build compiled.
+            var compiled: [String: Data] = [:]
+            for source in compile.sources where source.hasSuffix(".swift") {
+                compiled[source] = FileManager.default.contents(atPath: source)
+            }
             let changed = compile.sources.filter { modificationTime($0) >= started }
             if !changed.isEmpty {
                 guard attempt < 4 else { throw StokeError("sources keep changing during the hot build: \(changed)") }
                 say("\(changed.count) file(s) changed during the build; building again")
                 continue
             }
-            return try record(context, compile: compile, device: device, appArguments: appArguments)
+            return try record(
+                context, compile: compile, compiled: compiled, device: device, appArguments: appArguments)
         }
     }
 
@@ -98,9 +104,10 @@ enum HotBuild {
         var command: CompileCommand
     }
 
-    private static func record(_ context: Context, compile: CompileCommand, device: String, appArguments: [String])
-        throws -> SessionState
-    {
+    /// - Parameter compiled: each Swift source's text as the build compiled it.
+    private static func record(
+        _ context: Context, compile: CompileCommand, compiled: [String: Data], device: String, appArguments: [String]
+    ) throws -> SessionState {
         let paths = context.paths
         let products =
             "\(paths.derivedData)/Build/Products/\(context.settings.configuration ?? "Debug")-iphonesimulator"
@@ -109,8 +116,7 @@ enum HotBuild {
         try? FileManager.default.removeItem(atPath: paths.built)
         try FileManager.default.createDirectory(atPath: paths.built, withIntermediateDirectories: true)
         var digests: [String: String] = [:]
-        for source in compile.sources where source.hasSuffix(".swift") {
-            guard let data = FileManager.default.contents(atPath: source) else { continue }
+        for (source, data) in compiled {
             try data.write(to: URL(fileURLWithPath: paths.builtCopy(of: source)))
             digests[source] = sha256Hex(data)
         }
