@@ -6,6 +6,8 @@ enum Commands {
     /// watcher watches.
     static func start(_ context: Context, device requested: String?, appArguments: [String]) throws -> Int32 {
         stopWatcher(context)
+        // Each start begins a new log, so it stays as long as one session; `wait` reads only after the last ready.
+        try? FileManager.default.removeItem(atPath: context.paths.events)
         let device = try chooseDevice(requested)
         let state = try HotBuild.build(context, device: device, appArguments: appArguments)
         let warmUp = try GenerationBuilder(context: context, state: state).warmUp()
