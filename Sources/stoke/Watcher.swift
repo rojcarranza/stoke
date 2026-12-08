@@ -1,0 +1,158 @@
+import Foundation
+import StokeCore
+
+/// The background process `start` leaves running: it notices each saved file, checks the edit, compiles and links
+/// a generation, and drops it for the loader. It writes `compiling`, `failed`, `rebuild` (a refused edit or a link
+/// failure), `unchanged`, `watching` and `building` events; the loader writes the rest.
+final class Watcher {
+    let context: Context
+    var state: SessionState
+    var log: EventLog { context.log }
+    /// The digest last handled per file, so a file is handled once per version.
+    var handled: [String: String] = [:]
+    var stats: [String: (Double, Int)] = [:]
+    /// Members replaced since launch, per file. Each generation replaces them again with their current text, so an
+    /// edit undone back to the built text replaces the earlier generation's version instead of keeping it.
+    var replaced: [String: Set<ChangedMember>] = [:]
+    var types: TypeIndex
+
+    init(context: Context, state: SessionState) {
+        self.context = context
+        self.state = state
+        types = TypeIndex(files: [])
+        types = buildIndex()
+    }
+
+    var sources: [String] { state.builtDigests.keys.sorted() }
+
+    func buildIndex() -> TypeIndex {
+        TypeIndex(
+            files: sources.compactMap { source in
+                (try? String(contentsOfFile: context.paths.builtCopy(of: source), encoding: .utf8)).map {
+                    ((source as NSString).lastPathComponent, $0)
+                }
+            })
+    }
+
+    /// - Parameter fromDisk: after `relaunch`, the app runs the build and edits already on disk are not loaded:
+    ///   `wait` answers those files with exit 3. After `start`, every file that differs from the build is loaded.
+    func run(fromDisk: Bool) -> Never {
+        for source in sources {
+            handled[source] = fromDisk ? fileDigest(source) : state.builtDigests[source]
+        }
+        catchUp()
+        while true {
+            sleepSeconds(0.1)
+            poll()
+        }
+    }
+
+    /// Handles every file that differs from what the app runs, then writes `watching`. Each file is read again, so a
+    /// save made while the app was built or launched is loaded, never taken as already seen. The event carries the
+    /// time this pass began: `wait` calls a file stale when it changed before that time and has no answer, and this
+    /// pass read every such file.
+    func catchUp() {
+        let began = now()
+        stats = [:]
+        poll()
+        var watching = Event("watching", generation: state.generation)
+        watching.t = began
+        log.append(watching)
+    }
+
+    func stat(_ path: String) -> (Double, Int) {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: path)
+        let time = (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+        return (time, (attributes?[.size] as? Int) ?? -1)
+    }
+
+    func poll() {
+        for source in sources {
+            let current = stat(source)
+            if let last = stats[source], last == current, handled[source] != nil { continue }
+            stats[source] = current
+            guard let data = FileManager.default.contents(atPath: source) else { continue }
+            let digest = sha256Hex(data)
+            if handled[source] == digest { continue }
+            handled[source] = digest
+            do {
+                try handle(source, text: String(decoding: data, as: UTF8.self), digest: digest)
+            } catch {
+                log.append(Event("rebuild", file: source, digest: digest, reason: "stoke failed: \(error)"))
+            }
+        }
+    }
+
+    func handle(_ path: String, text: String, digest: String) throws {
+        let name = (path as NSString).lastPathComponent
+        let built = try? String(contentsOfFile: context.paths.builtCopy(of: path), encoding: .utf8)
+        let changed: [ChangedMember]
+        switch EditCheck.check(fileName: name, built: built, edited: text, types: types) {
+        case .refused(let refusal):
+            log.append(Event("rebuild", file: path, digest: digest, reason: refusal.description))
+            try Control.showState(context.paths, "rebuild", message: refusal.description)
+            return
+        case .allowed(let members):
+            changed = members
+        }
+        let members = Set(changed).union(replaced[path] ?? [])
+        if members.isEmpty {
+            log.append(Event("unchanged", file: path, digest: digest))
+            // An earlier version of this file may have set the pill to an error the app no longer has.
+            try Control.showState(context.paths, "current", message: nil)
+            return
+        }
+        let generation = state.generation + 1
+        log.append(Event("compiling", file: path, digest: digest, generation: generation))
+        let output = ReplacementWriter.write(
+            edited: text, path: path, module: context.settings.module,
+            members: Array(members).sorted { "\($0)" < "\($1)" })
+        let builder = GenerationBuilder(context: context, state: state)
+        switch try builder.build(generation: generation, source: output.source) {
+        case .compileError(let errors):
+            log.append(Event("failed", file: path, digest: digest, generation: generation, errors: errors))
+            try Control.showState(context.paths, "compile-error", message: errors.first)
+        case .linkError(let message):
+            log.append(
+                Event("rebuild", file: path, digest: digest, generation: generation, reason: "link failed: \(message)"))
+            try Control.showState(context.paths, "rebuild", message: "link failed")
+        case .linked(let bundle):
+            try drop(bundle: bundle, generation: generation, file: path, digest: digest, views: output.types)
+            replaced[path] = members
+            state.generation = generation
+            try state.save(context.paths)
+            if generation >= context.reloadLimit { try freshRebuild(after: generation) }
+        }
+    }
+
+    /// The sidecar goes first and the bundle is renamed into place whole, so the loader never sees half a file.
+    func drop(bundle: String, generation: Int, file: String, digest: String, views: [String]) throws {
+        let drop = context.paths.drop
+        let info: [String: Any] = ["file": file, "digest": digest, "views": views]
+        try writeAtomically(
+            try JSONSerialization.data(withJSONObject: info, options: [.sortedKeys]),
+            to: "\(drop)/gen-\(generation).json")
+        let partial = "\(drop)/gen-\(generation).partial"
+        try? FileManager.default.removeItem(atPath: partial)
+        try FileManager.default.copyItem(atPath: bundle, toPath: partial)
+        try FileManager.default.moveItem(atPath: partial, toPath: "\(drop)/gen-\(generation).bundle")
+    }
+
+    /// Swift cannot unload code, so after the reload limit the app is rebuilt and relaunched with a clean slate.
+    func freshRebuild(after generation: Int) throws {
+        let ready = log.read().lastIndex { $0.event == "ready" } ?? 0
+        // Let the loader answer this generation first, so `wait` for it gets its own answer.
+        _ = context.waitForEvent("reloaded", after: ready, timeout: 10) { ($0.generation ?? 0) >= generation }
+        log.append(Event("building", reason: "\(generation) loads reached the reload limit of \(context.reloadLimit)"))
+        let fresh = try HotBuild.build(context, device: state.device, appArguments: state.appArguments)
+        try fresh.save(context.paths)
+        state = fresh
+        _ = try HotBuild.launch(context, state: state)
+        replaced = [:]
+        types = buildIndex()
+        for source in sources {
+            handled[source] = state.builtDigests[source]
+        }
+        catchUp()
+    }
+}

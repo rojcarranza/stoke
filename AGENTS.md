@@ -1,15 +1,22 @@
 # stoke - instructions for agents
 Hot reload for iOS apps: an edit to a Swift file is swapped into the app running in the simulator with no rebuild.
 It is a Swift package and tooling project for iOS app developers.
-Status: design only, no code yet (see README.md).
+Status: the engine is built (first release 0.1.0); the screen tree is next (docs/PRD.md section 6.2).
 ## Layout
 - README.md: design summary and goals
 - docs/PRD.md: who stoke serves, what it reloads, when each piece is done, what is out of scope
 - docs/ARCHITECTURE.md: how the loader, edit check, compile and link, text tree and release pin fit
 - LICENSE: Apache License 2.0
+- Sources/StokeCore: edit check, replacement writer, compile command, events and wait answers
+- Sources/stoke: the CLI and its watcher; Sources/stoke/Loader/StokeLoader.m is the loader, embedded in the binary
+- TestApp: the SwiftUI test app with its `.stoke.json` (iOS 27) and `ios17.stoke.json` (iOS 17 target)
+- Tests/StokeCoreTests: unit tests; Tests/E2E: end-to-end tests on a simulator
+- scripts: `release.sh` builds the release binary and its checksum; `check-normal-builds.sh` proves normal builds clean
 ## Run and test
-- Nothing to run yet: no code exists.
-- Tests and the quick check come with the first code; add them to `.baseline/profile.json` then.
+- Quick check: `swift build --build-tests && swift test --filter StokeCoreTests`
+- End to end, on a simulator (minutes): `STOKE_E2E=1 swift test --filter E2E`; set `STOKE_E2E_DEVICE` to reuse a simulator.
+- Lint: `xcrun swift-format lint -s -r Sources Tests Package.swift TestApp/StokeTestApp`; `shellcheck scripts/release.sh scripts/check-normal-builds.sh`
+- Run it by hand: `cd TestApp && swift run --package-path .. stoke start`, then edit a file and `stoke wait <file>`.
 <!-- baseline:start v2 - kept current by baseline -->
 ## Working rules
 - Find or create the issue first. Name the branch `<type>/<short-topic>`.

@@ -1,0 +1,8 @@
+{
+  "scheme": "StokeTestApp17",
+  "bundleId": "dev.stoke.testapp17",
+  "module": "StokeTestApp17",
+  "compileCondition": "STOKE_TEST_APP_HOT",
+  "redrawNotification": "StokeTestAppRedraw",
+  "project": "StokeTestApp.xcodeproj"
+}

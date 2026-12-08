@@ -1,12 +1,12 @@
 # stoke architecture
 
-Status: design.
-No engine code exists yet.
-This document says how stoke will work, which parts a lab run has already shown, and which parts are still design.
+Status: the engine is built (release 0.1.0); the screen text tree (section 9) is still design.
+This document says how stoke works, which parts were built and run, and which parts are still design.
 
 Labels used below:
 
 - **Lab** - ran on a real SwiftUI app (Xcode 27.2, Swift 6.4.2, iPhone 18 Pro simulator on iOS 27.0).
+- **Built** - built in this repository and run on its test app (Xcode 27.2, iPhone 18 Pro simulator on iOS 27.2).
 - **Design** - decided here, not built, not run.
 - **Inference** - expected from lab numbers, not measured.
 
@@ -49,7 +49,9 @@ flowchart TD
 
     build -- linked --> drop["drop/gen-N.bundle"]
     check -- refused --> refused["rebuild event, exit 2"]
+    check -- only comments or layout --> unchanged["unchanged event, exit 0"]
     build -- compile error --> failed["failed event, exit 1"]
+    build -- link fails --> refused
 
     loader["Loader inside the simulator app"]
     loader -- redraw notification --> hook["App hook redraws the root"]
@@ -87,7 +89,8 @@ The flags are passed on the `xcodebuild` command line.
 | `OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -enable-implicit-dynamic -Xfrontend -enable-private-imports'` | `-enable-implicit-dynamic` makes every function and computed property replaceable. `-enable-private-imports` lets the replacement file reach `private` and `fileprivate` members of the original file. |
 | `OTHER_LDFLAGS='$(inherited) -Xlinker -export_dynamic'` | Exports the app's symbols so a loaded bundle can bind to them. |
 | `SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) <app condition>'` | The app's own one-line hook (section 5) compiles only here. |
-| no compilation cache | Design. The lab app's current tool turns the cache off because the build log then holds `llvmcas://` references that InjectionLite cannot read. stoke does not read that log, so whether it needs this setting is open until the engine is built. |
+| `COMPILATION_CACHE_ENABLE_CACHING=NO` | Each generation reuses the module's compile command (below), which must carry no cache flags. |
+| `ONLY_ACTIVE_ARCH=YES` | One architecture, the simulator's. A project that builds every architecture in Debug would print a compile command per architecture, and a bundle built for the wrong one would not load. |
 
 `$(inherited)` keeps the app's own flags.
 Flags passed bare would replace them.
@@ -98,8 +101,16 @@ Cost: every function is dynamic and every `some View` is type-erased in the hot 
 It may run slower and animations may differ slightly from a normal build.
 UI suites and pictures that count as evidence must come from a normal build, never from the hot build.
 
-Design: stoke reads the compile search paths, module name, target triple and SDK from `xcodebuild -showBuildSettings`, not from the build log.
-Inference: InjectionLite's rescan of the build log and its retries are the likely reason it takes about 16 s to report a compile error; stoke avoids that step.
+Built: stoke reads the module's compile command from the hot build's own output, the `builtin-SwiftDriver` line that xcodebuild prints for the module.
+The design said `xcodebuild -showBuildSettings`, but its settings lack flags Xcode adds itself: the test app's command carries `-default-isolation=MainActor` and upcoming features that no listed setting names.
+stoke keeps every flag about how code compiles and drops those about what the driver builds and where.
+When the module was already up to date, the build prints no such line, and stoke uses the command it kept from the last build that compiled the module.
+A kept command names the stoke version that read it, and another version builds the module again instead of using it.
+Each compiled file is copied as built, and a file saved while the build ran makes stoke build again, so the copies are what the app runs.
+stoke reads each file before it looks for such a save, so a save between that check and the copy cannot pass for the built text.
+A file saved after the build, while the app is installed and launched, is loaded by the watcher when it starts.
+The session lives in `.stoke/<scheme>/` beside `.stoke.json`: the build folder, the copies, each generation's files, the watcher's lock and the session folder the loader reads.
+The app repo ignores `.stoke/` (section 10).
 
 ## 4. Loader
 
@@ -125,32 +136,37 @@ A failed load is never reported as reloaded.
 
 **Status pill.**
 A small overlay in the hot build only: idle, reloaded (with generation), compile error, rebuild needed.
+It shows idle until a generation loads, then the newest loaded generation.
+When a file goes back to a version the app already runs, the CLI sets it back to that generation, so it never keeps an error the app no longer has.
 Its purpose is to make a human or a screenshot show which state the app is in.
+Built: a window of its own above the app, only as large as the pill and taking no touches, at the bottom center above the safe area.
+The source is `Sources/stoke/Loader/StokeLoader.m`, embedded in the `stoke` binary and compiled for the simulator at `start`.
+The launch environment names the session folder (`STOKE_SESSION`) and the redraw notification (`STOKE_REDRAW_NOTIFICATION`).
 
 **Channels between the CLI and the loader.**
 The simulator shares the Mac's file system, so both sides use one session folder on the Mac.
-Design:
+Built:
 
 | Direction | Channel | Carries |
 | --- | --- | --- |
 | CLI to loader | `drop/` folder | one bundle per generation |
-| CLI to loader | `control.json`, watched by the loader | pill state the loader cannot know (compile error with a short message, rebuild needed with the reason), and a request to hide or show the pill, which `shot` uses |
+| CLI to loader | `control.json`, watched by the loader | pill state the loader cannot know (compile error with a short message, rebuild needed with the reason, or back to the current generation), and a request to hide or show the pill, which `shot` uses |
 | CLI to loader | launch environment | the session folder path |
 | CLI to app bundle | `stoke-source-id` file, written into the built app after the hot build and before install | the build's source id, which the loader reads from the installed app |
 | loader to CLI | `events.jsonl` | `ready` (with the source id read from the installed app), `pill-hidden`, `reloaded`, and `rebuild` for a failed load |
-| CLI to `events.jsonl` | same file | `compiling`, `failed` (compile error) and `rebuild` (edit check refusal), written by the CLI |
+| CLI to `events.jsonl` | same file | `building`, `watching`, `compiling`, `failed` (compile error), `rebuild` (edit check refusal or failed link), `unchanged` and `stopped`, written by the CLI |
 
 `start` and `relaunch` empty `drop/` before launching, so a relaunched loader never loads a bundle built against an older executable.
 
 **Accessibility.**
-In the hot build, the loader also turns accessibility on, so the text tree (section 9) can read it.
-Design.
+Design, not built: in the hot build, the loader will turn accessibility on, so the text tree (section 9) can read it.
 
 ## 5. App hook
 
 The app repo adds one file and one call, both under the app's hot compile condition.
 The file observes a named notification and invalidates the root so SwiftUI re-evaluates the replaced bodies.
 The notification name comes from the settings file.
+Built in the test app: `TestApp/StokeTestApp/HotReloadRedraw.swift` and one `.modifier(HotReloadRedraw())` on the root, both under `STOKE_TEST_APP_HOT`.
 
 The root redraw is the cheapest way to make replaced bodies show without lines in each view.
 Its cost is that it resets sheets and scroll.
@@ -159,7 +175,7 @@ An earlier plan for the lab app chose it over per-view hooks, and stoke keeps th
 ## 6. Edit check
 
 Runs in the CLI before any compile.
-Design, ported from HotReloadKit's replacement planner (MIT).
+Built, written for stoke after the approach of HotReloadKit's replacement planner (MIT); no code was copied, because that project's repository is no longer published.
 
 The CLI keeps a copy of each source file **as built**.
 On save it parses both the built copy and the edited file with SwiftSyntax and compares them declaration by declaration.
@@ -170,30 +186,33 @@ On save it parses both the built copy and the edited file with SwiftSyntax and c
 | Stored property added, removed or changed | exit 2, names the declaration |
 | Member added or removed | exit 2 |
 | Signature changed (name, parameters, return type) | exit 2 |
+| A changed `override` | exit 2: a replacement of an override is not reached through the superclass |
 | New type, enum case, nested type | exit 2 |
 | Generic type or generic function | exit 2 |
+| Protocol, or extension of a protocol or of a type the build does not declare | exit 2 |
+| Body of an `App` or `Scene` type | exit 2: it runs once at launch, so a replacement would never show |
+| A changed declaration with an attribute other than result builders, `@MainActor`, `@available` and a few like them | exit 2: the attribute may be a macro or an entry point a replaced body does not reach |
 | Top-level code | exit 2 |
 | File not in the built set | exit 2 |
 
 Every refusal names the declaration (or the file) and the reason, before compiling.
-Refusing early is why "rebuild needed" answers in under a second (lab with InjectionLite: 0.92 s, though stoke's check is not built yet).
+Refusing early is why "rebuild needed" answers in under a second: built, 0.06 to 0.13 s from the save (median 0.07 s, [product requirements, section 3](PRD.md#time-targets)).
 
 The check is conservative on purpose.
 It may refuse an edit that would have worked.
 It must never allow one that cannot be replaced correctly, because the failure mode of a wrong allow is a reload that looks done and is not.
 
-**Open point.**
-Whether a type that is generic by its context (a member of a generic outer type) is refused or only warned.
-First version refuses.
-
-Not tried: stored-property edits, model code outside views, large files (a 424-line view file is the first test).
+Only top-level types and their extensions are compared member by member, so a nested type's members, generic outer type or not, are refused as a changed nested type.
+Comments and layout never count as an edit: the check compares token texts.
+Each row that the product requirements list ([section 4](PRD.md#4-what-it-reloads)) has a unit test in `Tests/StokeCoreTests/EditCheckTests.swift`.
+The rows that are not listed there (protocols, undeclared extensions, `App` and `Scene` bodies, attributes and overrides) are this design's own caution and have no test yet.
 
 ## 7. Compile and link
 
 For each accepted edit the CLI writes a replacement file, compiles it and links it.
 
 **Replacement file.**
-Design, shaped by the lab's hand-written files:
+Built, shaped by the lab's hand-written files:
 
 ```swift
 @_private(sourceFile: "MyView.swift") import MyApp
@@ -201,20 +220,23 @@ import SwiftUI            // the original file's imports, copied
 
 extension MyView {
     @_dynamicReplacement(for: body)
-    var stoke_body: some View { /* edited body */ }
+    var __stoke_body: some View { /* edited body */ }
 
     @_dynamicReplacement(for: tile(_:selected:))
-    private func stoke_tile(_ p: Item, selected: Bool) -> some View { /* edited */ }
+    private func __stoke_tile(_ p: Item, selected: Bool) -> some View { /* edited */ }
 }
 ```
 
 Each changed body, computed property or function gets one replacement, private ones included.
+The replacement must not keep the member's name: built, a same-named replacement compiled with no error, loaded, and changed nothing on screen.
+`#sourceLocation` lines map every line back to the edited file, so a compile error names the real path, line and column.
+Each generation also replaces again every member an earlier generation replaced, so an edit undone back to the built text replaces the earlier version instead of keeping it.
 
 **Compile.**
 
 ```
-swiftc -emit-object -parse-as-library -module-name Stoke_<app>_gen<N> \
-       <paths, target, SDK, conditions from -showBuildSettings> replacement.swift
+swiftc <the module's flags from the hot build> -emit-object -parse-as-library \
+       -module-name Stoke_<app>_gen<N> -I <folder of the app's .swiftmodule> replacement.swift
 ```
 
 A unique module name per generation avoids symbol collisions between generations.
@@ -222,10 +244,16 @@ A unique module name per generation avoids symbol collisions between generations
 **Link.**
 
 ```
-clang -bundle -bundle_loader <app executable> -o gen-<N>.bundle gen-<N>.o
+clang -bundle -bundle_loader <app executable> -undefined dynamic_lookup -o gen-<N>.bundle gen-<N>.o
 ```
 
 `-bundle_loader` binds the bundle to the running app's executable, which is why the hot build exports its symbols.
+`-undefined dynamic_lookup` leaves a symbol the executable lacks for `dlopen` to find, so such a bundle fails at load with an error naming the symbol (section 4).
+Without it, the link fails instead, and also on frameworks such as SwiftUICore that only Apple's own products may link directly.
+
+**Warm-up.**
+`start` compiles a file that imports what the app's sources import, while the app installs and launches.
+The first edit then finds the module cache warm.
 
 **Generations.**
 Each load chains on the previous one.
@@ -240,11 +268,13 @@ A new hot build also resets the built-copy baseline for the edit check.
 The limit is HotReloadKit's; tune it from measurement.
 
 **Compile errors.** swiftc output is parsed into `path:line:column: error: message`, written as a `failed` event with an `errors` field, and answered as exit 1. The app keeps running the previous generation.
-Inference: reported in about 1 s, since a good compile takes 0.63 s. Not measured.
+Built: answered 0.34 to 0.43 s after the save (median 0.37 s).
 
 **Lab totals.**
 First edit with a cold compile: 4.7 s. First edit, warm: 2.48 s from compile start to loaded.
 Second edit: 0.71 s.
+
+**Built totals,** from the save to the exit of `wait`: the first edit after `start` 0.74 to 0.76 s, with the warm-up; later edits 0.65 to 0.75 s.
 
 ## 8. Commands, events and exit codes
 
@@ -254,32 +284,65 @@ Commands. `start`, `wait`, `shot` and `stop` keep the behavior of the lab app's 
 | --- | --- |
 | `start` | hot build, install, launch with the loader, watch; returns after the `ready` event |
 | `relaunch` | relaunch the app without a rebuild, empty `drop/`, generation back to 0 |
-| `wait <file.swift>` | block until the first reload of that file that began after its last change, then exit with its code; `wait --event <name>` waits for a named event, as `start` and `shot` do for `ready` and `pill-hidden` |
-| `tree` | new: print the screen's text tree (section 9) |
+| `wait <file.swift>` | block until the version of the file on disk has an answer, then exit with its code; `--timeout` sets how long, 120 s by default; `wait --event <name>` waits for the next event of that name |
+| `tree` | not built yet: print the screen's text tree (section 9) |
 | `shot` | hide the pill, save a simulator screenshot, show the pill |
-| `stop` | stop the watcher and the session |
+| `stop` | stop the watcher and the app |
+
+Every command finds `.stoke.json` from `--settings`, `STOKE_SETTINGS` or the nearest one above the working folder.
+`start` takes the simulator from `--device`, `STOKE_DEVICE` or the one booted iPhone simulator, and passes anything after `--` to the app as launch arguments.
+`start` runs the watcher as a background process that outlives it; `stop` ends it.
+While it runs, the watcher holds a lock on `watcher.lock` in `.stoke/<scheme>/`.
+`start`, `wait` and `stop` find the watcher through that lock, never a saved process number, so a process that reused the number is never signalled.
+Each `start` begins a new `events.jsonl`, so the log grows only for one session.
 
 Exit codes of `wait`:
 
 | Code | Meaning |
 | --- | --- |
-| 0 | reloaded: the bundle loaded and the loader confirmed it |
+| 0 | reloaded: the bundle loaded and the loader confirmed it; or unchanged: only comments or layout changed, so the app already runs this version |
 | 1 | compile error, printed as `path:line:column: error: message` |
 | 2 | rebuild needed, with the declaration or file and the reason, or the load error |
 | 3 | stale, or nothing came back in time; prints a hint |
 
 **Rule: an exit code never claims a reload that did not happen.**
 0 needs the loader's confirmation event for that generation, not just a finished compile.
+An unchanged answer prints that the app already runs this version, and claims no reload.
 
 **events.jsonl.**
-One JSON object per line, written by the loader and the CLI, with today's names and fields kept: `event` (`ready`, `compiling`, `reloaded`, `failed`, `rebuild`, `pill-hidden`), `t`, `file`, `ms`, `reason` and `views`.
-New fields: `generation`, `sourceId` and, on `failed`, `errors` (the CLI compiles, so it has them; today's tool reads them from the app's output). `wait` reads this file and nothing else, so a human, an agent and a test see the same facts.
+One JSON object per line, written by the loader and the CLI, with today's names and fields kept: `event`, `t`, `file`, `ms`, `reason` and `views`.
+New fields: `generation`, `sourceId`, `pid` on `ready`, `seq` on `pill-hidden`, `errors` on `failed`, and `digest`, the SHA-256 of the file version an event is about.
+`wait` reads this file and nothing else, so a human, an agent and a test see the same facts.
+
+| Event | Written by | When |
+| --- | --- | --- |
+| `ready` | loader | the app's first scene is active and the loader watches `drop/` |
+| `watching` | CLI | the watcher has handled every file that differed from the build and watches for saves; `t` is when it began reading the files |
+| `compiling` | CLI | an allowed edit starts compiling as generation N |
+| `reloaded` | loader | generation N loaded and two frames were drawn since the redraw |
+| `failed` | CLI | the edit did not compile; `errors` holds the lines |
+| `rebuild` | CLI or loader | the edit check refused the edit, the bundle did not link, or it did not load |
+| `unchanged` | CLI | only comments or layout changed, so there is nothing to load |
+| `building` | CLI | the fresh rebuild after the 50th load started |
+| `pill-hidden` | loader | the pill is off screen, two frames later, for `shot` |
+| `stopped` | CLI | `stop` ran |
+
+`wait` answers the version of the file on disk now, never an earlier one.
+The watcher handles the versions of a file in the order they were saved, and writes `compiling`, `unchanged` or a refusal's `rebuild` when it starts on one.
+`wait` takes the newest of those for the file.
+When its digest is the file's digest, the answer is that event, or the outcome of its generation once the loader or linker writes it; otherwise the watcher has not reached this version yet.
+An older answer for the same text does not count: when a file goes back to text an earlier generation loaded, the app runs a later one until the watcher loads that text again.
 
 **Stale check.**
-Design, from simless (Apache-2.0).
+Built, after the approach of simless (Apache-2.0); no code was copied.
 Each hot build records a source id derived from the files it built.
-The CLI writes it into the built app as `stoke-source-id`, and the loader reads it from the installed app and reports it in the `ready` event. `wait` compares that `sourceId` with the files on disk, and exits 3 with a warning when the app runs older code than the files.
-This catches a watcher that died, an edit made before `start`, and a relaunch from an old build.
+The CLI writes it into the built app as `stoke-source-id`, and the loader reads it from the installed app and reports it in the `ready` event.
+`wait` exits 3 with a hint to run `stoke start` when:
+
+- the `ready` event names another source id than the session's build, so the app runs another build;
+- the watcher is not running and the file has no answer yet;
+- the file differs from the build, has no answer, and changed before the watcher last began reading the files.
+  After `start` and the fresh rebuild the watcher loads every such file, so this happens after `relaunch`: the relaunched app runs the build, not the edits.
 
 ## 9. Screen text tree and layout checks
 
@@ -304,7 +367,8 @@ It does not replace pictures from the UI suites.
 
 ## 10. How apps pin a release
 
-Design.
+Built: the settings file, which the CLI reads, and the release binary with its SHA-256 (`scripts/release.sh`).
+Design: the app's launcher script that fetches and checks the pinned release.
 
 **Settings file.** `.stoke.json` in the app repo:
 
@@ -319,6 +383,11 @@ Design.
   "redrawNotification": "AppHotReloadRedraw"
 }
 ```
+
+Optional keys: `project` or `workspace`, relative to the settings file, when its folder holds more than one; and `configuration` (default `Debug`).
+The CLI reads the app's facts and leaves `stoke` and `checksum` to the launcher script.
+The app repo adds `.stoke/` to its ignore file: stoke keeps the session there, beside `.stoke.json`.
+The test app's settings are `TestApp/.stoke.json`.
 
 **Pin.** `stoke` is an exact version, never a range.
 The app's thin launcher script reads it, fetches that tagged release, caches it by version, and refuses a binary whose SHA-256 differs from `checksum` in `.stoke.json`.
@@ -340,14 +409,19 @@ Apps never copy them.
 
 ## 11. Testing
 
-- Unit tests of the edit check: one per allowed and one per refused kind, from real Swift fixtures.
-- End to end on a simulator against a small SwiftUI test app kept in this repository:
-  - value edit and added modifier answer 0, with pictures
-  - stored-property edit answers 2
-  - compile error answers 1 with `path:line:column: error: message`
-  - second generation loads on the first
-  - the 50th load triggers the fresh rebuild
-- A build check: normal Debug and Release builds of the test app carry none of the hot flags, the loader or the hook.
+- Unit tests in `Tests/StokeCoreTests`, run by the quick check (`swift test --filter StokeCoreTests`):
+  - the edit check: one per allowed and one per refused kind the product requirements list, using the test app's files as fixtures
+  - reading the compile command from a project in a folder whose name has a space
+  - `wait` after a file goes back to text an earlier generation loaded
+- End to end in `Tests/E2E` (`STOKE_E2E=1 swift test --filter E2E`), on a simulator against the test app in `TestApp/`, as one session in order:
+  - a value edit, an added modifier on top of it, a `private` function and a model's computed property each answer 0, and the screen shows the edit
+  - a stored-property edit answers 2 and names the property
+  - a bundle with a symbol the app lacks answers 2 with the load error, and the screen keeps the last good code
+  - a compile error answers 1 with the edited file's path and line
+  - `shot` leaves the pill out of the picture
+  - the 50th load triggers the fresh rebuild and relaunch
+  - after `relaunch`, an edit made before it answers 3
+- A build check, `scripts/check-normal-builds.sh`: normal Debug and Release builds of the test app carry none of the hot flags, the loader or the hook.
 - Screen-tree fixtures, once built.
 
 The [product requirements](PRD.md#61-engine) hold the full list of what the first release must show.
@@ -369,7 +443,7 @@ The failure column is inference from how Swift and the tools behave; no change w
 | `SWIFT_ENABLE_OPAQUE_TYPE_ERASURE` | `some View` replacement | added modifiers fail to bind |
 | `ENABLE_DEBUG_DYLIB=NO` | one executable | symbols live elsewhere; bundles fail to bind |
 | `SIMCTL_CHILD_DYLD_INSERT_LIBRARIES` | loader insertion | no loader, `start` fails |
-| `xcodebuild -showBuildSettings` | compile settings | settings missing, `start` fails |
+| the `builtin-SwiftDriver` line in `xcodebuild` output | the module's compile command | no line found, `start` fails |
 
 A break stops hot reload.
 It never affects an app's normal builds, because the flags and the hook live only in the hot build.
@@ -398,10 +472,10 @@ For each: what was chosen, what was left, and why.
    The app project stays untouched, and a normal build cannot carry it.
    Cost: the simulator only.
    Left: a linked package, which would also work on devices but would sit in app targets.
-4. **Compile settings from `-showBuildSettings`, versus the build log.**
-   Chosen: settings.
-   Deterministic and quick.
-   Left: log parsing, which is the likely (inferred, not measured) reason InjectionLite takes about 16 s to report an error.
+4. **Compile command from the hot build's output, versus `-showBuildSettings`.**
+   Chosen, once built: the module's own `builtin-SwiftDriver` line, read once per hot build.
+   It holds every flag the module compiled with, including those Xcode adds that no setting lists.
+   Left: `-showBuildSettings`, the design's first choice, which missed the default actor isolation and upcoming features and so compiled replacements differently from the app.
 5. **Whole-root redraw, versus per-view hooks.**
    Chosen: root redraw.
    Keeps views clean.
@@ -414,8 +488,19 @@ For each: what was chosen, what was left, and why.
 7. **Settings file and a thin script per app, versus a global install.**
    Chosen: per-app exact pin, so every app moves on its own schedule.
 
-## 14. Not yet tried
+## 14. Cases the lab did not try
 
-The lab did not try: the SwiftSyntax edit check itself, a stored-property edit, a large view file, model code outside views, the iPad, or an older iOS target such as iOS 17.
-Each needs a result before the first release, as the [product requirements](PRD.md#61-engine) list.
-Also unmeasured: a compile error's report time, and the cost of the hot build's type erasure and dynamic calls.
+Built, each on the repository's test app with Xcode 27.2, as the [product requirements](PRD.md#61-engine) ask.
+Times run from the save to the exit of `wait`.
+
+| Case | Result |
+| --- | --- |
+| The SwiftSyntax edit check | built; a unit test for each kind of edit the product requirements list (section 6) |
+| A stored-property edit | exit 2 naming the property and the reason, before compiling |
+| A large view file: the 437-line catalog view | a color and a text edit in its header answered 0 in 0.85 s, then 0.87 s, with the change on screen |
+| Model code outside views | an edit to a computed property of an `@Observable` model answered 0, with the change on screen |
+| An iPad simulator (iPad Pro 11-inch, iOS 27.2) | a value edit and an added modifier each answered 0 in 1.7 s on a just-booted simulator, with the change on screen |
+| An app that targets iOS 17 | the test app's iOS 17 target compiled replacements for `arm64-apple-ios17.0-simulator`; a value edit and an added modifier answered 0 in 0.72 s and 0.66 s, with the change on screen |
+
+The iOS 17 target ran on the iOS 27.2 simulator: no iOS 17 simulator runtime was installed, so an iOS 17 runtime is still untried.
+Also unmeasured: the cost of the hot build's type erasure and dynamic calls.

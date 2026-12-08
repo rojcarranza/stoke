@@ -1,0 +1,281 @@
+// stoke's loader. `stoke start` compiles this file for the simulator and inserts the library into the app at launch
+// with SIMCTL_CHILD_DYLD_INSERT_LIBRARIES, so no app target ever links it and a normal build cannot carry it.
+//
+// It reads two variables from the launch environment: STOKE_SESSION, the session folder on the Mac, and
+// STOKE_REDRAW_NOTIFICATION, the notification the app's hook observes. Without STOKE_SESSION it does nothing.
+//
+// Session folder, shared with the CLI (the simulator sees the Mac's file system):
+//   drop/gen-<N>.bundle  one bundle per generation, renamed into place whole by the CLI
+//   drop/gen-<N>.json    written before the bundle: the edited file and the views it replaces
+//   control.json         pill state the CLI knows (compile error, refused edit, back to the running code) and pill
+//                        visibility for `shot`
+//   events.jsonl         one JSON object per line; the loader writes ready, reloaded, rebuild and pill-hidden
+//
+// Everything runs on the main queue, so the state below needs no lock.
+
+#import <Foundation/Foundation.h>
+#import <QuartzCore/QuartzCore.h>
+#import <UIKit/UIKit.h>
+#include <dlfcn.h>
+#include <fcntl.h>
+#include <sys/time.h>
+#include <unistd.h>
+
+static NSString *sessionPath;
+static NSString *redrawName;
+static NSInteger loadedGeneration;   // highest generation tried, loaded or not; a failed load is never retried
+static NSInteger goodGeneration;     // highest generation that loaded, which the app runs
+static NSInteger appliedStateSeq = -1;
+static NSInteger appliedPillSeq = -1;
+static dispatch_source_t dropWatch;
+static dispatch_source_t sessionWatch;
+static UIWindow *pillWindow;
+static UILabel *pillLabel;
+static BOOL pillWanted = YES;
+
+static double StokeNow(void) {
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    return (double)tv.tv_sec + (double)tv.tv_usec / 1e6;
+}
+
+// One write() per line with O_APPEND, so lines from the loader and the CLI never interleave.
+static void StokeAppendEvent(NSDictionary *fields) {
+    NSMutableDictionary *event = [fields mutableCopy];
+    event[@"t"] = @(StokeNow());
+    NSJSONWritingOptions options = NSJSONWritingSortedKeys | NSJSONWritingWithoutEscapingSlashes;
+    NSData *json = [NSJSONSerialization dataWithJSONObject:event options:options error:nil];
+    if (json == nil) return;
+    NSMutableData *line = [json mutableCopy];
+    [line appendBytes:"\n" length:1];
+    NSString *path = [sessionPath stringByAppendingPathComponent:@"events.jsonl"];
+    int fd = open(path.fileSystemRepresentation, O_WRONLY | O_APPEND | O_CREAT, 0644);
+    if (fd < 0) return;
+    write(fd, line.bytes, line.length);
+    close(fd);
+}
+
+// Runs a block once the screen has shown `count` more frames, so an event written from it means the redraw or the
+// hidden pill is already on screen and a screenshot taken after reading the event shows it.
+@interface StokeFrameWaiter : NSObject
+@property(nonatomic) NSInteger remaining;
+@property(nonatomic, copy) void (^done)(void);
+@property(nonatomic, strong) CADisplayLink *link;
+@end
+
+@implementation StokeFrameWaiter
++ (void)afterFrames:(NSInteger)count run:(void (^)(void))done {
+    StokeFrameWaiter *waiter = [StokeFrameWaiter new];
+    waiter.remaining = count;
+    waiter.done = done;
+    waiter.link = [CADisplayLink displayLinkWithTarget:waiter selector:@selector(tick:)];
+    [waiter.link addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
+}
+
+- (void)tick:(CADisplayLink *)link {
+    if (--self.remaining > 0) return;
+    [link invalidate];  // the run loop's reference to the link was the only one keeping this waiter alive
+    self.done();
+}
+@end
+
+#pragma mark - Status pill
+
+static UIWindowScene *StokeActiveScene(void) {
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if ([scene isKindOfClass:UIWindowScene.class] && scene.activationState == UISceneActivationStateForegroundActive) {
+            return (UIWindowScene *)scene;
+        }
+    }
+    return nil;
+}
+
+// The pill's window is only as large as the pill and takes no touches, so the app below works as before and the
+// app's own windows keep deciding the status bar.
+static void StokeLayoutPill(void) {
+    if (pillWindow == nil) return;
+    UIWindowScene *scene = pillWindow.windowScene;
+    CGRect bounds = scene.coordinateSpace.bounds;
+    UIEdgeInsets safe = UIEdgeInsetsZero;
+    for (UIWindow *window in scene.windows) {
+        if (window != pillWindow && window.isKeyWindow) safe = window.safeAreaInsets;
+    }
+    CGSize text = [pillLabel sizeThatFits:CGSizeMake(bounds.size.width - 32, 28)];
+    CGFloat width = MIN(text.width + 24, bounds.size.width - 32);
+    CGFloat height = 28;
+    pillWindow.frame = CGRectMake((bounds.size.width - width) / 2, bounds.size.height - safe.bottom - 8 - height, width, height);
+    pillLabel.frame = CGRectMake(0, 0, width, height);
+}
+
+static void StokeShowState(NSString *text, UIColor *color) {
+    if (pillWindow == nil) {
+        UIWindowScene *scene = StokeActiveScene();
+        if (scene == nil) return;
+        pillWindow = [[UIWindow alloc] initWithWindowScene:scene];
+        pillWindow.windowLevel = UIWindowLevelStatusBar + 1;
+        pillWindow.userInteractionEnabled = NO;
+        pillWindow.backgroundColor = UIColor.clearColor;
+        pillLabel = [UILabel new];
+        pillLabel.textAlignment = NSTextAlignmentCenter;
+        pillLabel.textColor = UIColor.whiteColor;
+        pillLabel.font = [UIFont monospacedDigitSystemFontOfSize:13 weight:UIFontWeightSemibold];
+        pillLabel.layer.cornerRadius = 14;
+        pillLabel.layer.masksToBounds = YES;
+        pillLabel.accessibilityIdentifier = @"stoke-pill";
+        [pillWindow addSubview:pillLabel];
+    }
+    pillLabel.text = text;
+    pillLabel.backgroundColor = color;
+    StokeLayoutPill();
+    pillWindow.hidden = !pillWanted;
+}
+
+// The state of the code the app runs: the last generation that loaded, or idle before any.
+static void StokeShowCurrent(void) {
+    if (goodGeneration > 0) {
+        StokeShowState([NSString stringWithFormat:@"stoke  gen %ld", (long)goodGeneration], UIColor.systemGreenColor);
+    } else {
+        StokeShowState(@"stoke  idle", UIColor.systemGrayColor);
+    }
+}
+
+static void StokeApplyControl(void) {
+    NSString *path = [sessionPath stringByAppendingPathComponent:@"control.json"];
+    NSData *data = [NSData dataWithContentsOfFile:path];
+    if (data == nil) return;
+    NSDictionary *control = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    if (![control isKindOfClass:NSDictionary.class]) return;
+
+    NSInteger stateSeq = [control[@"stateSeq"] integerValue];
+    if (stateSeq != appliedStateSeq) {
+        appliedStateSeq = stateSeq;
+        NSString *state = control[@"state"];
+        if ([state isEqualToString:@"compile-error"]) {
+            StokeShowState(@"stoke  compile error", UIColor.systemRedColor);
+        } else if ([state isEqualToString:@"rebuild"]) {
+            StokeShowState(@"stoke  rebuild needed", UIColor.systemOrangeColor);
+        } else if ([state isEqualToString:@"current"]) {
+            StokeShowCurrent();
+        }
+    }
+
+    NSInteger pillSeq = [control[@"pillSeq"] integerValue];
+    if (pillSeq != appliedPillSeq) {
+        appliedPillSeq = pillSeq;
+        pillWanted = ![control[@"pill"] isEqualToString:@"hidden"];
+        pillWindow.hidden = !pillWanted;
+        if (!pillWanted) {
+            [StokeFrameWaiter afterFrames:2 run:^{
+                StokeAppendEvent(@{@"event" : @"pill-hidden", @"seq" : @(pillSeq)});
+            }];
+        }
+    }
+}
+
+#pragma mark - Loading
+
+static void StokeLoadGeneration(NSInteger generation, NSString *bundlePath) {
+    loadedGeneration = generation;
+    NSString *sidecar = [[bundlePath stringByDeletingPathExtension] stringByAppendingPathExtension:@"json"];
+    NSDictionary *info = [NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfFile:sidecar] ?: [NSData data]
+                                                         options:0
+                                                           error:nil];
+    if (![info isKindOfClass:NSDictionary.class]) info = @{};
+    NSMutableDictionary *event = [NSMutableDictionary dictionary];
+    event[@"generation"] = @(generation);
+    if (info[@"file"]) event[@"file"] = info[@"file"];
+    if (info[@"digest"]) event[@"digest"] = info[@"digest"];
+    if (info[@"views"]) event[@"views"] = info[@"views"];
+
+    double start = StokeNow();
+    void *handle = dlopen(bundlePath.fileSystemRepresentation, RTLD_NOW | RTLD_LOCAL);
+    double ms = (StokeNow() - start) * 1000;
+    if (handle == NULL) {
+        // RTLD_NOW fails the whole load on an unresolved symbol, so none of the bundle's replacements took effect
+        // and the app keeps running the last good code.
+        const char *error = dlerror();
+        NSString *message = error ? @(error) : @"unknown load error";
+        message = [[message componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet]
+            componentsJoinedByString:@" "];
+        event[@"event"] = @"rebuild";
+        event[@"reason"] = [@"load failed: " stringByAppendingString:message];
+        StokeShowState(@"stoke  rebuild needed", UIColor.systemOrangeColor);
+        StokeAppendEvent(event);
+        return;
+    }
+    if (redrawName.length > 0) {
+        [NSNotificationCenter.defaultCenter postNotificationName:redrawName object:nil];
+    }
+    goodGeneration = generation;
+    StokeShowCurrent();
+    event[@"event"] = @"reloaded";
+    // A decimal number prints as written; a double such as 2.3 prints as 2.2999999999999998.
+    event[@"ms"] = [NSDecimalNumber decimalNumberWithString:[NSString stringWithFormat:@"%.1f", ms]];
+    [StokeFrameWaiter afterFrames:2 run:^{
+        StokeAppendEvent(event);
+    }];
+}
+
+static void StokeScanDrop(void) {
+    NSString *drop = [sessionPath stringByAppendingPathComponent:@"drop"];
+    NSArray<NSString *> *names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:drop error:nil] ?: @[];
+    NSMutableArray<NSNumber *> *generations = [NSMutableArray array];
+    for (NSString *name in names) {
+        if (![name hasPrefix:@"gen-"] || ![name.pathExtension isEqualToString:@"bundle"]) continue;
+        NSInteger generation = [[name substringWithRange:NSMakeRange(4, name.length - 11)] integerValue];
+        if (generation > loadedGeneration) [generations addObject:@(generation)];
+    }
+    [generations sortUsingSelector:@selector(compare:)];
+    for (NSNumber *generation in generations) {
+        NSString *name = [NSString stringWithFormat:@"gen-%ld.bundle", (long)generation.integerValue];
+        StokeLoadGeneration(generation.integerValue, [drop stringByAppendingPathComponent:name]);
+    }
+}
+
+static dispatch_source_t StokeWatchFolder(NSString *path, void (^handler)(void)) {
+    int fd = open(path.fileSystemRepresentation, O_EVTONLY);
+    if (fd < 0) return nil;
+    dispatch_source_t source =
+        dispatch_source_create(DISPATCH_SOURCE_TYPE_VNODE, (uintptr_t)fd, DISPATCH_VNODE_WRITE, dispatch_get_main_queue());
+    dispatch_source_set_event_handler(source, handler);
+    dispatch_source_set_cancel_handler(source, ^{
+        close(fd);
+    });
+    dispatch_resume(source);
+    return source;
+}
+
+static NSString *StokeSourceID(void) {
+    NSString *path = [NSBundle.mainBundle pathForResource:@"stoke-source-id" ofType:nil];
+    NSString *value = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil];
+    return [value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] ?: @"";
+}
+
+static void StokeStart(void) {
+    if (dropWatch != nil) return;
+    NSString *drop = [sessionPath stringByAppendingPathComponent:@"drop"];
+    dropWatch = StokeWatchFolder(drop, ^{
+        StokeScanDrop();
+    });
+    sessionWatch = StokeWatchFolder(sessionPath, ^{
+        StokeApplyControl();
+    });
+    StokeShowCurrent();
+    StokeApplyControl();
+    StokeAppendEvent(@{@"event" : @"ready", @"sourceId" : StokeSourceID(), @"pid" : @(getpid()), @"generation" : @0});
+    StokeScanDrop();
+}
+
+__attribute__((constructor)) static void StokeLoaderInit(void) {
+    NSDictionary *environment = NSProcessInfo.processInfo.environment;
+    sessionPath = environment[@"STOKE_SESSION"];
+    if (sessionPath.length == 0) return;
+    redrawName = environment[@"STOKE_REDRAW_NOTIFICATION"];
+    // The first active scene is the earliest moment the pill has a screen to sit on and the app can redraw.
+    [NSNotificationCenter.defaultCenter addObserverForName:UISceneDidActivateNotification
+                                                    object:nil
+                                                     queue:NSOperationQueue.mainQueue
+                                                usingBlock:^(NSNotification *note) {
+                                                    StokeStart();
+                                                }];
+}

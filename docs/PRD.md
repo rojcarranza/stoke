@@ -1,7 +1,6 @@
 # stoke product requirements
 
-Status: requirements for a tool that is not built yet.
-No engine code exists.
+Status: the engine (section 6.1) is built for release 0.1.0; the screen tree (section 6.2) is next.
 This document says who stoke is for, what it must do and how to tell each piece is done.
 How it works is in the [architecture document](ARCHITECTURE.md).
 If the two disagree about behavior, fix both in the same change.
@@ -35,17 +34,18 @@ The people who use an app never see it.
 
 ### Time targets
 
-These are targets, not measurements.
 Each is timed from the save of the file to the exit of `wait`, on the repository's test app, on the development Mac.
+The engine meets every target.
+It was measured on an iPhone 18 Pro simulator on iOS 27.2 with Xcode 27.2, while other builds kept the Mac busy (load average 60 to 140).
 
-| Case | Target | Lab, timed from compile start |
+| Case | Target | Measured |
 | --- | --- | --- |
-| First edit after `start` | 6 s or less | 4.7 s to compile and link cold, 2.48 s to loaded when warm |
-| Later edit | 2 s or less | 0.71 s |
-| Edit the check refuses (exit 2) | 1 s or less | not measured, the edit check is not built |
-| Compile error (exit 1) | 3 s or less | not measured |
+| First edit after `start` | 6 s or less | 0.74 to 0.76 s over 3 starts; 2.9 s once, in the first session on the busy Mac |
+| Later edit | 2 s or less | 0.65 to 0.75 s over 15 edits, median 0.69 s |
+| Edit the check refuses (exit 2) | 1 s or less | 0.06 to 0.13 s over 15 edits, median 0.07 s |
+| Compile error (exit 1) | 3 s or less | 0.34 to 0.43 s over 15 edits, median 0.37 s |
 
-The lab times leave out the time to notice the save and to check the edit.
+The first edit is fast because `start` compiles a warm-up file while the app launches ([architecture, section 7](ARCHITECTURE.md#7-compile-and-link)).
 
 ## 4. What it reloads
 
@@ -124,6 +124,8 @@ The hot build, loader, command-line tool and edit check.
 - Normal Debug and Release builds of the test app carry none of the hot flags, the loader or the redraw hook.
 - Code copied or ported from another project keeps that project's copyright and license notice.
 - A first release is tagged, with a SHA-256 checksum an app can pin.
+
+The results for the cases the lab did not try are in [section 14 of the architecture](ARCHITECTURE.md#14-cases-the-lab-did-not-try).
 
 ### 6.2 Screen tree and layout checks
 
