@@ -14,6 +14,6 @@
   "unit_time_limit": 60,
   "nightly_label": "the E2E test target, which runs only with STOKE_E2E=1 because it needs a simulator",
   "test_picker": "none: the unit tests take seconds; the E2E target runs when the engine or the test app changes",
-  "nightly_suite": "none: no scheduler yet; STOKE_E2E=1 swift test --filter E2E runs before each release",
+  "nightly_suite": "STOKE_E2E=1 swift test, the full suite with the end-to-end target; run by hand before each release, since the project has no scheduler yet",
   "uses_secrets": false
 }
