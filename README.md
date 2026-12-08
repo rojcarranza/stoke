@@ -30,7 +30,7 @@ The session's files, including `events.jsonl`, live in `.stoke/<scheme>/` beside
 - `STOKE_E2E=1 swift test --filter E2E` runs the end-to-end tests on a simulator against the test app in `TestApp`; without `STOKE_E2E=1` they are skipped.
 - `scripts/check-normal-builds.sh` shows that the test app's normal Debug and Release builds carry no hot pieces.
 - `scripts/release.sh v0.1.0` builds the release binary and prints its SHA-256.
-  The binary holds no path of the folder or account that built it, and the same commit gives the same SHA-256 from any folder with the same Xcode.
+  The binary holds no path of the folder or account that built it, and the same commit gives the same SHA-256 from any folder with the same Xcode at the same install path.
 
 ## Why
 
