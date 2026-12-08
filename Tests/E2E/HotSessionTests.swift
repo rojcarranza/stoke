@@ -157,27 +157,66 @@ final class HotSessionTests: XCTestCase {
         assertColor(try screenshot(), x: 201, y: 807, background, "stoke shot leaves the pill out")
     }
 
-    // MARK: PRD 6.1: fresh rebuild after 50 loads, and stale answers
+    // MARK: PRD 6.1: fresh rebuild after 50 loads
 
+    /// A person saves while the app is rebuilt and relaunched after the 50th load. The save lands after the build read
+    /// the file and before the relaunched app reports ready, and it still loads.
     func test9FiftiethLoadRebuildsAndRelaunches() throws {
+        let oldPid = try XCTUnwrap(readyPids().last)
+        var generation = 0
         var count = 0
-        while readyPids().count == 1 {
+        while generation < 50 {
             count += 1
-            XCTAssertLessThanOrEqual(count, 50, "no rebuild by the 50th load")
-            if count > 50 { return }
+            guard count <= 50 else { return XCTFail("no 50th load after 50 edits") }
             try replaceLine(containing: "Text(\"Hot reload", with: "                    Text(\"Hot reload \(count)\")")
-            let answer = wait(Self.contentView, timeout: 300)
+            let answer = wait(Self.contentView)
             XCTAssertEqual(answer.status, 0, answer.output)
+            generation = try XCTUnwrap(loadedGeneration(answer.output), answer.output)
         }
+        try waitUntilEnded(oldPid)
+        try replaceLine(containing: "Text(\"Hot reload", with: "                    Text(\"Hot reload again\")")
+        let saved = try modificationTime(Self.contentView)
+        let answer = wait(Self.contentView, timeout: 300)
+        XCTAssertEqual(answer.status, 0, answer.output)
+        XCTAssertTrue(answer.output.contains("generation 1 "), answer.output)
         let events = Self.readEvents()
         let lastReady = try XCTUnwrap(events.lastIndex { $0["event"] as? String == "ready" })
         XCTAssertTrue(events[..<lastReady].contains { $0["event"] as? String == "building" }, "a fresh rebuild ran")
         XCTAssertEqual(events[..<lastReady].last { $0["event"] as? String == "reloaded" }?["generation"] as? Int, 50)
-        try replaceLine(containing: "Text(\"Hot reload", with: "                    Text(\"Hot reload again\")")
+        XCTAssertLessThan(saved, try XCTUnwrap(events[lastReady]["t"] as? Double), "saved before the app was ready")
+    }
+
+    // MARK: a save while start launches the app
+
+    /// A person saves while `stoke start` installs and launches the app. The save lands after the build read the file
+    /// and before the watcher starts, and it still loads.
+    func testYSaveWhileStartLaunchesTheAppLoads() throws {
+        let oldPid = try XCTUnwrap(readyPids().last)
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent("stoke-start-\(UUID().uuidString)")
+        XCTAssertTrue(FileManager.default.createFile(atPath: output.path, contents: nil))
+        defer { try? FileManager.default.removeItem(at: output) }
+        let start = Process()
+        start.executableURL = Self.stokeExecutable
+        start.arguments = ["start", "--device", Self.device]
+        start.currentDirectoryURL = Self.app
+        let handle = try FileHandle(forWritingTo: output)
+        start.standardOutput = handle
+        start.standardError = handle
+        try start.run()
+        try waitUntilEnded(oldPid)
+        try replaceLine(containing: "Text(\"Hot reload", with: "                    Text(\"Hot reload at start\")")
+        let saved = try modificationTime(Self.contentView)
+        start.waitUntilExit()
+        try handle.close()
+        XCTAssertEqual(start.terminationStatus, 0, (try? String(contentsOf: output, encoding: .utf8)) ?? "")
         let answer = wait(Self.contentView)
         XCTAssertEqual(answer.status, 0, answer.output)
         XCTAssertTrue(answer.output.contains("generation 1 "), answer.output)
+        let ready = try XCTUnwrap(Self.readEvents().last { $0["event"] as? String == "ready" })
+        XCTAssertLessThan(saved, try XCTUnwrap(ready["t"] as? Double), "saved before the app was ready")
     }
+
+    // MARK: PRD 6.1: stale answers
 
     func testZRelaunchedAppAnswersStale() throws {
         XCTAssertEqual(Self.stoke(["relaunch"]).status, 0)
@@ -206,10 +245,13 @@ final class HotSessionTests: XCTestCase {
         return (process.terminationStatus, String(decoding: data, as: UTF8.self))
     }
 
+    static var stokeExecutable: URL {
+        Bundle(for: HotSessionTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("stoke")
+    }
+
     @discardableResult
     static func stoke(_ arguments: [String]) -> (status: Int32, output: String) {
-        let products = Bundle(for: HotSessionTests.self).bundleURL.deletingLastPathComponent()
-        return run(products.appendingPathComponent("stoke").path, arguments)
+        run(stokeExecutable.path, arguments)
     }
 
     func wait(_ file: String, timeout: Int = 120) -> (status: Int32, output: String) {
@@ -235,6 +277,30 @@ final class HotSessionTests: XCTestCase {
         return text.split(separator: "\n").compactMap {
             try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any]
         }
+    }
+
+    /// The generation in `wait`'s reloaded answer, or nil for any other answer.
+    func loadedGeneration(_ output: String) -> Int? {
+        guard let range = output.range(of: #"as generation (\d+) "#, options: .regularExpression) else { return nil }
+        return Int(output[range].dropFirst("as generation ".count).dropLast())
+    }
+
+    /// Waits until the process has ended: a relaunch ends the running app before it starts the new one.
+    func waitUntilEnded(_ pid: Int) throws {
+        let deadline = Date().addingTimeInterval(300)
+        while kill(pid_t(pid), 0) == 0 {
+            guard Date() < deadline else {
+                throw NSError(
+                    domain: "HotSessionTests", code: 2,
+                    userInfo: [NSLocalizedDescriptionKey: "process \(pid) still runs after 300 s"])
+            }
+            usleep(50_000)
+        }
+    }
+
+    func modificationTime(_ path: String) throws -> Double {
+        let attributes = try FileManager.default.attributesOfItem(atPath: path)
+        return try XCTUnwrap(attributes[.modificationDate] as? Date).timeIntervalSince1970
     }
 
     func readyPids() -> [Int] {

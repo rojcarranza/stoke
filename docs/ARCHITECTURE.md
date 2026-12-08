@@ -107,6 +107,7 @@ stoke keeps every flag about how code compiles and drops those about what the dr
 When the module was already up to date, the build prints no such line, and stoke uses the command it kept from the last build that compiled the module.
 A kept command names the stoke version that read it, and another version builds the module again instead of using it.
 Each compiled file is copied as built, and a file saved while the build ran makes stoke build again, so the copies are what the app runs.
+A file saved after the build, while the app is installed and launched, is loaded by the watcher when it starts.
 The session lives in `.stoke/<scheme>/` beside `.stoke.json`: the build folder, the copies, each generation's files, the watcher's lock and the session folder the loader reads.
 The app repo ignores `.stoke/` (section 10).
 
@@ -315,7 +316,7 @@ New fields: `generation`, `sourceId`, `pid` on `ready`, `seq` on `pill-hidden`, 
 | Event | Written by | When |
 | --- | --- | --- |
 | `ready` | loader | the app's first scene is active and the loader watches `drop/` |
-| `watching` | CLI | the watcher has handled every file that differed from the build and watches for saves |
+| `watching` | CLI | the watcher has handled every file that differed from the build and watches for saves; `t` is when it began reading the files |
 | `compiling` | CLI | an allowed edit starts compiling as generation N |
 | `reloaded` | loader | generation N loaded and two frames were drawn since the redraw |
 | `failed` | CLI | the edit did not compile; `errors` holds the lines |
@@ -339,7 +340,8 @@ The CLI writes it into the built app as `stoke-source-id`, and the loader reads 
 
 - the `ready` event names another source id than the session's build, so the app runs another build;
 - the watcher is not running and the file has no answer yet;
-- the file differs from the build and changed before the watcher last started, which is the case after `relaunch`: the relaunched app runs the build, not the edits.
+- the file differs from the build, has no answer, and changed before the watcher last began reading the files.
+  After `start` and the fresh rebuild the watcher loads every such file, so this happens after `relaunch`: the relaunched app runs the build, not the edits.
 
 ## 9. Screen text tree and layout checks
 

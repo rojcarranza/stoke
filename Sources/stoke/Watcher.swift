@@ -38,15 +38,26 @@ final class Watcher {
     ///   `wait` answers those files with exit 3. After `start`, every file that differs from the build is loaded.
     func run(fromDisk: Bool) -> Never {
         for source in sources {
-            stats[source] = stat(source)
             handled[source] = fromDisk ? fileDigest(source) : state.builtDigests[source]
         }
-        if !fromDisk { poll() }
-        log.append(Event("watching", generation: state.generation))
+        catchUp()
         while true {
             sleepSeconds(0.1)
             poll()
         }
+    }
+
+    /// Handles every file that differs from what the app runs, then writes `watching`. Each file is read again, so a
+    /// save made while the app was built or launched is loaded, never taken as already seen. The event carries the
+    /// time this pass began: `wait` calls a file stale when it changed before that time and has no answer, and this
+    /// pass read every such file.
+    func catchUp() {
+        let began = now()
+        stats = [:]
+        poll()
+        var watching = Event("watching", generation: state.generation)
+        watching.t = began
+        log.append(watching)
     }
 
     func stat(_ path: String) -> (Double, Int) {
@@ -140,9 +151,8 @@ final class Watcher {
         replaced = [:]
         types = buildIndex()
         for source in sources {
-            stats[source] = stat(source)
             handled[source] = state.builtDigests[source]
         }
-        log.append(Event("watching", generation: 0))
+        catchUp()
     }
 }
