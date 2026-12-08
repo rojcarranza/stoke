@@ -370,7 +370,7 @@ Turning accessibility on makes the simulator load its accessibility bundles over
 A read waits for them, until UIKit's bundle has loaded and a second has passed with no further one.
 Where no bundle carries that name, it waits five seconds from the switch.
 The CLI gives a read 30 s before it reports that the loader did not answer.
-Built: the first read right after a launch answered in 1.4 to 2.6 s, later ones in 0.06 to 0.08 s.
+Built: the first read right after a launch answered in about 1.5 to 3 s, longer on a busy computer, and later ones in under 0.3 s.
 
 **Tree lines.**
 `tree` prints one line per element, top to bottom, then left to right: role, label, identifier and frame.
