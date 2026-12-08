@@ -131,9 +131,7 @@ final class Watcher {
         // Let the loader answer this generation first, so `wait` for it gets its own answer.
         _ = context.waitForEvent("reloaded", after: ready, timeout: 10) { ($0.generation ?? 0) >= generation }
         log.append(Event("building", reason: "\(generation) loads reached the reload limit of \(context.reloadLimit)"))
-        let pid = state.watcherPid
-        var fresh = try HotBuild.build(context, device: state.device, appArguments: state.appArguments)
-        fresh.watcherPid = pid
+        let fresh = try HotBuild.build(context, device: state.device, appArguments: state.appArguments)
         try fresh.save(context.paths)
         state = fresh
         _ = try HotBuild.launch(context, state: state)

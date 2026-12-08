@@ -48,7 +48,7 @@ enum Shell {
 
     /// Starts a program that outlives this one, in a session of its own so a Ctrl-C in the caller's terminal does
     /// not reach it, with its output appended to `logPath`.
-    static func spawnDetached(_ program: String, _ arguments: [String], logPath: String) throws -> pid_t {
+    static func spawnDetached(_ program: String, _ arguments: [String], logPath: String) throws {
         var fileActions: posix_spawn_file_actions_t?
         posix_spawn_file_actions_init(&fileActions)
         defer { posix_spawn_file_actions_destroy(&fileActions) }
@@ -64,11 +64,6 @@ enum Shell {
         var pid: pid_t = 0
         let status = posix_spawn(&pid, program, &fileActions, &attributes, argv, environ)
         guard status == 0 else { throw StokeError("cannot start \(program): \(String(cString: strerror(status)))") }
-        return pid
-    }
-
-    static func isRunning(_ pid: pid_t) -> Bool {
-        kill(pid, 0) == 0 || errno == EPERM
     }
 }
 

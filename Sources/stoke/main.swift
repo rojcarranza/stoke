@@ -88,6 +88,7 @@ func runCommand(_ arguments: Arguments) throws -> Int32 {
         return try Commands.stop(try Context(settingsOption: arguments.options["--settings"]))
     case "watch-session":
         let context = try Context(settingsOption: arguments.options["--settings"])
+        try WatcherLock.acquire(context.paths)
         Watcher(context: context, state: try SessionState.load(context.paths))
             .run(fromDisk: arguments.flags.contains("--from-disk"))
     default:

@@ -117,7 +117,7 @@ enum HotBuild {
         return SessionState(
             settingsPath: context.settingsPath, device: device, appArguments: appArguments, sourceId: id,
             builtDigests: digests, compile: compile, appPath: appPath, executablePath: "\(appPath)/\(executable)",
-            loaderPath: try compileLoader(context, sdk: compile.sdk), generation: 0, watcherPid: nil)
+            loaderPath: try compileLoader(context, sdk: compile.sdk), generation: 0)
     }
 
     private static func findApp(in products: String, bundleId: String) throws -> (String, String) {

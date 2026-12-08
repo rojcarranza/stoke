@@ -7,12 +7,12 @@ enum Commands {
     static func start(_ context: Context, device requested: String?, appArguments: [String]) throws -> Int32 {
         stopWatcher(context)
         let device = try chooseDevice(requested)
-        var state = try HotBuild.build(context, device: device, appArguments: appArguments)
+        let state = try HotBuild.build(context, device: device, appArguments: appArguments)
         let warmUp = try GenerationBuilder(context: context, state: state).warmUp()
         try state.save(context.paths)
         let ready = try HotBuild.launch(context, state: state)
         warmUp.waitUntilExit()
-        try startWatcher(context, state: &state, fromDisk: false)
+        try startWatcher(context, fromDisk: false)
         print("ready: \(context.settings.bundleId) pid \(ready.pid ?? 0) on \(device), source id \(state.sourceId)")
         print("session: \(context.paths.session)")
         return 0
@@ -25,32 +25,26 @@ enum Commands {
         state.generation = 0
         try state.save(context.paths)
         let ready = try HotBuild.launch(context, state: state)
-        try startWatcher(context, state: &state, fromDisk: true)
+        try startWatcher(context, fromDisk: true)
         print("ready: \(context.settings.bundleId) pid \(ready.pid ?? 0), generation 0")
         return 0
     }
 
-    static func startWatcher(_ context: Context, state: inout SessionState, fromDisk: Bool) throws {
+    static func startWatcher(_ context: Context, fromDisk: Bool) throws {
         let before = context.log.read().count
         var arguments = ["watch-session"]
         if fromDisk { arguments.append("--from-disk") }
         arguments += ["--settings", context.settingsPath]
-        let pid = try Shell.spawnDetached(currentExecutable(), arguments, logPath: context.paths.watcherLog)
-        state.watcherPid = pid
-        try state.save(context.paths)
+        try Shell.spawnDetached(currentExecutable(), arguments, logPath: context.paths.watcherLog)
         guard context.waitForEvent("watching", after: before, timeout: 120) != nil else {
             throw StokeError("the watcher did not start; see \(context.paths.watcherLog)")
         }
     }
 
     static func stopWatcher(_ context: Context) {
-        guard var state = try? SessionState.load(context.paths), let pid = state.watcherPid else { return }
-        if Shell.isRunning(pid) {
-            kill(pid, SIGTERM)
-            for _ in 0..<50 where Shell.isRunning(pid) { sleepSeconds(0.1) }
-        }
-        state.watcherPid = nil
-        try? state.save(context.paths)
+        guard let pid = WatcherLock.holder(context.paths) else { return }
+        kill(pid, SIGTERM)
+        for _ in 0..<50 where WatcherLock.holder(context.paths) != nil { sleepSeconds(0.1) }
     }
 
     /// The device named by `--device` or STOKE_DEVICE, else the one booted iPhone simulator.
@@ -86,7 +80,7 @@ enum Commands {
             let answer = WaitDecision.decide(
                 events: context.log.read(), file: path, digest: sha256Hex(data), builtDigest: state.builtDigests[path],
                 sourceId: state.sourceId, modified: HotBuild.modificationTime(path),
-                watcherRunning: state.watcherPid.map(Shell.isRunning) ?? false)
+                watcherRunning: WatcherLock.holder(context.paths) != nil)
             switch answer {
             case .reloaded(let event):
                 let views = (event.views ?? []).joined(separator: ", ")

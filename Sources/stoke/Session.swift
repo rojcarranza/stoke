@@ -28,6 +28,7 @@ struct SessionPaths {
     var moduleCache: String { "\(root)/module-cache" }
     var loader: String { "\(root)/loader" }
     var watcherLog: String { "\(root)/watcher.log" }
+    var watcherLock: String { "\(root)/watcher.lock" }
     var shots: String { "\(root)/shots" }
 
     func builtCopy(of source: String) -> String {
@@ -55,7 +56,6 @@ struct SessionState: Codable {
     var loaderPath: String
     /// The newest generation dropped since the app launched.
     var generation: Int
-    var watcherPid: Int32?
 
     static func load(_ paths: SessionPaths) throws -> SessionState {
         guard let data = FileManager.default.contents(atPath: paths.state) else {
@@ -138,6 +138,44 @@ struct Context {
             if events.count > after, let found = events[after...].first(where: { $0.event == name && matches($0) }) {
                 return found
             }
+            sleepSeconds(0.05)
+        }
+        return nil
+    }
+}
+
+/// The watcher holds an exclusive lock on `watcher.lock` for its whole life and writes its process id there. The
+/// kernel drops the lock when the process ends, so a held lock means this session's watcher is alive, and stoke never
+/// signals a process id that a crash or reboot handed to another program.
+enum WatcherLock {
+    /// Takes the lock for the calling process until it exits. The descriptor closes on exec, so the compilers and
+    /// builds the watcher starts never hold the lock after it ends.
+    static func acquire(_ paths: SessionPaths) throws {
+        let lock = open(paths.watcherLock, O_RDWR | O_CREAT | O_CLOEXEC, 0o644)
+        guard lock >= 0 else { throw StokeError("cannot open \(paths.watcherLock)") }
+        guard flock(lock, LOCK_EX | LOCK_NB) == 0 else {
+            throw StokeError("another watcher already runs for this session")
+        }
+        ftruncate(lock, 0)
+        let text = Array("\(getpid())\n".utf8)
+        _ = text.withUnsafeBytes { write(lock, $0.baseAddress, $0.count) }
+    }
+
+    /// The process id of the watcher that holds the lock, or nil when none does.
+    static func holder(_ paths: SessionPaths) -> pid_t? {
+        let lock = open(paths.watcherLock, O_RDONLY | O_CLOEXEC)
+        guard lock >= 0 else { return nil }
+        defer { close(lock) }
+        if flock(lock, LOCK_SH | LOCK_NB) == 0 {
+            flock(lock, LOCK_UN)
+            return nil
+        }
+        // The watcher writes its id just after it takes the lock, so a reader can briefly find the file empty.
+        for _ in 0..<20 {
+            var buffer = [UInt8](repeating: 0, count: 32)
+            let count = pread(lock, &buffer, buffer.count, 0)
+            let text = String(decoding: buffer.prefix(max(count, 0)), as: UTF8.self)
+            if let pid = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines)) { return pid }
             sleepSeconds(0.05)
         }
         return nil
