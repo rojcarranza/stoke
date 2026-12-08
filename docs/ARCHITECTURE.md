@@ -395,6 +395,11 @@ The digest lives in the app repo, not with the release, so a replaced release fi
 A build from source records the tag's commit id the same way, since a tag can move.
 The loader runs inside the app and the CLI runs with the developer's rights, which is why the pin is checked.
 
+**Release binary.** `scripts/release.sh` builds it with no debug info.
+A debug map would name every source and object file by its full path, so the binary would publish the folder it was built in, with the account name when that folder is in a home folder.
+The script refuses a binary that names its build folder, as given or resolved, or the home folder of whoever runs it.
+With no build path inside, one commit gives the same SHA-256 from any folder when built with the same Xcode at the same install path, which the binary keeps as a library search path.
+
 **Why exact.**
 The Swift features in section 12 can change in any Xcode release.
 Pinning means an app keeps working until its owner chooses to move, and an upgrade is one reviewed change to one file.
