@@ -2,7 +2,34 @@
 
 Hot reload for iOS apps. Edit a Swift file, and the changed code is swapped into the app already running in the simulator, with no rebuild.
 
-Status: design only. This repository holds no code yet. The [architecture document](docs/ARCHITECTURE.md) and the [product requirements](docs/PRD.md) are written. The engine comes next.
+Status: the engine is built and released as 0.1.0, as the [product requirements](docs/PRD.md#61-engine) ask.
+The screen tree and layout checks come next.
+How it works is in the [architecture document](docs/ARCHITECTURE.md).
+
+## Use
+
+An app repository adds `.stoke.json` (see [section 10 of the architecture](docs/ARCHITECTURE.md#10-how-apps-pin-a-release)) and a one-file redraw hook under its hot compile condition, such as the test app's `TestApp/StokeTestApp/HotReloadRedraw.swift`.
+Then, from the app repository, with an iPhone simulator booted:
+
+```sh
+stoke start                      # hot build, install, launch with the loader; returns when the app is ready
+# edit a Swift file
+stoke wait Sources/MyView.swift  # 0 reloaded, 1 compile error, 2 rebuild needed, 3 stale or no answer
+stoke shot                       # screenshot without the status pill; prints its path
+stoke stop
+```
+
+`start` uses the one booted iPhone simulator, or the one named by `--device <udid>` or `STOKE_DEVICE`.
+Words after `--` go to the app as launch arguments, such as `stoke start -- -screen catalog`.
+`stoke relaunch` starts the same build again with no loaded edits.
+The session's files, including `events.jsonl`, live in `.stoke/<scheme>/` beside `.stoke.json`, which the app repository should ignore.
+
+## Build and test
+
+- `swift build --build-tests && swift test --filter StokeCoreTests` builds the tool and runs the unit tests.
+- `STOKE_E2E=1 swift test --filter E2E` runs the end-to-end tests on a simulator against the test app in `TestApp`; without `STOKE_E2E=1` they are skipped.
+- `scripts/check-normal-builds.sh` shows that the test app's normal Debug and Release builds carry no hot pieces.
+- `scripts/release.sh v0.1.0` builds the release binary and prints its SHA-256.
 
 ## Why
 
@@ -12,7 +39,7 @@ In a lab run on a real app (Xcode 27.2, iPhone simulator), an edit that added a 
 
 - **Hot build.** The app is built once into its own build folder, with the project file untouched. Flags: `ENABLE_DEBUG_DYLIB=NO`, `SWIFT_ENABLE_OPAQUE_TYPE_ERASURE=YES`, `-Xfrontend -enable-implicit-dynamic`, `-Xfrontend -enable-private-imports`, `-Xlinker -export_dynamic`, and an app-specific compile condition.
 - **Loader.** A small Objective-C dynamic library is inserted into the simulator app with `SIMCTL_CHILD_DYLD_INSERT_LIBRARIES`. It watches a drop folder, loads each new bundle with `dlopen`, posts the app's redraw notification, writes `events.jsonl` lines and draws a status pill. It never links into an app.
-- **Command-line tool.** A Swift tool using SwiftSyntax watches the working copy, compares the edited file with the file as built, and writes a replacement file using `@_dynamicReplacement`. It compiles and links the replacement as a bundle in well under a second (0.63 s measured).
+- **Command-line tool.** A Swift tool using SwiftSyntax watches the working copy, compares the edited file with the file as built, and writes a replacement file using `@_dynamicReplacement`. It compiles and links the replacement as a bundle, and a later edit is on screen about 0.7 s after the save.
 - **Edit check.** Allowed: bodies of computed properties and functions on non-generic top-level types. Anything else (stored properties, added or removed members, signatures, new types, enum cases, generics) answers exit code 2 with the declaration and reason, before compiling.
 - **Generations.** Each load chains on the last. After 50 loads the tool rebuilds and relaunches, because Swift cannot unload code.
 - **Commands.** `start`, `relaunch`, `wait` (exit 0 reloaded, 1 compile error, 2 rebuild needed, 3 stale or no answer in time), `shot`, `stop`. Exit codes never claim a reload that did not happen.
@@ -26,4 +53,5 @@ Risk: `@_dynamicReplacement`, `@_private` imports and the two frontend flags are
 
 stoke is licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
 
-Apache-2.0 was chosen because stoke adapts code from an MIT project and an Apache-2.0 project, and it carries both cleanly, with an explicit patent grant.
+Apache-2.0 was chosen because stoke follows the approach of an MIT project and an Apache-2.0 project and can carry code from both cleanly, with an explicit patent grant.
+The engine copies no code from either, as section 6 of the architecture says.
