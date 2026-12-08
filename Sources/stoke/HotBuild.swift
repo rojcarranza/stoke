@@ -14,6 +14,9 @@ enum HotBuild {
             "SWIFT_ENABLE_OPAQUE_TYPE_ERASURE=YES",
             // Off, so the module's compile command, which each generation reuses, carries no cache flags.
             "COMPILATION_CACHE_ENABLE_CACHING=NO",
+            // One architecture, the simulator's: a project set to build every architecture in Debug would print a
+            // compile command per architecture, and bundles built from the wrong one would fail to load.
+            "ONLY_ACTIVE_ARCH=YES",
             "OTHER_SWIFT_FLAGS=$(inherited) -Xfrontend -enable-implicit-dynamic -Xfrontend -enable-private-imports",
             "OTHER_LDFLAGS=$(inherited) -Xlinker -export_dynamic",
             "SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) \(context.settings.compileCondition)",
