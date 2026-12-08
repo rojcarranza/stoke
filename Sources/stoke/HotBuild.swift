@@ -69,7 +69,7 @@ enum HotBuild {
             for source in compile.sources where source.hasSuffix(".swift") {
                 compiled[source] = FileManager.default.contents(atPath: source)
             }
-            let changed = compile.sources.filter { modificationTime($0) >= started }
+            let changed = sourcesChanged(compile.sources, since: started, outside: paths.derivedData)
             if !changed.isEmpty {
                 guard attempt < 4 else { throw StokeError("sources keep changing during the hot build: \(changed)") }
                 say("\(changed.count) file(s) changed during the build; building again")
@@ -187,11 +187,6 @@ enum HotBuild {
                 "the app launched but the loader never reported ready; is the app's scene active? See \(paths.events)")
         }
         return ready
-    }
-
-    static func modificationTime(_ path: String) -> Double {
-        let attributes = try? FileManager.default.attributesOfItem(atPath: path)
-        return (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
     }
 }
 

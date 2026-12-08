@@ -107,6 +107,7 @@ stoke keeps every flag about how code compiles and drops those about what the dr
 When the module was already up to date, the build prints no such line, and stoke uses the command it kept from the last build that compiled the module.
 A kept command names the stoke version that read it, and another version builds the module again instead of using it.
 Each compiled file is copied as built, and a file saved while the build ran makes stoke build again, so the copies are what the app runs.
+Files inside the build folder do not count as saves: the build writes them itself before compiling them, such as Xcode's generated asset symbols, so a first start builds once.
 stoke reads each file before it looks for such a save, so a save between that check and the copy cannot pass for the built text.
 A file saved after the build, while the app is installed and launched, is loaded by the watcher when it starts.
 The session lives in `.stoke/<scheme>/` beside `.stoke.json`: the build folder, the copies, each generation's files, the watcher's lock and the session folder the loader reads.

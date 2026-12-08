@@ -17,6 +17,7 @@ final class HotSessionTests: XCTestCase {
     nonisolated(unsafe) static var createdDevice = false
     nonisolated(unsafe) static var setupError: String?
     nonisolated(unsafe) static var firstPid = 0
+    nonisolated(unsafe) static var startOutput = ""
 
     static let repository = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -30,6 +31,8 @@ final class HotSessionTests: XCTestCase {
         do {
             app = FileManager.default.temporaryDirectory.appendingPathComponent("stoke-e2e-\(UUID().uuidString)")
             try FileManager.default.copyItem(at: repository.appendingPathComponent("TestApp"), to: app)
+            // A session left by a run by hand would make the first start a warm one.
+            try? FileManager.default.removeItem(at: app.appendingPathComponent(".stoke"))
             if let named = ProcessInfo.processInfo.environment["STOKE_E2E_DEVICE"] {
                 device = named
             } else {
@@ -38,6 +41,7 @@ final class HotSessionTests: XCTestCase {
                 createdDevice = true
             }
             let started = stoke(["start", "--device", device])
+            startOutput = started.output
             guard started.status == 0 else {
                 setupError = "stoke start failed: \(started.output)"
                 return
@@ -64,6 +68,22 @@ final class HotSessionTests: XCTestCase {
         if let error = Self.setupError {
             throw NSError(domain: "HotSessionTests", code: 1, userInfo: [NSLocalizedDescriptionKey: error])
         }
+    }
+
+    // MARK: a first start builds once
+
+    /// Bug: a first `stoke start` on an app with an asset catalog built the app twice with nothing saved, because it
+    /// took Xcode's generated asset symbols, which the build writes, for a save made during the build.
+    func test0FirstStartBuildsOnce() throws {
+        let statePath = Self.app.appendingPathComponent(".stoke/StokeTestApp/state.json").path
+        let state = try XCTUnwrap(FileManager.default.contents(atPath: statePath))
+        let built = try XCTUnwrap(
+            (try JSONSerialization.jsonObject(with: state) as? [String: Any])?["builtDigests"] as? [String: Any])
+        XCTAssertTrue(
+            built.keys.contains { $0.hasSuffix("/DerivedSources/GeneratedAssetSymbols.swift") },
+            "the build compiled Xcode's generated asset symbols: \(built.keys.sorted())")
+        let builds = Self.startOutput.components(separatedBy: "building StokeTestApp for the hot session").count - 1
+        XCTAssertEqual(builds, 1, Self.startOutput)
     }
 
     // MARK: PRD 6.1: value edit, added modifier, second edit
