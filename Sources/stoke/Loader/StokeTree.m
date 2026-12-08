@@ -28,12 +28,13 @@ void StokeEnableAccessibility(void) {
     if (enable != NULL) enable(YES);
 }
 
-// Turning accessibility on makes the system load its accessibility bundles over the next seconds, and until then a
-// UIKit control such as a stepper has no elements. They are in once UIKit's own has loaded and a second passed with
-// no further one; a system that names them differently is given five seconds.
+// Turning accessibility on makes the system load its accessibility bundles over the next seconds, and until the last
+// is in a UIKit control such as a stepper can have no elements. No call says the load is over, so it counts as over
+// once UIKit's own bundle has loaded and a second passed with no further one. The five seconds are only for a system
+// that names the bundles differently: a busy computer is still loading them by then.
 BOOL StokeAccessibilityReady(void) {
     double now = CACurrentMediaTime();
-    return (kitBundleLoaded && now - lastBundleAt > 1) || now - enabledAt > 5;
+    return kitBundleLoaded ? now - lastBundleAt > 1 : now - enabledAt > 5;
 }
 
 static NSString *StokeRole(id element) {

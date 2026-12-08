@@ -367,7 +367,9 @@ sequenceDiagram
 **Reading the screen.**
 The loader walks every window of the active scene, the pill's left out, as assistive technology would: hidden views, hidden elements and what lies under a modal view are skipped, and so are elements wholly off the screen.
 Turning accessibility on makes the simulator load its accessibility bundles over the next seconds, and until then a UIKit control such as a stepper has no elements.
-A read waits for them: until UIKit's bundle has loaded and a second has passed with no further one, or five seconds from the switch.
+A read waits for them, until UIKit's bundle has loaded and a second has passed with no further one.
+Where no bundle carries that name, it waits five seconds from the switch.
+The CLI gives a read 30 s before it reports that the loader did not answer.
 Built: the first read right after a launch answered in 2.0 to 2.6 s, later ones in 0.06 to 0.08 s.
 
 **Tree lines.**

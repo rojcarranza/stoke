@@ -140,9 +140,11 @@ enum Commands {
         _ = try SessionState.load(context.paths)
         let before = context.log.read().count
         let request = try Control.update(context.paths) { $0.treeSeq += 1 }
+        // The first read after a launch waits for the simulator's accessibility bundles, which a busy computer loads
+        // slowly.
         guard
             let answer = context.waitForEvent(
-                "tree", after: before, timeout: 10, matches: { $0.seq == request.treeSeq })
+                "tree", after: before, timeout: 30, matches: { $0.seq == request.treeSeq })
         else {
             throw StokeError("the loader did not answer; is the app running and on screen? Run stoke start")
         }
