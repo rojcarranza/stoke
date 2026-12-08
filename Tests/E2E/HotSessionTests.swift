@@ -8,7 +8,10 @@ import XCTest
 ///
 /// The tests share one session and run in name order, as a developer's edits would follow each other. They use the
 /// simulator named by STOKE_E2E_DEVICE, or create an iPhone 18 Pro simulator and delete it afterwards.
+///
+/// They run only with STOKE_E2E=1: they take minutes and need a simulator, so a plain `swift test` skips them.
 final class HotSessionTests: XCTestCase {
+    static let enabled = ProcessInfo.processInfo.environment["STOKE_E2E"] == "1"
     nonisolated(unsafe) static var app = URL(fileURLWithPath: "/")
     nonisolated(unsafe) static var device = ""
     nonisolated(unsafe) static var createdDevice = false
@@ -23,6 +26,7 @@ final class HotSessionTests: XCTestCase {
 
     override class func setUp() {
         super.setUp()
+        guard enabled else { return }
         do {
             app = FileManager.default.temporaryDirectory.appendingPathComponent("stoke-e2e-\(UUID().uuidString)")
             try FileManager.default.copyItem(at: repository.appendingPathComponent("TestApp"), to: app)
@@ -45,6 +49,7 @@ final class HotSessionTests: XCTestCase {
     }
 
     override class func tearDown() {
+        guard enabled else { return super.tearDown() }
         stoke(["stop"])
         if createdDevice {
             run("/usr/bin/xcrun", ["simctl", "shutdown", device])
@@ -55,6 +60,7 @@ final class HotSessionTests: XCTestCase {
     }
 
     override func setUpWithError() throws {
+        try XCTSkipUnless(Self.enabled, "set STOKE_E2E=1 to run the end-to-end tests on a simulator")
         if let error = Self.setupError {
             throw NSError(domain: "HotSessionTests", code: 1, userInfo: [NSLocalizedDescriptionKey: error])
         }

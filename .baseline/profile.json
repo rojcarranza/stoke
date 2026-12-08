@@ -1,1 +1,19 @@
-{"languages": [], "uses_secrets": false}
+{
+  "languages": [
+    "swift",
+    "objective-c",
+    "shell"
+  ],
+  "test_command": "swift test --filter StokeCoreTests",
+  "lint_steps": {
+    "swift-format": "xcrun swift-format lint -s -r Sources Tests Package.swift TestApp/StokeTestApp",
+    "shellcheck": "shellcheck scripts/release.sh scripts/check-normal-builds.sh"
+  },
+  "quick_check": "swift build --build-tests && swift test --filter StokeCoreTests",
+  "unit_tests": "swift test --filter StokeCoreTests",
+  "unit_time_limit": 60,
+  "nightly_label": "the E2E test target, which runs only with STOKE_E2E=1 because it needs a simulator",
+  "test_picker": "none: the unit tests take seconds; the E2E target runs when the engine or the test app changes",
+  "nightly_suite": "none: no scheduler yet; STOKE_E2E=1 swift test --filter E2E runs before each release",
+  "uses_secrets": false
+}
