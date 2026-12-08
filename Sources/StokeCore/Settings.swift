@@ -15,8 +15,6 @@ public struct Settings: Codable, Equatable, Sendable {
     public var project: String?
     public var workspace: String?
     public var configuration: String?
-    /// Loads before a fresh rebuild and relaunch, because Swift cannot unload code.
-    public var reloadLimit: Int?
 
     public static let fileName = ".stoke.json"
 

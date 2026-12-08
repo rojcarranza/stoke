@@ -6,7 +6,6 @@ import SwiftSyntax
 ///
 /// Text is compared as token texts joined by spaces, so whitespace and comments never count as an edit.
 public struct SourceFile {
-    public let text: String
     public let imports: [String]
     public let types: [TypeDeclaration]
     /// Top-level declarations and code that are neither imports nor types, in order.
@@ -15,7 +14,6 @@ public struct SourceFile {
 
     public init(text: String, fileName: String) {
         let tree = Parser.parse(source: text)
-        self.text = text
         converter = SourceLocationConverter(fileName: fileName, tree: tree)
         var imports: [String] = []
         var types: [TypeDeclaration] = []
@@ -233,11 +231,6 @@ public struct Member {
         self.attributes =
             attributes?.compactMap { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription } ?? []
         self.modifiers = modifiers?.map { $0.name.text } ?? []
-    }
-
-    /// The expression `@_dynamicReplacement(for:)` takes: `tile(_:)` for a function, `body` for a property.
-    var replacementTarget: String {
-        displayName
     }
 }
 

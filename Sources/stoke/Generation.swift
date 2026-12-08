@@ -8,7 +8,7 @@ struct GenerationBuilder {
 
     enum Outcome {
         case linked(bundle: String)
-        case compileError(errors: [String], output: String)
+        case compileError([String])
         case linkError(String)
     }
 
@@ -33,7 +33,7 @@ struct GenerationBuilder {
             compile.swiftc, compileArguments(source: "\(base).swift", object: "\(base).o", moduleName: moduleName))
         guard compiled.status == 0 else {
             let errors = compilerErrors(in: compiled.output)
-            return .compileError(errors: errors.isEmpty ? [compiled.output] : errors, output: compiled.output)
+            return .compileError(errors.isEmpty ? [compiled.output] : errors)
         }
         let linked = try Shell.xcrun(linkArguments(object: "\(base).o", bundle: "\(base).bundle"))
         guard linked.status == 0 else {

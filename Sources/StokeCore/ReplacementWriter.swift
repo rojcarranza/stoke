@@ -14,8 +14,6 @@ public enum ReplacementWriter {
         public let source: String
         /// The types whose members the file replaces, for the `views` field of events.
         public let types: [String]
-        /// The replacement names, which the compiled object must define.
-        public let replacementNames: [String]
     }
 
     public static let namePrefix = "__stoke_"
@@ -32,7 +30,6 @@ public enum ReplacementWriter {
             out += line + "\n"
         }
         var types: [String] = []
-        var names: [String] = []
         let wanted = Set(members)
         for type in file.types {
             let chosen = type.members.filter { wanted.contains(ChangedMember(typeKey: type.key, memberKey: $0.key)) }
@@ -41,11 +38,10 @@ public enum ReplacementWriter {
             out += "\nextension \(type.name) {\n"
             for member in chosen {
                 out += emit(member, in: file, lines: lines, path: path)
-                names.append(namePrefix + (member.nameToken?.text ?? ""))
             }
             out += "}\n"
         }
-        return Output(source: out, types: types, replacementNames: names)
+        return Output(source: out, types: types)
     }
 
     private static func emit(_ member: Member, in file: SourceFile, lines: [[UInt8]], path: String) -> String {
@@ -54,7 +50,7 @@ public enum ReplacementWriter {
         let end = file.line(of: member.decl.endPositionBeforeTrailingTrivia)
         let name = file.line(of: nameToken.positionAfterSkippingLeadingTrivia)
         let nameEnd = name.column - 1 + nameToken.text.utf8.count
-        let attribute = "@_dynamicReplacement(for: \(member.replacementTarget))"
+        let attribute = "@_dynamicReplacement(for: \(member.displayName))"
         let newName = namePrefix + nameToken.text
 
         // The member's own text on each line: columns before its start on the first line and after its end on the

@@ -126,7 +126,8 @@ struct Context {
 
     var log: EventLog { EventLog(path: paths.events) }
     var settingsFolder: String { (settingsPath as NSString).deletingLastPathComponent }
-    var reloadLimit: Int { settings.reloadLimit ?? 50 }
+    /// Loads before a fresh rebuild and relaunch: Swift cannot unload code, so each generation's bundle stays in memory.
+    var reloadLimit: Int { 50 }
 
     /// Waits for the first event named `name` after line `after` that `matches` accepts.
     func waitForEvent(

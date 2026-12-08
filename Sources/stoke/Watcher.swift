@@ -98,7 +98,7 @@ final class Watcher {
             members: Array(members).sorted { "\($0)" < "\($1)" })
         let builder = GenerationBuilder(context: context, state: state)
         switch try builder.build(generation: generation, source: output.source) {
-        case .compileError(let errors, _):
+        case .compileError(let errors):
             log.append(Event("failed", file: path, digest: digest, generation: generation, errors: errors))
             try Control.showState(context.paths, "compile-error", message: errors.first)
         case .linkError(let message):
