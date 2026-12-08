@@ -64,7 +64,7 @@ enum Commands {
     }
 
     /// `wait <file>`: blocks until the version of the file on disk has an answer, then exits with its code.
-    static func wait(_ context: Context, file: String, timeout: Double) throws -> Int32 {
+    static func wait(_ context: Context, file: String, timeout: Double, check: Bool) throws -> Int32 {
         let path = URL(
             fileURLWithPath: file, relativeTo: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
         )
@@ -89,9 +89,11 @@ enum Commands {
                 print(
                     "reloaded: \(path) as generation \(event.generation ?? 0) (\(views)), loaded in \(event.ms ?? 0) ms"
                 )
+                if check { printLayoutFindings(context) }
                 return 0
             case .unchanged(let why):
                 print("unchanged: \(why)")
+                if check { printLayoutFindings(context) }
                 return 0
             case .compileError(let event):
                 print((event.errors ?? []).joined(separator: "\n"))
@@ -125,6 +127,40 @@ enum Commands {
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         print(String(decoding: (try? encoder.encode(event)) ?? Data(), as: UTF8.self))
         return 0
+    }
+
+    /// `tree`: prints the accessibility elements on the app's screen, one line each.
+    static func tree(_ context: Context) throws -> Int32 {
+        for element in try screenElements(context) { print(element.line) }
+        return 0
+    }
+
+    /// Asks the loader for the elements on the screen now and reads its answer.
+    static func screenElements(_ context: Context) throws -> [ScreenElement] {
+        _ = try SessionState.load(context.paths)
+        let before = context.log.read().count
+        let request = try Control.update(context.paths) { $0.treeSeq += 1 }
+        guard
+            let answer = context.waitForEvent(
+                "tree", after: before, timeout: 10, matches: { $0.seq == request.treeSeq })
+        else {
+            throw StokeError("the loader did not answer; is the app running and on screen? Run stoke start")
+        }
+        if let reason = answer.reason { throw StokeError("cannot read the screen: \(reason)") }
+        guard let data = FileManager.default.contents(atPath: context.paths.tree) else {
+            throw StokeError("cannot read \(context.paths.tree)")
+        }
+        return readingOrder(try JSONDecoder().decode([ScreenElement].self, from: data))
+    }
+
+    /// `wait --check`, after an exit 0: one JSON line per layout fault on the screen the app now shows.
+    static func printLayoutFindings(_ context: Context) {
+        do {
+            for finding in LayoutChecks.findings(in: try screenElements(context)) { print(finding.json) }
+        } catch {
+            // The reload stands, so the exit code does too; no findings must never read as a clean screen.
+            print("layout checks did not run: \(error)")
+        }
     }
 
     /// `shot [file]`: hides the pill, saves a screenshot, shows the pill again.

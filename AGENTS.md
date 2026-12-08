@@ -1,14 +1,14 @@
 # stoke - instructions for agents
 Hot reload for iOS apps: an edit to a Swift file is swapped into the app running in the simulator with no rebuild.
 It is a Swift package and tooling project for iOS app developers.
-Status: the engine is built (first release 0.1.0); the screen tree is next (docs/PRD.md section 6.2).
+Status: the engine and the screen tree are built (version 0.2.0); the first app's switch is next (docs/PRD.md section 6.3).
 ## Layout
 - README.md: design summary and goals
 - docs/PRD.md: who stoke serves, what it reloads, when each piece is done, what is out of scope
 - docs/ARCHITECTURE.md: how the loader, edit check, compile and link, text tree and release pin fit
 - LICENSE: Apache License 2.0
-- Sources/StokeCore: edit check, replacement writer, compile command, events and wait answers
-- Sources/stoke: the CLI and its watcher; Sources/stoke/Loader/StokeLoader.m is the loader, embedded in the binary
+- Sources/StokeCore: edit check, replacement writer, compile command, events, wait answers, tree lines and layout checks
+- Sources/stoke: the CLI and its watcher; Sources/stoke/Loader holds the loader and its screen reader, embedded in the binary
 - TestApp: the SwiftUI test app with its `.stoke.json` (iOS 27) and `ios17.stoke.json` (iOS 17 target)
 - Tests/StokeCoreTests: unit tests; Tests/E2E: end-to-end tests on a simulator
 - scripts: `release.sh` builds the release binary and its checksum; `check-normal-builds.sh` proves normal builds clean

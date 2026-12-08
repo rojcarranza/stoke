@@ -1,0 +1,4 @@
+[
+  {"height": 33.666666666666686, "identifier": "", "inBar": false, "label": "Small tap target", "role": "text", "scrolls": false, "width": 206.66666666666663, "x": 97.66666666666667, "y": 411.8333333333333},
+  {"height": 18, "identifier": "settings", "inBar": false, "label": "Settings", "role": "button", "scrolls": false, "width": 18, "x": 192, "y": 470.99999999999994}
+]

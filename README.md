@@ -2,8 +2,8 @@
 
 Hot reload for iOS apps. Edit a Swift file, and the changed code is swapped into the app already running in the simulator, with no rebuild.
 
-Status: the engine is built and released as 0.1.0, as the [product requirements](docs/PRD.md#61-engine) ask.
-The screen tree and layout checks come next.
+Status: the engine ([0.1.0](docs/PRD.md#61-engine)) and the screen tree with its layout checks ([0.2.0](docs/PRD.md#62-screen-tree-and-layout-checks)) are built.
+The first app's switch to stoke comes next.
 How it works is in the [architecture document](docs/ARCHITECTURE.md).
 
 ## Use
@@ -16,6 +16,8 @@ stoke start                      # hot build, install, launch with the loader; r
 # edit a Swift file
 stoke wait Sources/MyView.swift  # 0 reloaded, 1 compile error, 2 rebuild needed, 3 stale or no answer
 stoke shot                       # screenshot without the status pill; prints its path
+stoke tree                       # the screen's accessibility elements, one line each
+stoke wait --check Sources/MyView.swift   # also one JSON line per layout fault after an exit 0
 stoke stop
 ```
 
@@ -24,12 +26,15 @@ Words after `--` go to the app as launch arguments, such as `stoke start -- -scr
 `stoke relaunch` starts the same build again with no loaded edits.
 The session's files, including `events.jsonl`, live in `.stoke/<scheme>/` beside `.stoke.json`, which the app repository should ignore.
 
+`tree` prints each element as its role, label, identifier and frame in points, such as `button "Save" #save 81,452 140x56`.
+`wait --check` reports a tap target under 44 pt, a control with no accessibility label and overlapping controls, as the [architecture document](docs/ARCHITECTURE.md#9-screen-text-tree-and-layout-checks) describes.
+
 ## Build and test
 
 - `swift build --build-tests && swift test --filter StokeCoreTests` builds the tool and runs the unit tests.
 - `STOKE_E2E=1 swift test --filter E2E` runs the end-to-end tests on a simulator against the test app in `TestApp`; without `STOKE_E2E=1` they are skipped.
 - `scripts/check-normal-builds.sh` shows that the test app's normal Debug and Release builds carry no hot pieces.
-- `scripts/release.sh v0.1.0` builds the release binary and prints its SHA-256.
+- `scripts/release.sh v0.2.0` builds the release binary and prints its SHA-256.
   The binary holds no path of the folder or account that built it, and the same commit gives the same SHA-256 from any folder with the same Xcode at the same install path.
 
 ## Why
@@ -43,8 +48,8 @@ In a lab run on a real app (Xcode 27.2, iPhone simulator), an edit that added a 
 - **Command-line tool.** A Swift tool using SwiftSyntax watches the working copy, compares the edited file with the file as built, and writes a replacement file using `@_dynamicReplacement`. It compiles and links the replacement as a bundle, and a later edit is on screen about 0.7 s after the save.
 - **Edit check.** Allowed: bodies of computed properties and functions on non-generic top-level types. Anything else (stored properties, added or removed members, signatures, new types, enum cases, generics) answers exit code 2 with the declaration and reason, before compiling.
 - **Generations.** Each load chains on the last. After 50 loads the tool rebuilds and relaunches, because Swift cannot unload code.
-- **Commands.** `start`, `relaunch`, `wait` (exit 0 reloaded, 1 compile error, 2 rebuild needed, 3 stale or no answer in time), `shot`, `stop`. Exit codes never claim a reload that did not happen.
-- **Screen checks (later).** A text tree of the screen's accessibility elements, plus checks for small tap targets, unlabeled controls and overlaps.
+- **Commands.** `start`, `relaunch`, `wait` (exit 0 reloaded, 1 compile error, 2 rebuild needed, 3 stale or no answer in time), `tree`, `shot`, `stop`. Exit codes never claim a reload that did not happen.
+- **Screen checks.** A text tree of the screen's accessibility elements, plus checks for small tap targets, unlabeled controls and overlaps.
 
 Not goals: physical devices, Release builds, keeping open sheets across a reload.
 

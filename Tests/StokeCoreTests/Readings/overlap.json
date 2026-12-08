@@ -1,0 +1,5 @@
+[
+  {"height": 33.666666666666686, "identifier": "", "inBar": false, "label": "Overlapping controls", "role": "text", "scrolls": false, "width": 273.66666666666663, "x": 64.16666666666669, "y": 394.1666666666667},
+  {"height": 56, "identifier": "", "inBar": false, "label": "Save", "role": "button", "scrolls": false, "width": 140, "x": 81, "y": 452},
+  {"height": 56, "identifier": "", "inBar": false, "label": "Delete", "role": "button", "scrolls": false, "width": 140, "x": 181, "y": 452}
+]
