@@ -81,7 +81,7 @@ enum Commands {
             }
             let answer = WaitDecision.decide(
                 events: context.log.read(), file: path, digest: sha256Hex(data), builtDigest: state.builtDigests[path],
-                sourceId: state.sourceId, modified: HotBuild.modificationTime(path),
+                sourceId: state.sourceId, modified: modificationTime(path),
                 watcherRunning: WatcherLock.holder(context.paths) != nil)
             switch answer {
             case .reloaded(let event):
