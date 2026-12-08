@@ -144,16 +144,24 @@ enum HotBuild {
 
     /// Compiles the loader for the simulator from the source inside this binary, once per loader version and SDK.
     static func compileLoader(_ context: Context, sdk: String) throws -> String {
-        let source = Data(PackageResources.StokeLoader_m)
-        let key = sha256Hex(source + Data(sdk.utf8)).prefix(16)
+        let sources = [
+            ("StokeLoader.m", Data(PackageResources.StokeLoader_m)),
+            ("StokeTree.m", Data(PackageResources.StokeTree_m)),
+        ]
+        let key = sha256Hex(sources.reduce(Data(sdk.utf8)) { $0 + $1.1 }).prefix(16)
         let output = "\(context.paths.loader)/StokeLoader-\(key).dylib"
         if FileManager.default.fileExists(atPath: output) { return output }
-        let sourcePath = "\(context.paths.loader)/StokeLoader.m"
-        try source.write(to: URL(fileURLWithPath: sourcePath))
-        let result = try Shell.xcrun([
-            "clang", "-dynamiclib", "-target", "arm64-apple-ios17.0-simulator", "-isysroot", sdk, "-fobjc-arc", "-Wall",
-            "-framework", "Foundation", "-framework", "UIKit", "-framework", "QuartzCore", "-o", output, sourcePath,
-        ])
+        var paths: [String] = []
+        for (name, source) in sources {
+            paths.append("\(context.paths.loader)/\(name)")
+            try source.write(to: URL(fileURLWithPath: paths[paths.count - 1]))
+        }
+        let result = try Shell.xcrun(
+            [
+                "clang", "-dynamiclib", "-target", "arm64-apple-ios17.0-simulator", "-isysroot", sdk, "-fobjc-arc",
+                "-Wall", "-framework", "Foundation", "-framework", "UIKit", "-framework", "QuartzCore", "-framework",
+                "CoreGraphics", "-o", output,
+            ] + paths)
         guard result.status == 0 else { throw StokeError("the loader did not compile:\n\(result.output)") }
         return output
     }

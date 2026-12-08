@@ -1,6 +1,6 @@
 # stoke product requirements
 
-Status: the engine (section 6.1) is built for release 0.1.0; the screen tree (section 6.2) is next.
+Status: the engine (section 6.1) is built for release 0.1.0 and the screen tree (section 6.2) for 0.2.0; the first app's switch (section 6.3) is next.
 This document says who stoke is for, what it must do and how to tell each piece is done.
 How it works is in the [architecture document](ARCHITECTURE.md).
 If the two disagree about behavior, fix both in the same change.
@@ -137,6 +137,8 @@ The results for the cases the lab did not try are in [section 14 of the architec
 - The test app has a fixture screen for each of the three faults and one screen with none.
   Each fault screen reports its fault, and the clean screen reports nothing.
 - A release that includes both is tagged.
+
+What counts as a control, what each check leaves out and the limits are in [section 9 of the architecture](ARCHITECTURE.md#9-screen-text-tree-and-layout-checks).
 
 ### 6.3 First app switches to stoke
 

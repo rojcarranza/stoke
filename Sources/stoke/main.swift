@@ -2,7 +2,7 @@ import Foundation
 import StokeCore
 
 /// The release this binary is; `scripts/release.sh` refuses a tag that differs.
-let stokeVersion = "0.1.0"
+let stokeVersion = "0.2.0"
 
 let usage = """
     usage: stoke <command> [--settings <file>]
@@ -10,11 +10,13 @@ let usage = """
       start [--device <udid>] [-- <app arguments>]
                           hot build, install, launch with the loader, watch; returns once the app is ready
       relaunch            launch the same build again: no loaded edits, generation 0
-      wait <file.swift> [--timeout <seconds>]
+      wait <file.swift> [--check] [--timeout <seconds>]
                           wait for the answer to the file's current version:
-                          0 reloaded, 1 compile error, 2 rebuild needed, 3 stale or no answer in time
+                          0 reloaded, 1 compile error, 2 rebuild needed, 3 stale or no answer in time;
+                          with --check, a 0 also prints one JSON line per layout fault on the screen
       wait --event <name> [--timeout <seconds>]
                           wait for the next event of that name in events.jsonl
+      tree                print the screen's accessibility elements, one line each
       shot [<file.png>]   save a screenshot without the status pill; prints its path
       stop                stop the watcher and the app
       --version           print the version
@@ -80,7 +82,10 @@ func runCommand(_ arguments: Arguments) throws -> Int32 {
             return Commands.waitForEvent(context, name: name, timeout: arguments.timeout)
         }
         guard let file = arguments.positional.first else { throw StokeError("wait needs a file or --event <name>") }
-        return try Commands.wait(context, file: file, timeout: arguments.timeout)
+        return try Commands.wait(
+            context, file: file, timeout: arguments.timeout, check: arguments.flags.contains("--check"))
+    case "tree":
+        return try Commands.tree(try Context(settingsOption: arguments.options["--settings"]))
     case "shot":
         return try Commands.shot(
             try Context(settingsOption: arguments.options["--settings"]), output: arguments.positional.first)

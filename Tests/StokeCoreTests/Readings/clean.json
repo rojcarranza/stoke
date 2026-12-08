@@ -1,0 +1,20 @@
+[
+  {"height": 52, "identifier": "", "inBar": false, "label": "Notifications", "role": "switch", "scrolls": true, "width": 370, "x": 16, "y": 168},
+  {"height": 52, "identifier": "", "inBar": false, "label": "Order 1", "role": "button", "scrolls": true, "width": 370, "x": 16, "y": 220},
+  {"height": 52, "identifier": "", "inBar": false, "label": "Order 2", "role": "button", "scrolls": true, "width": 370, "x": 16, "y": 272},
+  {"height": 52, "identifier": "", "inBar": false, "label": "Order 3", "role": "button", "scrolls": true, "width": 370, "x": 16, "y": 324},
+  {"height": 52, "identifier": "", "inBar": false, "label": "Order 4", "role": "button", "scrolls": true, "width": 370, "x": 16, "y": 376},
+  {"height": 52, "identifier": "", "inBar": false, "label": "Order 5", "role": "button", "scrolls": true, "width": 370, "x": 16, "y": 428},
+  {"height": 52, "identifier": "", "inBar": false, "label": "Order 6", "role": "button", "scrolls": true, "width": 370, "x": 16, "y": 480},
+  {"height": 52, "identifier": "", "inBar": false, "label": "Order 7", "role": "button", "scrolls": true, "width": 370, "x": 16, "y": 532},
+  {"height": 52, "identifier": "", "inBar": false, "label": "Order 8", "role": "button", "scrolls": true, "width": 370, "x": 16, "y": 584},
+  {"height": 52, "identifier": "", "inBar": false, "label": "Order 9", "role": "button", "scrolls": true, "width": 370, "x": 16, "y": 636},
+  {"height": 52, "identifier": "", "inBar": false, "label": "Order 10", "role": "button", "scrolls": true, "width": 370, "x": 16, "y": 688},
+  {"height": 52, "identifier": "", "inBar": false, "label": "Order 11", "role": "button", "scrolls": true, "width": 370, "x": 16, "y": 740},
+  {"height": 52, "identifier": "", "inBar": false, "label": "Order 12", "role": "button", "scrolls": true, "width": 370, "x": 16, "y": 792},
+  {"height": 52, "identifier": "", "inBar": false, "label": "Order 13", "role": "button", "scrolls": true, "width": 370, "x": 16, "y": 844},
+  {"height": 36, "identifier": "", "inBar": true, "label": "Add order", "role": "button", "scrolls": false, "width": 36, "x": 346, "y": 66},
+  {"height": 40.66666666666667, "identifier": "", "inBar": true, "label": "Orders", "role": "header", "scrolls": false, "width": 108.66666666666666, "x": 15.999999999999993, "y": 119.66666666666667},
+  {"height": 54, "identifier": "", "inBar": true, "label": "Orders", "role": "button", "scrolls": false, "width": 94, "x": 111, "y": 795},
+  {"height": 54, "identifier": "", "inBar": true, "label": "Account", "role": "button", "scrolls": false, "width": 94, "x": 197, "y": 795}
+]

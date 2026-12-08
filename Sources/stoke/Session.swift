@@ -17,6 +17,7 @@ struct SessionPaths {
     var drop: String { "\(session)/drop" }
     var events: String { "\(session)/events.jsonl" }
     var control: String { "\(session)/control.json" }
+    var tree: String { "\(session)/tree.json" }
     var controlLock: String { "\(session)/control.lock" }
     var state: String { "\(root)/state.json" }
     var derivedData: String { "\(root)/build" }
@@ -80,6 +81,8 @@ struct Control: Codable {
     var message: String?
     var pill = "shown"
     var pillSeq = 0
+    /// Counts requests for the screen's elements; the `tree` event names the request it answers.
+    var treeSeq = 0
 
     /// Reads, changes and writes the file under a lock, because the watcher and `shot` both change it.
     @discardableResult

@@ -1,6 +1,6 @@
 # stoke architecture
 
-Status: the engine is built (release 0.1.0); the screen text tree (section 9) is still design.
+Status: the engine (release 0.1.0) and the screen text tree with its layout checks (section 9, version 0.2.0) are built.
 This document says how stoke works, which parts were built and run, and which parts are still design.
 
 Labels used below:
@@ -67,9 +67,9 @@ The CLI also tells the loader what the status pill shows through `control.json` 
 | Part | Language | Runs where | Job |
 | --- | --- | --- | --- |
 | Hot build | xcodebuild settings | Mac | builds the app once with replacement enabled |
-| Loader | Objective-C | inside the simulator app | loads bundles, redraws, logs, draws status pill |
+| Loader | Objective-C | inside the simulator app | loads bundles, redraws, logs, draws status pill, reads the screen |
 | CLI | Swift | Mac | watches, checks edits, compiles, links, reports |
-| Session folder | files | Mac, shared with the simulator | `drop/`, `control.json` and `events.jsonl` (section 4) |
+| Session folder | files | Mac, shared with the simulator | `drop/`, `control.json`, `tree.json` and `events.jsonl` (section 4) |
 | Settings file | JSON | in the app repo | names the app's scheme, bundle id, module and hooks |
 | App hook | Swift, 1 file | in the app repo | observes the redraw notification, redraws the root |
 
@@ -141,7 +141,7 @@ It shows idle until a generation loads, then the newest loaded generation.
 When a file goes back to a version the app already runs, the CLI sets it back to that generation, so it never keeps an error the app no longer has.
 Its purpose is to make a human or a screenshot show which state the app is in.
 Built: a window of its own above the app, only as large as the pill and taking no touches, at the bottom center above the safe area.
-The source is `Sources/stoke/Loader/StokeLoader.m`, embedded in the `stoke` binary and compiled for the simulator at `start`.
+The loader is `Sources/stoke/Loader/StokeLoader.m` with its screen reader `StokeTree.m`, embedded in the `stoke` binary and compiled for the simulator at `start`.
 The launch environment names the session folder (`STOKE_SESSION`) and the redraw notification (`STOKE_REDRAW_NOTIFICATION`).
 
 **Channels between the CLI and the loader.**
@@ -151,16 +151,19 @@ Built:
 | Direction | Channel | Carries |
 | --- | --- | --- |
 | CLI to loader | `drop/` folder | one bundle per generation |
-| CLI to loader | `control.json`, watched by the loader | pill state the loader cannot know (compile error with a short message, rebuild needed with the reason, or back to the current generation), and a request to hide or show the pill, which `shot` uses |
+| CLI to loader | `control.json`, watched by the loader | pill state the loader cannot know (compile error with a short message, rebuild needed with the reason, or back to the current generation), a request to hide or show the pill, which `shot` uses, and a request for the screen's elements (section 9) |
 | CLI to loader | launch environment | the session folder path |
 | CLI to app bundle | `stoke-source-id` file, written into the built app after the hot build and before install | the build's source id, which the loader reads from the installed app |
-| loader to CLI | `events.jsonl` | `ready` (with the source id read from the installed app), `pill-hidden`, `reloaded`, and `rebuild` for a failed load |
+| loader to CLI | `events.jsonl` | `ready` (with the source id read from the installed app), `pill-hidden`, `reloaded`, `rebuild` for a failed load, and `tree` |
+| loader to CLI | `tree.json` | the elements read for the last request |
 | CLI to `events.jsonl` | same file | `building`, `watching`, `compiling`, `failed` (compile error), `rebuild` (edit check refusal or failed link), `unchanged` and `stopped`, written by the CLI |
 
 `start` and `relaunch` empty `drop/` before launching, so a relaunched loader never loads a bundle built against an older executable.
 
 **Accessibility.**
-Design, not built: in the hot build, the loader will turn accessibility on, so the text tree (section 9) can read it.
+Built: at the app's launch the loader turns on the simulator's accessibility automation, the switch UI test runners set, so the text tree (section 9) can read the screen.
+SwiftUI makes its accessibility elements only while it is on.
+It is a simulator setting, so it stays on after the app ends.
 
 ## 5. App hook
 
@@ -279,14 +282,14 @@ Second edit: 0.71 s.
 
 ## 8. Commands, events and exit codes
 
-Commands. `start`, `wait`, `shot` and `stop` keep the behavior of the lab app's current tool (`hot_reload.sh` and `hot_reload_wait.py`) so callers do not change. `tree` is new.
+Commands. `start`, `wait`, `shot` and `stop` keep the behavior of the lab app's current tool (`hot_reload.sh` and `hot_reload_wait.py`) so callers do not change. `tree` and `wait --check` are new.
 
 | Command | Does |
 | --- | --- |
 | `start` | hot build, install, launch with the loader, watch; returns after the `ready` event |
 | `relaunch` | relaunch the app without a rebuild, empty `drop/`, generation back to 0 |
-| `wait <file.swift>` | block until the version of the file on disk has an answer, then exit with its code; `--timeout` sets how long, 120 s by default; `wait --event <name>` waits for the next event of that name |
-| `tree` | not built yet: print the screen's text tree (section 9) |
+| `wait <file.swift>` | block until the version of the file on disk has an answer, then exit with its code; `--timeout` sets how long, 120 s by default; `wait --event <name>` waits for the next event of that name; `--check` adds the layout checks to an exit 0 (section 9) |
+| `tree` | print the screen's text tree (section 9) |
 | `shot` | hide the pill, save a simulator screenshot, show the pill |
 | `stop` | stop the watcher and the app |
 
@@ -312,7 +315,7 @@ An unchanged answer prints that the app already runs this version, and claims no
 
 **events.jsonl.**
 One JSON object per line, written by the loader and the CLI, with today's names and fields kept: `event`, `t`, `file`, `ms`, `reason` and `views`.
-New fields: `generation`, `sourceId`, `pid` on `ready`, `seq` on `pill-hidden`, `errors` on `failed`, and `digest`, the SHA-256 of the file version an event is about.
+New fields: `generation`, `sourceId`, `pid` on `ready`, `seq` on `pill-hidden` and `tree`, `errors` on `failed`, and `digest`, the SHA-256 of the file version an event is about.
 `wait` reads this file and nothing else, so a human, an agent and a test see the same facts.
 
 | Event | Written by | When |
@@ -326,6 +329,7 @@ New fields: `generation`, `sourceId`, `pid` on `ready`, `seq` on `pill-hidden`, 
 | `unchanged` | CLI | only comments or layout changed, so there is nothing to load |
 | `building` | CLI | the fresh rebuild after the 50th load started |
 | `pill-hidden` | loader | the pill is off screen, two frames later, for `shot` |
+| `tree` | loader | `tree.json` holds the screen's elements for request `seq`; a `reason` says why it could not be read |
 | `stopped` | CLI | `stop` ran |
 
 `wait` answers the version of the file on disk now, never an earlier one.
@@ -347,24 +351,69 @@ The CLI writes it into the built app as `stoke-source-id`, and the loader reads 
 
 ## 9. Screen text tree and layout checks
 
-Design, from simless's approach (Apache-2.0).
-Planned as the second milestone, after the engine.
+Built, after the approach of simless (Apache-2.0); no code was copied.
 
-`tree` prints the accessibility elements of the current screen as compact text, one line per element: role, label, identifier and frame.
+```mermaid
+sequenceDiagram
+    participant CLI as stoke CLI
+    participant Loader as Loader in the app
+    CLI->>Loader: control.json: treeSeq + 1
+    Loader->>Loader: wait two frames, and for the accessibility bundles after a launch
+    Loader->>Loader: walk the windows' accessibility elements
+    Loader->>CLI: tree.json, then a tree event
+    CLI->>CLI: print one line per element, or one JSON line per fault
+```
+
+**Reading the screen.**
+The loader walks every window of the active scene, the pill's left out, as assistive technology would: hidden views, hidden elements and what lies under a modal view are skipped, and so are elements wholly off the screen.
+Turning accessibility on makes the simulator load its accessibility bundles over the next seconds, and until then a UIKit control such as a stepper has no elements.
+A read waits for them, until UIKit's bundle has loaded and a second has passed with no further one.
+Where no bundle carries that name, it waits five seconds from the switch.
+The CLI gives a read 30 s before it reports that the loader did not answer.
+Built: the first read right after a launch answered in about 1.5 to 3 s, longer on a busy computer, and later ones in under 0.3 s.
+
+**Tree lines.**
+`tree` prints one line per element, top to bottom, then left to right: role, label, identifier and frame.
+
+```
+text "Overlapping controls" 64.2,394.2 273.7x33.7
+button "Save" 81,452 140x56
+button "" #record 169,448 64x64
+```
+
+The label is always quoted, so a missing one shows as `""`; an element with no identifier has no `#` part; the frame is `x,y widthxheight` in screen points.
+The roles are `button`, `link`, `switch`, `textfield`, `searchfield`, `slider`, `adjustable`, `key`, `header`, `image`, `text` and `element`.
+A text field with no label of its own shows its placeholder, which is what VoiceOver reads.
 Text is preferred over JSON or pictures for agents because it is small, diffable and reads in one pass.
 
-After a reload, `wait` can add layout checks, as JSON lines naming the element and frame:
+**Layout checks.**
+`wait --check` runs them on the same elements after any exit 0, and prints one JSON line per fault after the answer line.
+A control is a button, link, switch, text field, search field, slider or adjustable element.
 
-- tap target under 44 pt
-- control with no accessibility label
-- overlapping controls
+| `check` | Reported when | Left out |
+| --- | --- | --- |
+| `small-tap-target` | a control's width or height is under 44 pt | controls in a navigation bar, tab bar or toolbar: the system draws a 44 pt button around a smaller element |
+| `unlabeled-control` | a control's label is empty | nothing |
+| `overlapping-controls` | two controls share more than half a point each way | two controls in bars, which the system lays out, and a bar's control over content that scrolls under it |
 
-The checks run on the same tree.
-Tests use fixture screens with each fault and one with none.
+```json
+{"check":"small-tap-target","element":{"frame":{"height":18,"width":18,"x":192,"y":471},"identifier":"settings","label":"Settings","role":"button"}}
+```
 
-Limit: this is an accessibility tree, not pixels.
+An overlap names its second control in `other`.
+A screen with no fault adds no line.
+Findings never change the exit code, which answers the reload.
+When the screen cannot be read, `wait --check` prints `layout checks did not run:` with the reason, so silence always means no fault was found.
+
+**Limits.**
+This is an accessibility tree, not pixels.
 It helps an agent confirm structure and finds common faults.
 It does not replace pictures from the UI suites.
+
+- A size is the element's frame.
+  A touch area the app widened with `contentShape` is not seen.
+- Standard controls report their own frames, so some are named small: on iOS 27.2 a slider is 31 pt high, a segmented control 32 pt, each stepper button about 31 to 32 pt and a plain text field 22 pt.
+- A read does not wait for an animation to end, so a screen caught mid-transition reads as it is then.
 
 ## 10. How apps pin a release
 
@@ -419,6 +468,7 @@ Apps never copy them.
   - the edit check: one per allowed and one per refused kind the product requirements list, using the test app's files as fixtures
   - reading the compile command from a project in a folder whose name has a space
   - `wait` after a file goes back to text an earlier generation loaded
+  - the tree lines and layout checks, on what the loader read from the test app's layout screens (`Tests/StokeCoreTests/Readings`)
 - End to end in `Tests/E2E` (`STOKE_E2E=1 swift test --filter E2E`), on a simulator against the test app in `TestApp/`, as one session in order:
   - a value edit, an added modifier on top of it, a `private` function and a model's computed property each answer 0, and the screen shows the edit
   - a stored-property edit answers 2 and names the property
@@ -428,7 +478,11 @@ Apps never copy them.
   - the 50th load triggers the fresh rebuild and relaunch
   - after `relaunch`, an edit made before it answers 3
 - A build check, `scripts/check-normal-builds.sh`: normal Debug and Release builds of the test app carry none of the hot flags, the loader or the hook.
-- Screen-tree fixtures, once built.
+- The screen tree end to end (`Tests/E2E/ScreenTreeTests.swift`), on the screens in `TestApp/StokeTestApp/LayoutScreens.swift`:
+  - the tree lists the screen without the pill
+  - after a reload, each fault screen reports its one fault and the clean screen reports nothing
+  - the first read after `start` holds a sheet's stepper and not the button the sheet covers
+  - checks that cannot run say so
 
 The [product requirements](PRD.md#61-engine) hold the full list of what the first release must show.
 Tests assert behavior of the CLI and the app.
@@ -437,7 +491,8 @@ A pass at exit 0 requires the picture to show the edit.
 ## 12. What stoke relies on, and what breaks
 
 The first five rows are not public Swift.
-The last three are documented Xcode and simctl behavior that can still change.
+The next three are documented Xcode and simctl behavior that can still change.
+The last is a private simulator call.
 The failure column is inference from how Swift and the tools behave; no change was tried.
 
 | Feature | Relied on for | If an Xcode release changes it |
@@ -450,6 +505,7 @@ The failure column is inference from how Swift and the tools behave; no change w
 | `ENABLE_DEBUG_DYLIB=NO` | one executable | symbols live elsewhere; bundles fail to bind |
 | `SIMCTL_CHILD_DYLD_INSERT_LIBRARIES` | loader insertion | no loader, `start` fails |
 | the `builtin-SwiftDriver` line in `xcodebuild` output | the module's compile command | no line found, `start` fails |
+| `_AXSSetAutomationEnabled` in `libAccessibility.dylib` | making SwiftUI build its accessibility elements for the tree | `tree` prints little or nothing; reloading still works |
 
 A break stops hot reload.
 It never affects an app's normal builds, because the flags and the hook live only in the hot build.
@@ -493,6 +549,10 @@ For each: what was chosen, what was left, and why.
    Left: pictures, which stay the evidence from UI suites.
 7. **Settings file and a thin script per app, versus a global install.**
    Chosen: per-app exact pin, so every app moves on its own schedule.
+8. **Read the tree inside the app, versus from the Mac.**
+   Chosen: the loader reads it, since it is already in the app and needs nothing installed.
+   Cost: one private call to turn accessibility on.
+   Left: an outside tool such as a UI test runner, which would add a build and a dependency to each read.
 
 ## 14. Cases the lab did not try
 

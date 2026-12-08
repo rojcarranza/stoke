@@ -23,9 +23,9 @@ let package = Package(
             name: "stoke",
             dependencies: ["StokeCore"],
             // The loader is compiled for the simulator at `stoke start`, so its source travels inside the binary.
-            resources: [.embedInCode("Loader/StokeLoader.m")]
+            resources: [.embedInCode("Loader/StokeLoader.m"), .embedInCode("Loader/StokeTree.m")]
         ),
-        .testTarget(name: "StokeCoreTests", dependencies: ["StokeCore"]),
+        .testTarget(name: "StokeCoreTests", dependencies: ["StokeCore"], resources: [.copy("Readings")]),
         // Runs the built `stoke` binary, which `swift test` builds with every other target.
         .testTarget(name: "E2E"),
     ]

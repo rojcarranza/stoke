@@ -14,7 +14,8 @@ struct StokeTestApp: App {
     }
 }
 
-/// Picks the screen named by the launch argument `-screen`, so a test can open the large catalog screen directly.
+/// Picks the screen named by the launch argument `-screen`, so a test can open the large catalog screen or a screen
+/// of `LayoutScreens.swift` directly.
 struct RootView: View {
     let counter: CounterModel
 
@@ -22,6 +23,10 @@ struct RootView: View {
         switch UserDefaults.standard.string(forKey: "screen") {
         case "catalog":
             CatalogView()
+        case "layout":
+            CleanScreen()
+        case "sheet":
+            SheetScreen()
         default:
             ContentView(counter: counter)
         }

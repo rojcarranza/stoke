@@ -1,0 +1,4 @@
+[
+  {"height": 33.666666666666686, "identifier": "", "inBar": false, "label": "Unlabeled control", "role": "text", "scrolls": false, "width": 231.3333333333333, "x": 85.33333333333334, "y": 390.1666666666667},
+  {"height": 64, "identifier": "record", "inBar": false, "label": "", "role": "button", "scrolls": false, "width": 64, "x": 169, "y": 448}
+]

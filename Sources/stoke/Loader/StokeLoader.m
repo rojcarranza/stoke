@@ -7,9 +7,10 @@
 // Session folder, shared with the CLI (the simulator sees the Mac's file system):
 //   drop/gen-<N>.bundle  one bundle per generation, renamed into place whole by the CLI
 //   drop/gen-<N>.json    written before the bundle: the edited file and the views it replaces
-//   control.json         pill state the CLI knows (compile error, refused edit, back to the running code) and pill
-//                        visibility for `shot`
-//   events.jsonl         one JSON object per line; the loader writes ready, reloaded, rebuild and pill-hidden
+//   control.json         pill state the CLI knows (compile error, refused edit, back to the running code), pill
+//                        visibility for `shot`, and a request for the screen's elements
+//   tree.json            the screen's accessibility elements, written for the last request
+//   events.jsonl         one JSON object per line; the loader writes ready, reloaded, rebuild, pill-hidden and tree
 //
 // Everything runs on the main queue, so the state below needs no lock.
 
@@ -21,12 +22,18 @@
 #include <sys/time.h>
 #include <unistd.h>
 
+// StokeTree.m
+void StokeEnableAccessibility(void);
+BOOL StokeAccessibilityReady(void);
+NSArray<NSDictionary *> *StokeScreenElements(UIWindowScene *scene, UIWindow *excluded);
+
 static NSString *sessionPath;
 static NSString *redrawName;
 static NSInteger loadedGeneration;   // highest generation tried, loaded or not; a failed load is never retried
 static NSInteger goodGeneration;     // highest generation that loaded, which the app runs
 static NSInteger appliedStateSeq = -1;
 static NSInteger appliedPillSeq = -1;
+static NSInteger appliedTreeSeq;     // control.json starts at 0, which asks for nothing
 static dispatch_source_t dropWatch;
 static dispatch_source_t sessionWatch;
 static UIWindow *pillWindow;
@@ -139,6 +146,33 @@ static void StokeShowCurrent(void) {
     }
 }
 
+#pragma mark - Screen tree
+
+static void StokeWriteTree(NSInteger seq) {
+    UIWindowScene *scene = StokeActiveScene();
+    NSMutableDictionary *event = [@{@"event" : @"tree", @"seq" : @(seq)} mutableCopy];
+    if (scene == nil) {
+        event[@"reason"] = @"the app has no active scene";
+    } else {
+        NSArray *elements = StokeScreenElements(scene, pillWindow);
+        NSData *json = [NSJSONSerialization dataWithJSONObject:elements options:0 error:nil];
+        NSString *path = [sessionPath stringByAppendingPathComponent:@"tree.json"];
+        if (![json writeToFile:path atomically:YES]) event[@"reason"] = @"the screen's elements could not be written";
+    }
+    StokeAppendEvent(event);
+}
+
+// The two frames let a redraw that is still pending reach the screen before it is read.
+static void StokeAnswerTree(NSInteger seq) {
+    [StokeFrameWaiter afterFrames:2 run:^{
+        if (StokeAccessibilityReady()) {
+            StokeWriteTree(seq);
+        } else {
+            StokeAnswerTree(seq);
+        }
+    }];
+}
+
 static void StokeApplyControl(void) {
     NSString *path = [sessionPath stringByAppendingPathComponent:@"control.json"];
     NSData *data = [NSData dataWithContentsOfFile:path];
@@ -157,6 +191,12 @@ static void StokeApplyControl(void) {
         } else if ([state isEqualToString:@"current"]) {
             StokeShowCurrent();
         }
+    }
+
+    NSInteger treeSeq = [control[@"treeSeq"] integerValue];
+    if (treeSeq > appliedTreeSeq) {
+        appliedTreeSeq = treeSeq;
+        StokeAnswerTree(treeSeq);
     }
 
     NSInteger pillSeq = [control[@"pillSeq"] integerValue];
@@ -271,6 +311,8 @@ __attribute__((constructor)) static void StokeLoaderInit(void) {
     sessionPath = environment[@"STOKE_SESSION"];
     if (sessionPath.length == 0) return;
     redrawName = environment[@"STOKE_REDRAW_NOTIFICATION"];
+    // At launch, so the accessibility bundles this makes the system load are in as early as they can be.
+    StokeEnableAccessibility();
     // The first active scene is the earliest moment the pill has a screen to sit on and the app can redraw.
     [NSNotificationCenter.defaultCenter addObserverForName:UISceneDidActivateNotification
                                                     object:nil

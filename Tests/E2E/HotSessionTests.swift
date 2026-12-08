@@ -3,71 +3,18 @@ import Foundation
 import ImageIO
 import XCTest
 
-/// docs/PRD.md section 6.1 on a simulator: the real CLI, hot build, loader and test app. Each test edits a copy of
-/// the test app, takes stoke's answer from `stoke wait` and reads the screen back from `stoke shot`.
-///
-/// The tests share one session and run in name order, as a developer's edits would follow each other. They use the
-/// simulator named by STOKE_E2E_DEVICE, or create an iPhone 18 Pro simulator and delete it afterwards.
-///
-/// They run only with STOKE_E2E=1: they take minutes and need a simulator, so a plain `swift test` skips them.
-final class HotSessionTests: XCTestCase {
-    static let enabled = ProcessInfo.processInfo.environment["STOKE_E2E"] == "1"
-    nonisolated(unsafe) static var app = URL(fileURLWithPath: "/")
-    nonisolated(unsafe) static var device = ""
-    nonisolated(unsafe) static var createdDevice = false
-    nonisolated(unsafe) static var setupError: String?
+/// docs/PRD.md section 6.1 on a simulator: each test edits a copy of the test app, takes stoke's answer from
+/// `stoke wait` and reads the screen back from `stoke shot`.
+final class HotSessionTests: SimulatorSessionCase {
     nonisolated(unsafe) static var firstPid = 0
-    nonisolated(unsafe) static var startOutput = ""
 
-    static let repository = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     static var contentView: String { app.appendingPathComponent("StokeTestApp/ContentView.swift").path }
     static var model: String { app.appendingPathComponent("StokeTestApp/CounterModel.swift").path }
-    static var events: String { app.appendingPathComponent(".stoke/StokeTestApp/session/events.jsonl").path }
 
     override class func setUp() {
         super.setUp()
         guard enabled else { return }
-        do {
-            app = FileManager.default.temporaryDirectory.appendingPathComponent("stoke-e2e-\(UUID().uuidString)")
-            try FileManager.default.copyItem(at: repository.appendingPathComponent("TestApp"), to: app)
-            // A session left by a run by hand would make the first start a warm one.
-            try? FileManager.default.removeItem(at: app.appendingPathComponent(".stoke"))
-            if let named = ProcessInfo.processInfo.environment["STOKE_E2E_DEVICE"] {
-                device = named
-            } else {
-                device = run("/usr/bin/xcrun", ["simctl", "create", "stoke-e2e", "iPhone 18 Pro"]).output
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                createdDevice = true
-            }
-            let started = stoke(["start", "--device", device])
-            startOutput = started.output
-            guard started.status == 0 else {
-                setupError = "stoke start failed: \(started.output)"
-                return
-            }
-            firstPid = readEvents().last { $0["event"] as? String == "ready" }?["pid"] as? Int ?? 0
-        } catch {
-            setupError = "\(error)"
-        }
-    }
-
-    override class func tearDown() {
-        guard enabled else { return super.tearDown() }
-        stoke(["stop"])
-        if createdDevice {
-            run("/usr/bin/xcrun", ["simctl", "shutdown", device])
-            run("/usr/bin/xcrun", ["simctl", "delete", device])
-        }
-        try? FileManager.default.removeItem(at: app)
-        super.tearDown()
-    }
-
-    override func setUpWithError() throws {
-        try XCTSkipUnless(Self.enabled, "set STOKE_E2E=1 to run the end-to-end tests on a simulator")
-        if let error = Self.setupError {
-            throw NSError(domain: "HotSessionTests", code: 1, userInfo: [NSLocalizedDescriptionKey: error])
-        }
+        firstPid = readEvents().last { $0["event"] as? String == "ready" }?["pid"] as? Int ?? 0
     }
 
     // MARK: a first start builds once
@@ -258,53 +205,12 @@ final class HotSessionTests: XCTestCase {
 
     // MARK: Helpers
 
-    @discardableResult
-    static func run(_ program: String, _ arguments: [String]) -> (status: Int32, output: String) {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: program)
-        process.arguments = arguments
-        process.currentDirectoryURL = app
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = pipe
-        do { try process.run() } catch { return (-1, "\(error)") }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return (process.terminationStatus, String(decoding: data, as: UTF8.self))
-    }
-
-    static var stokeExecutable: URL {
-        Bundle(for: HotSessionTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("stoke")
-    }
-
-    @discardableResult
-    static func stoke(_ arguments: [String]) -> (status: Int32, output: String) {
-        run(stokeExecutable.path, arguments)
-    }
-
-    func wait(_ file: String, timeout: Int = 120) -> (status: Int32, output: String) {
-        Self.stoke(["wait", file, "--timeout", "\(timeout)"])
-    }
-
-    func edit(_ file: String, _ old: String, _ new: String) throws {
-        let text = try String(contentsOfFile: file, encoding: .utf8)
-        XCTAssertTrue(text.contains(old), "\(file) does not contain \(old)")
-        try text.replacingOccurrences(of: old, with: new).write(toFile: file, atomically: true, encoding: .utf8)
-    }
-
     func replaceLine(containing marker: String, with line: String) throws {
         let lines = try String(contentsOfFile: Self.contentView, encoding: .utf8).components(separatedBy: "\n")
         let index = try XCTUnwrap(lines.firstIndex { $0.contains(marker) })
         var edited = lines
         edited[index] = line
         try edited.joined(separator: "\n").write(toFile: Self.contentView, atomically: true, encoding: .utf8)
-    }
-
-    static func readEvents() -> [[String: Any]] {
-        let text = (try? String(contentsOfFile: events, encoding: .utf8)) ?? ""
-        return text.split(separator: "\n").compactMap {
-            try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any]
-        }
     }
 
     /// The generation in `wait`'s reloaded answer, or nil for any other answer.
