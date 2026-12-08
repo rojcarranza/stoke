@@ -295,14 +295,17 @@ final class HotSessionTests: XCTestCase {
 
     /// Waits until the process has ended: a relaunch ends the running app before it starts the new one.
     func waitUntilEnded(_ pid: Int) throws {
-        let deadline = Date().addingTimeInterval(300)
-        while kill(pid_t(pid), 0) == 0 {
-            guard Date() < deadline else {
-                throw NSError(
-                    domain: "HotSessionTests", code: 2,
-                    userInfo: [NSLocalizedDescriptionKey: "process \(pid) still runs after 300 s"])
-            }
-            usleep(50_000)
+        let ended = DispatchSemaphore(value: 0)
+        let source = DispatchSource.makeProcessSource(identifier: pid_t(pid), eventMask: .exit, queue: .global())
+        source.setEventHandler { ended.signal() }
+        source.activate()
+        defer { source.cancel() }
+        // The source reports no exit that came before it was armed, so the process is checked only after arming.
+        guard kill(pid_t(pid), 0) == 0 else { return }
+        guard ended.wait(timeout: .now() + 300) == .success else {
+            throw NSError(
+                domain: "HotSessionTests", code: 2,
+                userInfo: [NSLocalizedDescriptionKey: "process \(pid) still runs after 300 s"])
         }
     }
 
