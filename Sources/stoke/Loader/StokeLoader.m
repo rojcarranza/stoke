@@ -7,7 +7,8 @@
 // Session folder, shared with the CLI (the simulator sees the Mac's file system):
 //   drop/gen-<N>.bundle  one bundle per generation, renamed into place whole by the CLI
 //   drop/gen-<N>.json    written before the bundle: the edited file and the views it replaces
-//   control.json         pill state the CLI knows (compile error, refused edit) and pill visibility for `shot`
+//   control.json         pill state the CLI knows (compile error, refused edit, back to the running code) and pill
+//                        visibility for `shot`
 //   events.jsonl         one JSON object per line; the loader writes ready, reloaded, rebuild and pill-hidden
 //
 // Everything runs on the main queue, so the state below needs no lock.
@@ -23,6 +24,7 @@
 static NSString *sessionPath;
 static NSString *redrawName;
 static NSInteger loadedGeneration;   // highest generation tried, loaded or not; a failed load is never retried
+static NSInteger goodGeneration;     // highest generation that loaded, which the app runs
 static NSInteger appliedStateSeq = -1;
 static NSInteger appliedPillSeq = -1;
 static dispatch_source_t dropWatch;
@@ -128,6 +130,15 @@ static void StokeShowState(NSString *text, UIColor *color) {
     pillWindow.hidden = !pillWanted;
 }
 
+// The state of the code the app runs: the last generation that loaded, or idle before any.
+static void StokeShowCurrent(void) {
+    if (goodGeneration > 0) {
+        StokeShowState([NSString stringWithFormat:@"stoke  gen %ld", (long)goodGeneration], UIColor.systemGreenColor);
+    } else {
+        StokeShowState(@"stoke  idle", UIColor.systemGrayColor);
+    }
+}
+
 static void StokeApplyControl(void) {
     NSString *path = [sessionPath stringByAppendingPathComponent:@"control.json"];
     NSData *data = [NSData dataWithContentsOfFile:path];
@@ -143,6 +154,8 @@ static void StokeApplyControl(void) {
             StokeShowState(@"stoke  compile error", UIColor.systemRedColor);
         } else if ([state isEqualToString:@"rebuild"]) {
             StokeShowState(@"stoke  rebuild needed", UIColor.systemOrangeColor);
+        } else if ([state isEqualToString:@"current"]) {
+            StokeShowCurrent();
         }
     }
 
@@ -193,7 +206,8 @@ static void StokeLoadGeneration(NSInteger generation, NSString *bundlePath) {
     if (redrawName.length > 0) {
         [NSNotificationCenter.defaultCenter postNotificationName:redrawName object:nil];
     }
-    StokeShowState([NSString stringWithFormat:@"stoke  gen %ld", (long)generation], UIColor.systemGreenColor);
+    goodGeneration = generation;
+    StokeShowCurrent();
     event[@"event"] = @"reloaded";
     // A decimal number prints as written; a double such as 2.3 prints as 2.2999999999999998.
     event[@"ms"] = [NSDecimalNumber decimalNumberWithString:[NSString stringWithFormat:@"%.1f", ms]];
@@ -246,7 +260,7 @@ static void StokeStart(void) {
     sessionWatch = StokeWatchFolder(sessionPath, ^{
         StokeApplyControl();
     });
-    StokeShowState(@"stoke  idle", UIColor.systemGrayColor);
+    StokeShowCurrent();
     StokeApplyControl();
     StokeAppendEvent(@{@"event" : @"ready", @"sourceId" : StokeSourceID(), @"pid" : @(getpid()), @"generation" : @0});
     StokeScanDrop();

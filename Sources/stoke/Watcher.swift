@@ -87,6 +87,8 @@ final class Watcher {
         let members = Set(changed).union(replaced[path] ?? [])
         if members.isEmpty {
             log.append(Event("unchanged", file: path, digest: digest))
+            // An earlier version of this file may have set the pill to an error the app no longer has.
+            try Control.showState(context.paths, "current", message: nil)
             return
         }
         let generation = state.generation + 1
