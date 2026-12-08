@@ -203,6 +203,14 @@ final class HotSessionTests: XCTestCase {
         start.standardOutput = handle
         start.standardError = handle
         try start.run()
+        // A step below that throws would otherwise leave start building and launching the app beside the next test
+        // and the class tearDown.
+        defer {
+            if start.isRunning {
+                start.terminate()
+                start.waitUntilExit()
+            }
+        }
         try waitUntilEnded(oldPid)
         try replaceLine(containing: "Text(\"Hot reload", with: "                    Text(\"Hot reload at start\")")
         let saved = try modificationTime(Self.contentView)
