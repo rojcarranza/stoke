@@ -28,6 +28,8 @@ The session's files, including `events.jsonl`, live in `.stoke/<scheme>/` beside
 
 `tree` prints each element as its role, label, identifier and frame in points, such as `button "Save" #save 81,452 140x56`.
 `wait --check` reports a tap target under 44 pt, a control with no accessibility label and overlapping controls, as the [architecture document](docs/ARCHITECTURE.md#9-screen-text-tree-and-layout-checks) describes.
+The tap target check compares the accessibility frame with 44 pt, so it can name a SwiftUI control whose real tap area is larger.
+Confirm with Apple's hit-region audit, `performAccessibilityAudit(for: .hitRegion)` in a UI test, before changing code.
 
 ## Build and test
 

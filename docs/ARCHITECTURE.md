@@ -392,14 +392,15 @@ A control is a button, link, switch, text field, search field, slider or adjusta
 
 | `check` | Reported when | Left out |
 | --- | --- | --- |
-| `small-tap-target` | a control's width or height is under 44 pt | controls in a navigation bar, tab bar or toolbar: the system draws a 44 pt button around a smaller element |
+| `small-tap-target` | the width or height of a control's accessibility frame is under 44 pt | controls in a navigation bar, tab bar or toolbar: the system draws a 44 pt button around a smaller element |
 | `unlabeled-control` | a control's label is empty | nothing |
 | `overlapping-controls` | two controls share more than half a point each way | two controls in bars, which the system lays out, and a bar's control over content that scrolls under it |
 
 ```json
-{"check":"small-tap-target","element":{"frame":{"height":18,"width":18,"x":192,"y":471},"identifier":"settings","label":"Settings","role":"button"}}
+{"check":"small-tap-target","element":{"frame":{"height":18,"width":18,"x":192,"y":471},"identifier":"settings","label":"Settings","role":"button"},"note":"The accessibility frame is under 44 pt. A SwiftUI control may take taps over a larger area, so confirm with Apple's hit-region audit (performAccessibilityAudit(for: .hitRegion)) before changing code."}
 ```
 
+A `small-tap-target` line carries that `note`.
 An overlap names its second control in `other`.
 A screen with no fault adds no line.
 Findings never change the exit code, which answers the reload.
@@ -410,8 +411,10 @@ This is an accessibility tree, not pixels.
 It helps an agent confirm structure and finds common faults.
 It does not replace pictures from the UI suites.
 
-- A size is the element's frame.
-  A touch area the app widened with `contentShape` is not seen.
+- A size is the element's accessibility frame, not where a tap lands.
+  A SwiftUI control can take taps past that frame, so `small-tap-target` can name a control whose real tap area is 44 pt or more.
+  One 28 pt segment on an iOS simulator took taps across about 60 pt, and Apple's hit-region audit reported nothing for it.
+  Confirm with that audit, `performAccessibilityAudit(for: .hitRegion)` in a UI test, before changing code.
 - Standard controls report their own frames, so some are named small: on iOS 27.2 a slider is 31 pt high, a segmented control 32 pt, each stepper button about 31 to 32 pt and a plain text field 22 pt.
 - A read does not wait for an animation to end, so a screen caught mid-transition reads as it is then.
 
