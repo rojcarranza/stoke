@@ -12,14 +12,20 @@ public struct LayoutFinding: Equatable, Sendable {
     public var element: ScreenElement
     public var other: ScreenElement?
 
-    /// One JSON object on one line, each element with its role, label, identifier and frame.
+    /// One JSON object on one line, each element with its role, label, identifier and frame. A small tap target adds a
+    /// `note`, since an accessibility frame under 44 pt does not prove the control takes taps over less.
     public var json: String {
         var object: [String: Any] = ["check": check.rawValue, "element": Self.describe(element)]
         if let other { object["other"] = Self.describe(other) }
+        if check == .smallTapTarget { object["note"] = Self.smallTapTargetNote }
         let data = try? JSONSerialization.data(
             withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])
         return String(decoding: data ?? Data(), as: UTF8.self)
     }
+
+    private static let smallTapTargetNote =
+        "The accessibility frame is under 44 pt. A SwiftUI control may take taps over a larger area, so confirm with "
+        + "Apple's hit-region audit (performAccessibilityAudit(for: .hitRegion)) before changing code."
 
     private static func describe(_ element: ScreenElement) -> [String: Any] {
         func tenth(_ value: Double) -> NSDecimalNumber { NSDecimalNumber(string: String(format: "%.1f", value)) }

@@ -131,7 +131,7 @@ The results for the cases the lab did not try are in [section 14 of the architec
 
 - `tree` prints the current screen's accessibility elements, one line each: role, label, identifier and frame.
 - After a reload, `wait` can report, as one JSON line per finding with the element and its frame:
-  - a tap target under 44 pt
+  - a tap target under 44 pt, measured on the accessibility frame, which a SwiftUI control's real tap area can exceed
   - a control with no accessibility label
   - overlapping controls
 - The test app has a fixture screen for each of the three faults and one screen with none.

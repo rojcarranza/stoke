@@ -23,12 +23,16 @@ final class LayoutChecksTests: XCTestCase {
         XCTAssertEqual(try report("clean"), [])
     }
 
+    /// Issue 15: the line also says the 44 points were measured on the accessibility frame and how to confirm the fault.
     func testSmallTargetIsReportedWithItsFrame() throws {
         XCTAssertEqual(
             try report("small-target"),
             [
                 #"{"check":"small-tap-target","element":{"frame":{"height":18,"width":18,"x":192,"y":471},"#
-                    + #""identifier":"settings","label":"Settings","role":"button"}}"#
+                    + #""identifier":"settings","label":"Settings","role":"button"},"#
+                    + #""note":"The accessibility frame is under 44 pt. A SwiftUI control may take taps over a larger "#
+                    + #"area, so confirm with Apple's hit-region audit (performAccessibilityAudit(for: .hitRegion)) "#
+                    + #"before changing code."}"#
             ])
     }
 
