@@ -14,7 +14,7 @@ Status: the engine and the screen tree are built (version 0.2.1); the first app'
 - scripts: `release.sh` builds the release binary and its checksum; `check-normal-builds.sh` proves normal builds clean
 ## Run and test
 - Quick check: `swift build --build-tests && swift test --filter StokeCoreTests`
-- End to end, on a simulator (minutes): `STOKE_E2E=1 swift test --filter E2E`; set `STOKE_E2E_DEVICE` to reuse a simulator.
+- End to end, on a simulator (minutes): `STOKE_E2E=1 swift test --filter E2E`; set `STOKE_E2E_DEVICE` to reuse a simulator. `AddedModifierTests` needs the iOS 27.0 simulator runtime; `STOKE_E2E_IOS27_0_DEVICE` names a simulator on it to reuse.
 - Lint: `xcrun swift-format lint -s -r Sources Tests Package.swift TestApp/StokeTestApp`; `shellcheck scripts/release.sh scripts/check-normal-builds.sh`
 - Run it by hand: `cd TestApp && swift run --package-path .. stoke start`, then edit a file and `stoke wait <file>`.
 <!-- baseline:start v2 - kept current by baseline -->

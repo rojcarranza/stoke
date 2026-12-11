@@ -33,9 +33,13 @@ public struct HistoryEntry: Codable, Equatable, Sendable {
         HistoryEntry(kind: "start", seconds: seconds, cold: cold)
     }
 
-    public static func wait(exit: Int32, reload: Event? = nil, saved: Double? = nil) -> HistoryEntry {
-        guard let reload, let saved else { return HistoryEntry(kind: "wait", exit: exit) }
-        return HistoryEntry(kind: "wait", seconds: reload.t - saved, exit: exit, reloadedAt: reload.t)
+    public static func wait(exit: Int32) -> HistoryEntry {
+        HistoryEntry(kind: "wait", exit: exit)
+    }
+
+    /// A wait that answered the loader's `reloaded` event for a file saved at `saved`.
+    public static func reload(_ event: Event, saved: Double) -> HistoryEntry {
+        HistoryEntry(kind: "wait", seconds: event.t - saved, exit: 0, reloadedAt: event.t)
     }
 }
 

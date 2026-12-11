@@ -73,9 +73,8 @@ enum Commands {
         )
         .standardizedFileURL.resolvingSymlinksInPath().path
         let deadline = now() + timeout
-        func answered(_ exit: Int32, reload: Event? = nil) -> Int32 {
-            let entry = HistoryEntry.wait(exit: exit, reload: reload, saved: reload.map { _ in modificationTime(path) })
-            appendJSONLine(entry, to: context.paths.history)
+        func answered(_ exit: Int32, _ entry: HistoryEntry? = nil) -> Int32 {
+            appendJSONLine(entry ?? .wait(exit: exit), to: context.paths.history)
             return exit
         }
         while true {
@@ -88,9 +87,10 @@ enum Commands {
                 throw StokeError("cannot read \(path)")
             }
             let events = context.log.read()
+            let modified = modificationTime(path)
             let answer = WaitDecision.decide(
                 events: events, file: path, digest: sha256Hex(data), builtDigest: state.builtDigests[path],
-                sourceId: state.sourceId, modified: modificationTime(path),
+                sourceId: state.sourceId, modified: modified,
                 watcherRunning: WatcherLock.holder(context.paths) != nil, appRunning: appRunning(events))
             switch answer {
             case .reloaded(let event):
@@ -99,7 +99,7 @@ enum Commands {
                     "reloaded: \(path) as generation \(event.generation ?? 0) (\(views)), loaded in \(event.ms ?? 0) ms"
                 )
                 if check { printLayoutFindings(context) }
-                return answered(0, reload: event)
+                return answered(0, .reload(event, saved: modified))
             case .unchanged(let why):
                 print("unchanged: \(why)")
                 if check { printLayoutFindings(context) }

@@ -51,6 +51,8 @@ final class AddedModifierTests: SimulatorSessionCase {
         waiting.standardOutput = pipe
         waiting.standardError = pipe
         try waiting.run()
+        // Ten of wait's reads: one that took the stopped app for an ended one would have answered by now.
+        Thread.sleep(forTimeInterval: 0.5)
         XCTAssertTrue(waiting.isRunning, "wait answered before the app ended")
         let ended = Date()
         XCTAssertEqual(kill(pid_t(pid), SIGKILL), 0)
