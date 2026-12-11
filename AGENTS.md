@@ -1,7 +1,7 @@
 # stoke - instructions for agents
 Hot reload for iOS apps: an edit to a Swift file is swapped into the app running in the simulator with no rebuild.
 It is a Swift package and tooling project for iOS app developers.
-Status: the engine and the screen tree are built (version 0.2.0); the first app's switch is next (docs/PRD.md section 6.3).
+Status: the engine and the screen tree are built (version 0.2.1); the first app's switch is next (docs/PRD.md section 6.3).
 ## Layout
 - README.md: design summary and goals
 - docs/PRD.md: who stoke serves, what it reloads, when each piece is done, what is out of scope

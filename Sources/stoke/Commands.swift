@@ -5,6 +5,8 @@ enum Commands {
     /// `start`: hot build, install, launch with the loader, start the watcher; returns once the app is ready and the
     /// watcher watches.
     static func start(_ context: Context, device requested: String?, appArguments: [String]) throws -> Int32 {
+        let started = now()
+        let cold = !FileManager.default.fileExists(atPath: context.paths.derivedData)
         stopWatcher(context)
         // Each start begins a new log, so it stays as long as one session; `wait` reads only after the last ready.
         try? FileManager.default.removeItem(atPath: context.paths.events)
@@ -15,6 +17,7 @@ enum Commands {
         let ready = try HotBuild.launch(context, state: state)
         warmUp.waitUntilExit()
         try startWatcher(context, fromDisk: false)
+        appendJSONLine(HistoryEntry.start(seconds: now() - started, cold: cold), to: context.paths.history)
         print("ready: \(context.settings.bundleId) pid \(ready.pid ?? 0) on \(device), source id \(state.sourceId)")
         print("session: \(context.paths.session)")
         return 0
@@ -70,19 +73,25 @@ enum Commands {
         )
         .standardizedFileURL.resolvingSymlinksInPath().path
         let deadline = now() + timeout
+        func answered(_ exit: Int32, reload: Event? = nil) -> Int32 {
+            let entry = HistoryEntry.wait(exit: exit, reload: reload, saved: reload.map { _ in modificationTime(path) })
+            appendJSONLine(entry, to: context.paths.history)
+            return exit
+        }
         while true {
             let state = try SessionState.load(context.paths)
             guard state.builtDigests[path] != nil else {
                 print("rebuild needed: \(path) is not part of the hot build")
-                return 2
+                return answered(2)
             }
             guard let data = FileManager.default.contents(atPath: path) else {
                 throw StokeError("cannot read \(path)")
             }
+            let events = context.log.read()
             let answer = WaitDecision.decide(
-                events: context.log.read(), file: path, digest: sha256Hex(data), builtDigest: state.builtDigests[path],
+                events: events, file: path, digest: sha256Hex(data), builtDigest: state.builtDigests[path],
                 sourceId: state.sourceId, modified: modificationTime(path),
-                watcherRunning: WatcherLock.holder(context.paths) != nil)
+                watcherRunning: WatcherLock.holder(context.paths) != nil, appRunning: appRunning(events))
             switch answer {
             case .reloaded(let event):
                 let views = (event.views ?? []).joined(separator: ", ")
@@ -90,31 +99,49 @@ enum Commands {
                     "reloaded: \(path) as generation \(event.generation ?? 0) (\(views)), loaded in \(event.ms ?? 0) ms"
                 )
                 if check { printLayoutFindings(context) }
-                return 0
+                return answered(0, reload: event)
             case .unchanged(let why):
                 print("unchanged: \(why)")
                 if check { printLayoutFindings(context) }
-                return 0
+                return answered(0)
             case .compileError(let event):
                 print((event.errors ?? []).joined(separator: "\n"))
-                return 1
+                return answered(1)
             case .rebuild(let event):
                 print("rebuild needed: \(event.reason ?? "unknown reason")")
                 print("hint: run stoke start to rebuild with this change")
-                return 2
+                return answered(2)
             case .stale(let why):
                 print("stale: \(why)")
                 print("hint: run stoke start to rebuild and launch the app with the files on disk")
-                return 3
+                return answered(3)
             case .pending:
                 if now() > deadline {
                     print("no answer: nothing came back for \(path) within \(Int(timeout)) s")
                     print("hint: read \(context.paths.events) and \(context.paths.watcherLog), or run stoke start")
-                    return 3
+                    return answered(3)
                 }
                 sleepSeconds(0.05)
             }
         }
+    }
+
+    /// Whether the app that last reported ready still runs; a ready event with no pid counts as running.
+    static func appRunning(_ events: [Event]) -> Bool {
+        guard let pid = events.last(where: { $0.event == "ready" })?.pid else { return true }
+        // EPERM: the process exists but runs as another user.
+        return kill(pid_t(pid), 0) == 0 || errno == EPERM
+    }
+
+    /// `totals`: adds up this working copy's history of starts and wait answers.
+    static func totals(_ context: Context) -> Int32 {
+        let entries = readJSONLines(HistoryEntry.self, from: context.paths.history)
+        for line in HistoryTotals(entries).lines { print(line) }
+        let since = entries.first.map {
+            " since " + ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: $0.t))
+        }
+        print("history: \(context.paths.history)\(since ?? ", empty")")
+        return 0
     }
 
     /// `wait --event <name>`: blocks until the next event of that name.

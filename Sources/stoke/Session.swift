@@ -31,6 +31,8 @@ struct SessionPaths {
     var watcherLog: String { "\(root)/watcher.log" }
     var watcherLock: String { "\(root)/watcher.lock" }
     var shots: String { "\(root)/shots" }
+    /// Each start and wait answer of this working copy, kept across sessions for `stoke totals`.
+    var history: String { "\(root)/history.jsonl" }
 
     func builtCopy(of source: String) -> String {
         "\(built)/\(sha256Hex(Data(source.utf8)).prefix(16))-\((source as NSString).lastPathComponent)"

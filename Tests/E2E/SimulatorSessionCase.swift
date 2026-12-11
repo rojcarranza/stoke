@@ -1,9 +1,12 @@
+import CoreGraphics
 import Foundation
+import ImageIO
 import XCTest
 
 /// One hot session for a class of end-to-end tests: the real CLI, hot build and loader on a copy of the test app. The
 /// tests of a class share the session and run in name order, as a developer's edits would follow each other. They use
-/// the simulator named by STOKE_E2E_DEVICE, or create an iPhone 18 Pro simulator and delete it afterwards.
+/// the simulator named by the class's `deviceVariable`, STOKE_E2E_DEVICE unless a class names another, or create an
+/// iPhone 18 Pro simulator on the class's `runtime` and delete it afterwards.
 ///
 /// They run only with STOKE_E2E=1: they take minutes and need a simulator, so a plain `swift test` skips them.
 class SimulatorSessionCase: XCTestCase {
@@ -21,6 +24,10 @@ class SimulatorSessionCase: XCTestCase {
 
     /// The launch arguments the class's session starts the app with.
     class var appArguments: [String] { [] }
+    /// The environment variable that names a simulator to use instead of creating one.
+    class var deviceVariable: String { "STOKE_E2E_DEVICE" }
+    /// The simulator runtime identifier a created simulator runs, or nil for the newest one installed.
+    class var runtime: String? { nil }
 
     override class func setUp() {
         super.setUp()
@@ -32,11 +39,19 @@ class SimulatorSessionCase: XCTestCase {
             try FileManager.default.copyItem(at: repository.appendingPathComponent("TestApp"), to: app)
             // A session left by a run by hand would make the first start a warm one.
             try? FileManager.default.removeItem(at: app.appendingPathComponent(".stoke"))
-            if let named = ProcessInfo.processInfo.environment["STOKE_E2E_DEVICE"] {
+            if let named = ProcessInfo.processInfo.environment[deviceVariable] {
                 device = named
             } else {
-                device = run("/usr/bin/xcrun", ["simctl", "create", "stoke-e2e", "iPhone 18 Pro"]).output
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let created = run(
+                    "/usr/bin/xcrun", ["simctl", "create", "stoke-e2e", "iPhone 18 Pro"] + (runtime.map { [$0] } ?? []))
+                guard created.status == 0 else {
+                    setupError =
+                        "cannot create an iPhone 18 Pro simulator on \(runtime ?? "the newest runtime"): "
+                        + "\(created.output)\ninstall the runtime in Xcode's Components settings, or name a simulator "
+                        + "with \(deviceVariable)"
+                    return
+                }
+                device = created.output.trimmingCharacters(in: .whitespacesAndNewlines)
                 createdDevice = true
             }
             let started = stoke(["start", "--device", device, "--"] + appArguments)
@@ -104,5 +119,44 @@ class SimulatorSessionCase: XCTestCase {
         return text.split(separator: "\n").compactMap {
             try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any]
         }
+    }
+
+    func readyPids() -> [Int] {
+        var pids: [Int] = []
+        for event in Self.readEvents() where event["event"] as? String == "ready" {
+            if let pid = event["pid"] as? Int, pids.last != pid { pids.append(pid) }
+        }
+        return pids
+    }
+
+    func screenshot() throws -> String {
+        let shot = Self.stoke(["shot"])
+        XCTAssertEqual(shot.status, 0, shot.output)
+        return try XCTUnwrap(shot.output.split(separator: "\n").last.map(String.init))
+    }
+
+    /// The color at a point of an iPhone 18 Pro screenshot, which is 402 points wide at 3 pixels per point.
+    func pixel(_ png: String, x: Int, y: Int) throws -> (Int, Int, Int) {
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(URL(fileURLWithPath: png) as CFURL, nil))
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        XCTAssertEqual(image.width, 1206, "an iPhone 18 Pro screenshot")
+        var bytes = [UInt8](repeating: 0, count: 4)
+        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try XCTUnwrap(
+            CGContext(
+                data: &bytes, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(
+            image, in: CGRect(x: -x * 3, y: -(image.height - y * 3 - 1), width: image.width, height: image.height))
+        return (Int(bytes[0]), Int(bytes[1]), Int(bytes[2]))
+    }
+
+    func close(_ a: (Int, Int, Int), _ b: (Int, Int, Int)) -> Bool {
+        abs(a.0 - b.0) <= 10 && abs(a.1 - b.1) <= 10 && abs(a.2 - b.2) <= 10
+    }
+
+    func assertColor(_ png: String, x: Int, y: Int, _ expected: (Int, Int, Int), _ what: String) {
+        guard let found = try? pixel(png, x: x, y: y) else { return XCTFail("cannot read \(png)") }
+        XCTAssertTrue(close(found, expected), "\(what): expected \(expected) at \(x),\(y), found \(found) in \(png)")
     }
 }

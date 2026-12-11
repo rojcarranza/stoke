@@ -44,21 +44,11 @@ public struct EventLog: Sendable {
         self.path = path
     }
 
-    /// One write() with O_APPEND per line, so lines from the CLI and the loader never interleave.
     public func append(_ event: Event) {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        guard var line = try? encoder.encode(event) else { return }
-        line.append(0x0A)
-        let fd = open(path, O_WRONLY | O_APPEND | O_CREAT, 0o644)
-        guard fd >= 0 else { return }
-        line.withUnsafeBytes { _ = write(fd, $0.baseAddress, $0.count) }
-        close(fd)
+        appendJSONLine(event, to: path)
     }
 
     public func read() -> [Event] {
-        guard let data = FileManager.default.contents(atPath: path) else { return [] }
-        let decoder = JSONDecoder()
-        return data.split(separator: 0x0A).compactMap { try? decoder.decode(Event.self, from: Data($0)) }
+        readJSONLines(Event.self, from: path)
     }
 }

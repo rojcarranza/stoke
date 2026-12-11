@@ -25,9 +25,10 @@ public enum WaitDecision {
     ///   - sourceId: the source id of the session's build.
     ///   - modified: the file's modification time, in seconds since 1970.
     ///   - watcherRunning: whether the watcher that loads edits is alive.
+    ///   - appRunning: whether the app that last reported ready still runs.
     public static func decide(
         events: [Event], file: String, digest: String, builtDigest: String?, sourceId: String, modified: Double,
-        watcherRunning: Bool
+        watcherRunning: Bool, appRunning: Bool
     ) -> WaitAnswer {
         guard let readyIndex = events.lastIndex(where: { $0.event == "ready" }) else {
             return events.contains { $0.event == "building" } ? .pending : .stale("the app never reported ready")
@@ -63,6 +64,11 @@ public enum WaitDecision {
         if building { return .pending }
         if digest == builtDigest && !since.contains(where: { $0.file == file }) {
             return .unchanged("\(file) has not changed since the hot build")
+        }
+        // An app that ended answers nothing more, so waiting out the timeout would only hide that it ended.
+        if !appRunning {
+            return .stale(
+                "the app ended (pid \(ready.pid.map(String.init) ?? "unknown")) before it answered for \(file)")
         }
         if !watcherRunning {
             return .stale("the watcher is not running, so no edit loads; the app runs older code than \(file)")

@@ -77,7 +77,7 @@ flowchart TD
     look -- "not right yet" --> edit
     wait -- "1: compile error" --> edit
     wait -- "2: rebuild needed" --> start
-    wait -- "3: stale or no answer" --> start
+    wait -- "3: stale, app ended or no answer" --> start
     look -- "right" --> stop["stoke stop"]
     stop --> suite["UI tests on a normal build"]
 ```
@@ -148,7 +148,7 @@ It has InjectionLite today.
 - Its hot reload script is a thin launcher that fetches the exact release named in `.stoke.json` and refuses a binary whose checksum differs.
 - `.stoke.json` names the scheme, bundle id, module, compile condition and redraw notification.
 - InjectionLite, its dependency pins, the shim that loads it and its warm-up file are gone.
-  The redraw hook and its one line in the app stay.
+  The redraw hook and its one line in the app stay, in the form that takes the screen down while code loads (0.2.1).
 - The app's agent instructions tell a task that changes how a screen looks to iterate in a hot session before it runs the UI tests.
   Its documents that describe hot reload say the same.
 - On one of its real screens: a value edit and an added modifier answer 0 with pictures, a stored-property edit answers 2, a compile error answers 1, and a second edit loads on the first.

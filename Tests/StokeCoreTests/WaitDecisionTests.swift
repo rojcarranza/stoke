@@ -42,7 +42,44 @@ final class WaitDecisionTests: XCTestCase {
             // The test app's ContentView.swift as committed.
             builtDigest: "1b06e5ac3befcedc4aff85812f47a10f19ff8916c55cb8b8eaf3ba6bcc5d54b0",
             sourceId: "54fc6047b0d326b0",
-            modified: 1_796_677_269.2, watcherRunning: true)
+            modified: 1_796_677_269.2, watcherRunning: true, appRunning: true)
+    }
+
+    /// The events a test app session wrote up to the moment the app ended, as an added modifier ended it on iOS 27.0
+    /// with the one-step loader: the watcher started compiling generation 1 and the loader never answered.
+    static let endedSession = """
+        {"event":"ready","generation":0,"pid":77096,"sourceId":"ef002ef135ce6bad","t":1796982146.240891}
+        {"event":"watching","generation":0,"t":1796982146.406715}
+        {"digest":"2a25a6a41f9e2e51ad97ad17a21a97f2e360405e68a4826201aa42a8055481f4","event":"compiling","file":"/Users/dev/StokeTestApp/StokeTestApp/PushedDetailScreen.swift","generation":1,"t":1796982146.520983}
+        """
+
+    /// The task's ask: when the app ends during `wait`, wait exits 3 at once, saying the app ended, instead of
+    /// waiting out its timeout.
+    func testAnAppThatEndedAnswersStaleSayingSo() throws {
+        let answer = decideEnded(try Self.events(Self.endedSession))
+        XCTAssertEqual(
+            answer,
+            .stale(
+                "the app ended (pid 77096) before it answered for "
+                    + "/Users/dev/StokeTestApp/StokeTestApp/PushedDetailScreen.swift"))
+    }
+
+    /// A fresh rebuild after the reload limit ends the old app on purpose, and the new one answers once it is ready.
+    func testAnAppEndedByAFreshRebuildStillWaits() throws {
+        let rebuilding =
+            Self.endedSession + "\n"
+            + #"{"event":"building","reason":"50 loads reached the reload limit of 50","t":1796982147.1}"#
+        XCTAssertEqual(decideEnded(try Self.events(rebuilding)), .pending)
+    }
+
+    func decideEnded(_ events: [Event]) -> WaitAnswer {
+        WaitDecision.decide(
+            events: events, file: "/Users/dev/StokeTestApp/StokeTestApp/PushedDetailScreen.swift",
+            digest: "2a25a6a41f9e2e51ad97ad17a21a97f2e360405e68a4826201aa42a8055481f4",
+            // The test app's PushedDetailScreen.swift as committed.
+            builtDigest: "c6bbc190fa091b8e40ca42fb1ed38333b1496a4fae7d4c6983085c56c493706f",
+            sourceId: "ef002ef135ce6bad",
+            modified: 1_796_982_146.3, watcherRunning: true, appRunning: false)
     }
 
     static func events(_ lines: String) throws -> [Event] {
