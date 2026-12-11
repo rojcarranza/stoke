@@ -1,6 +1,4 @@
-import CoreGraphics
 import Foundation
-import ImageIO
 import XCTest
 
 /// docs/PRD.md section 6.1 on a simulator: each test edits a copy of the test app, takes stoke's answer from
@@ -238,44 +236,5 @@ final class HotSessionTests: SimulatorSessionCase {
     func modificationTime(_ path: String) throws -> Double {
         let attributes = try FileManager.default.attributesOfItem(atPath: path)
         return try XCTUnwrap(attributes[.modificationDate] as? Date).timeIntervalSince1970
-    }
-
-    func readyPids() -> [Int] {
-        var pids: [Int] = []
-        for event in Self.readEvents() where event["event"] as? String == "ready" {
-            if let pid = event["pid"] as? Int, pids.last != pid { pids.append(pid) }
-        }
-        return pids
-    }
-
-    func screenshot() throws -> String {
-        let shot = Self.stoke(["shot"])
-        XCTAssertEqual(shot.status, 0, shot.output)
-        return try XCTUnwrap(shot.output.split(separator: "\n").last.map(String.init))
-    }
-
-    /// The color at a point of an iPhone 18 Pro screenshot, which is 402 points wide at 3 pixels per point.
-    func pixel(_ png: String, x: Int, y: Int) throws -> (Int, Int, Int) {
-        let source = try XCTUnwrap(CGImageSourceCreateWithURL(URL(fileURLWithPath: png) as CFURL, nil))
-        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
-        XCTAssertEqual(image.width, 1206, "an iPhone 18 Pro screenshot")
-        var bytes = [UInt8](repeating: 0, count: 4)
-        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
-        let context = try XCTUnwrap(
-            CGContext(
-                data: &bytes, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        context.draw(
-            image, in: CGRect(x: -x * 3, y: -(image.height - y * 3 - 1), width: image.width, height: image.height))
-        return (Int(bytes[0]), Int(bytes[1]), Int(bytes[2]))
-    }
-
-    func close(_ a: (Int, Int, Int), _ b: (Int, Int, Int)) -> Bool {
-        abs(a.0 - b.0) <= 10 && abs(a.1 - b.1) <= 10 && abs(a.2 - b.2) <= 10
-    }
-
-    func assertColor(_ png: String, x: Int, y: Int, _ expected: (Int, Int, Int), _ what: String) {
-        guard let found = try? pixel(png, x: x, y: y) else { return XCTFail("cannot read \(png)") }
-        XCTAssertTrue(close(found, expected), "\(what): expected \(expected) at \(x),\(y), found \(found) in \(png)")
     }
 }

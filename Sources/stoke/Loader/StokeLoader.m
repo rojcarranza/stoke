@@ -214,8 +214,9 @@ static void StokeApplyControl(void) {
 
 #pragma mark - Loading
 
-static void StokeLoadGeneration(NSInteger generation, NSString *bundlePath) {
-    loadedGeneration = generation;
+// Loads one bundle and returns its event, reloaded or rebuild, which the caller writes once the screen is back. The app
+// must not be showing any view whose code the bundle replaces: see StokeScanDrop.
+static NSMutableDictionary *StokeLoadGeneration(NSInteger generation, NSString *bundlePath) {
     NSString *sidecar = [[bundlePath stringByDeletingPathExtension] stringByAppendingPathExtension:@"json"];
     NSDictionary *info = [NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfFile:sidecar] ?: [NSData data]
                                                          options:0
@@ -239,24 +240,34 @@ static void StokeLoadGeneration(NSInteger generation, NSString *bundlePath) {
             componentsJoinedByString:@" "];
         event[@"event"] = @"rebuild";
         event[@"reason"] = [@"load failed: " stringByAppendingString:message];
-        StokeShowState(@"stoke  rebuild needed", UIColor.systemOrangeColor);
-        StokeAppendEvent(event);
-        return;
-    }
-    if (redrawName.length > 0) {
-        [NSNotificationCenter.defaultCenter postNotificationName:redrawName object:nil];
+        return event;
     }
     goodGeneration = generation;
-    StokeShowCurrent();
     event[@"event"] = @"reloaded";
     // A decimal number prints as written; a double such as 2.3 prints as 2.2999999999999998.
     event[@"ms"] = [NSDecimalNumber decimalNumberWithString:[NSString stringWithFormat:@"%.1f", ms]];
-    [StokeFrameWaiter afterFrames:2 run:^{
-        StokeAppendEvent(event);
-    }];
+    return event;
 }
 
+static void StokePostRedraw(NSString *phase) {
+    if (redrawName.length == 0) return;
+    [NSNotificationCenter.defaultCenter postNotificationName:redrawName object:nil userInfo:@{@"phase" : phase}];
+}
+
+static BOOL loading;      // between the unload notification and the load
+static BOOL rescanWanted;  // a bundle arrived while loading
+
+// Loads every new generation in order, with the app's screen torn down around the loads. On iOS 27.0 SwiftUI aborts
+// when a view it already shows runs a replaced body whose type changed, such as one with an added modifier
+// (DebugReplaceableViewChild.updateValue fails a cast), and the root's new identity alone does not stop that: a tab's
+// own hosting view can update in place first. So the hook first drops the whole screen ("unload") while the app still
+// runs the old code, and only once two frames have drawn the empty screen are the bundles loaded and the screen built
+// again ("load"). A hook that reads no phase redraws on both notifications, as before.
 static void StokeScanDrop(void) {
+    if (loading) {
+        rescanWanted = YES;
+        return;
+    }
     NSString *drop = [sessionPath stringByAppendingPathComponent:@"drop"];
     NSArray<NSString *> *names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:drop error:nil] ?: @[];
     NSMutableArray<NSNumber *> *generations = [NSMutableArray array];
@@ -265,11 +276,34 @@ static void StokeScanDrop(void) {
         NSInteger generation = [[name substringWithRange:NSMakeRange(4, name.length - 11)] integerValue];
         if (generation > loadedGeneration) [generations addObject:@(generation)];
     }
+    if (generations.count == 0) return;
     [generations sortUsingSelector:@selector(compare:)];
-    for (NSNumber *generation in generations) {
-        NSString *name = [NSString stringWithFormat:@"gen-%ld.bundle", (long)generation.integerValue];
-        StokeLoadGeneration(generation.integerValue, [drop stringByAppendingPathComponent:name]);
-    }
+    loadedGeneration = generations.lastObject.integerValue;
+    loading = YES;
+    StokePostRedraw(@"unload");
+    [StokeFrameWaiter afterFrames:2 run:^{
+        NSMutableArray<NSDictionary *> *events = [NSMutableArray array];
+        for (NSNumber *generation in generations) {
+            NSString *name = [NSString stringWithFormat:@"gen-%ld.bundle", (long)generation.integerValue];
+            [events addObject:StokeLoadGeneration(generation.integerValue, [drop stringByAppendingPathComponent:name])];
+        }
+        StokePostRedraw(@"load");
+        if ([events.lastObject[@"event"] isEqualToString:@"rebuild"]) {
+            StokeShowState(@"stoke  rebuild needed", UIColor.systemOrangeColor);
+        } else {
+            StokeShowCurrent();
+        }
+        // Each answer is written once the rebuilt screen is drawn, so a screenshot taken after reading it shows the
+        // screen, never the empty one in between.
+        [StokeFrameWaiter afterFrames:2 run:^{
+            for (NSDictionary *event in events) StokeAppendEvent(event);
+            loading = NO;
+            if (rescanWanted) {
+                rescanWanted = NO;
+                StokeScanDrop();
+            }
+        }];
+    }];
 }
 
 static dispatch_source_t StokeWatchFolder(NSString *path, void (^handler)(void)) {

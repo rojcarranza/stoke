@@ -1,6 +1,7 @@
 # stoke architecture
 
 Status: the engine (release 0.1.0) and the screen text tree with its layout checks (section 9, version 0.2.0) are built.
+Version 0.2.1 loads each edit with the app's screen taken down (sections 4 and 5), answers at once when the app ends during `wait`, and keeps a history of starts and waits (section 8).
 This document says how stoke works, which parts were built and run, and which parts are still design.
 
 Labels used below:
@@ -54,7 +55,7 @@ flowchart TD
     build -- link fails --> refused
 
     loader["Loader inside the simulator app"]
-    loader -- redraw notification --> hook["App hook redraws the root"]
+    loader -- "redraw notification: unload, then load" --> hook["App hook takes the root down, then builds it again"]
 
     drop -- dlopen --> loader
     loader -- loaded --> reloaded["reloaded event, exit 0"]
@@ -71,7 +72,7 @@ The CLI also tells the loader what the status pill shows through `control.json` 
 | CLI | Swift | Mac | watches, checks edits, compiles, links, reports |
 | Session folder | files | Mac, shared with the simulator | `drop/`, `control.json`, `tree.json` and `events.jsonl` (section 4) |
 | Settings file | JSON | in the app repo | names the app's scheme, bundle id, module and hooks |
-| App hook | Swift, 1 file | in the app repo | observes the redraw notification, redraws the root |
+| App hook | Swift, 1 file | in the app repo | observes the redraw notification, takes the root down and builds it again |
 
 Everything that touches the app is inert in a normal build.
 Normal Debug and Release builds carry none of the hot flags, and a check proves it (see section 11).
@@ -123,12 +124,36 @@ The loader never links into an app, so the app's project, dependencies and shipp
 
 **Drop folder.**
 The loader watches `drop/` in the session folder (section 4) for new bundles named by generation number.
-For each new bundle it:
+When it finds new bundles it:
 
-1. Loads it with `dlopen(RTLD_NOW | RTLD_LOCAL)`.
-2. Posts the app's redraw notification (section 5).
-3. Appends one line to `events.jsonl` (section 8).
+1. Posts the app's redraw notification with the phase `unload`, and the app hook takes the app's screen down (section 5).
+2. Two frames later, loads each new bundle in generation order with `dlopen(RTLD_NOW | RTLD_LOCAL)`.
+3. Posts the redraw notification with the phase `load`, and the hook builds the screen again with the new code.
 4. Updates the status pill.
+5. Two frames later, appends one line per bundle to `events.jsonl` (section 8), so a screenshot taken after the answer shows the new screen.
+
+Bundles that arrive while it loads wait for the next round.
+
+```mermaid
+sequenceDiagram
+    participant Loader as Loader
+    participant Hook as App hook
+    participant Log as events.jsonl
+    Loader->>Hook: redraw notification, phase unload
+    Hook->>Hook: take the root's content off the screen
+    Loader->>Loader: two frames, then dlopen each new bundle
+    Loader->>Hook: redraw notification, phase load
+    Hook->>Hook: build the root again with a new identity
+    Loader->>Log: two frames, then reloaded or rebuild per bundle
+```
+
+**Why the screen comes down first.**
+Built: on the iOS 27.0 simulator, a modifier added to or removed from a shown view's body ended the app about a second after the load.
+The abort is in SwiftUI's `DebugReplaceableViewChild.updateValue()`, which updates a body the hot build's type erasure wrapped: it casts the storage it already holds to the storage for the body's current type with an unconditional cast, and a replaced body has another type.
+A new identity on the root did not prevent it: the abort came from a tab's own hosting view, which updated the old view in place before the root's new identity reached it.
+With the screen down while the bundles load, no shown view ever meets a replaced body.
+The test app's pushed screen (`TestApp/StokeTestApp/PushedScreen.swift`) ended this way under the one-step load; under the two-step load it reloads.
+The iOS 27.2 simulator kept the app running in the same case.
 
 Lab: loading took 6.2 ms for the first bundle and 3.6 ms for the second.
 
@@ -168,9 +193,38 @@ It is a simulator setting, so it stays on after the app ends.
 ## 5. App hook
 
 The app repo adds one file and one call, both under the app's hot compile condition.
-The file observes a named notification and invalidates the root so SwiftUI re-evaluates the replaced bodies.
-The notification name comes from the settings file.
+The file observes a named notification, whose name comes from the settings file.
+Its `userInfo` names the phase:
+
+- `unload`: the hook takes the root's content off the screen, before the loader loads new code (section 4).
+- `load`: the hook puts the content back with a new identity, so SwiftUI runs the replaced bodies.
+
+```swift
+struct HotReloadRedraw: ViewModifier {
+    @State private var generation = 0
+    @State private var unloaded = false
+
+    func body(content: Content) -> some View {
+        ZStack {
+            if !unloaded {
+                content.id(generation)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("AppHotReloadRedraw"))) { note in
+            if note.userInfo?["phase"] as? String == "unload" {
+                unloaded = true
+            } else {
+                unloaded = false
+                generation += 1
+            }
+        }
+    }
+}
+```
+
 Built in the test app: `TestApp/StokeTestApp/HotReloadRedraw.swift` and one `.modifier(HotReloadRedraw())` on the root, both under `STOKE_TEST_APP_HOT`.
+A hook written for 0.2.0, which redraws on any notification, still loads every edit but keeps the screen up while the code loads, so on iOS 27.0 an added or removed modifier can end the app.
+Only the hook's content comes down: a view the app shows outside it, such as a window of its own, is still updated in place.
 
 The root redraw is the cheapest way to make replaced bodies show without lines in each view.
 Its cost is that it resets sheets and scroll.
@@ -292,6 +346,7 @@ Commands. `start`, `wait`, `shot` and `stop` keep the behavior of the lab app's 
 | `tree` | print the screen's text tree (section 9) |
 | `shot` | hide the pill, save a simulator screenshot, show the pill |
 | `stop` | stop the watcher and the app |
+| `totals` | add up this working copy's history: starts and their seconds, reloads and their median time from save to reload, and how many waits exited 1, 2 and 3 |
 
 Every command finds `.stoke.json` from `--settings`, `STOKE_SETTINGS` or the nearest one above the working folder.
 `start` takes the simulator from `--device`, `STOKE_DEVICE` or the one booted iPhone simulator, and passes anything after `--` to the app as launch arguments.
@@ -307,7 +362,7 @@ Exit codes of `wait`:
 | 0 | reloaded: the bundle loaded and the loader confirmed it; or unchanged: only comments or layout changed, so the app already runs this version |
 | 1 | compile error, printed as `path:line:column: error: message` |
 | 2 | rebuild needed, with the declaration or file and the reason, or the load error |
-| 3 | stale, or nothing came back in time; prints a hint |
+| 3 | stale, the app ended, or nothing came back in time; prints a hint |
 
 **Rule: an exit code never claims a reload that did not happen.**
 0 needs the loader's confirmation event for that generation, not just a finished compile.
@@ -323,7 +378,7 @@ New fields: `generation`, `sourceId`, `pid` on `ready`, `seq` on `pill-hidden` a
 | `ready` | loader | the app's first scene is active and the loader watches `drop/` |
 | `watching` | CLI | the watcher has handled every file that differed from the build and watches for saves; `t` is when it began reading the files |
 | `compiling` | CLI | an allowed edit starts compiling as generation N |
-| `reloaded` | loader | generation N loaded and two frames were drawn since the redraw |
+| `reloaded` | loader | generation N loaded and two frames were drawn since the `load` notification |
 | `failed` | CLI | the edit did not compile; `errors` holds the lines |
 | `rebuild` | CLI or loader | the edit check refused the edit, the bundle did not link, or it did not load |
 | `unchanged` | CLI | only comments or layout changed, so there is nothing to load |
@@ -348,6 +403,27 @@ The CLI writes it into the built app as `stoke-source-id`, and the loader reads 
 - the watcher is not running and the file has no answer yet;
 - the file differs from the build, has no answer, and changed before the watcher last began reading the files.
   After `start` and the fresh rebuild the watcher loads every such file, so this happens after `relaunch`: the relaunched app runs the build, not the edits.
+- the app that reported `ready` has ended and the file has no answer, unless the fresh rebuild after the 50th load is under way.
+  `wait` checks the `ready` event's process each time it reads the log, every 0.05 s, and prints `stale: the app ended (pid N)`.
+
+**History.**
+Each working copy keeps `history.jsonl` in `.stoke/<scheme>/`, which `start` does not empty, so it outlives sessions.
+`start` appends a line once the app is ready, with its seconds and whether it was cold: a cold start found no build folder and compiled the whole app.
+`wait <file>` appends a line with its exit code, and for a reload the seconds from the file's save to the loader's `reloaded` event.
+`stoke totals` adds them up for a report on how a task used hot reload:
+
+```
+starts: 2, 16.7 s in all
+  cold 11.7 s, warm 5.1 s
+reloads: 3, median 0.7 s from save to reload
+exit 1, compile error: 1
+exit 2, rebuild needed: 1
+exit 3, stale or no answer: 1
+history: .../.stoke/StokeTestApp/history.jsonl since 2026-12-11T09:45:51Z
+```
+
+Two waits that answer one reload count it once; each wait counts toward its exit code.
+The fresh rebuild after the 50th load and `relaunch` are not starts.
 
 ## 9. Screen text tree and layout checks
 
@@ -471,6 +547,8 @@ Apps never copy them.
   - the edit check: one per allowed and one per refused kind the product requirements list, using the test app's files as fixtures
   - reading the compile command from a project in a folder whose name has a space
   - `wait` after a file goes back to text an earlier generation loaded
+  - `wait` when the app has ended, and when the fresh rebuild ended it on purpose
+  - `totals` on the history the test app's sessions wrote
   - the tree lines and layout checks, on what the loader read from the test app's layout screens (`Tests/StokeCoreTests/Readings`)
 - End to end in `Tests/E2E` (`STOKE_E2E=1 swift test --filter E2E`), on a simulator against the test app in `TestApp/`, as one session in order:
   - a value edit, an added modifier on top of it, a `private` function and a model's computed property each answer 0, and the screen shows the edit
@@ -486,6 +564,9 @@ Apps never copy them.
   - after a reload, each fault screen reports its one fault and the clean screen reports nothing
   - the first read after `start` holds a sheet's stepper and not the button the sheet covers
   - checks that cannot run say so
+- The two-step load end to end (`Tests/E2E/AddedModifierTests.swift`), on an iOS 27.0 simulator with the test app's pushed screen:
+  - a modifier added to and then removed from the pushed detail screen each answers 0, the screen shows it and the app keeps running
+  - an app that ends while `wait` waits is answered with exit 3 in under 2 s
 
 The [product requirements](PRD.md#61-engine) hold the full list of what the first release must show.
 Tests assert behavior of the CLI and the app.
@@ -552,7 +633,12 @@ For each: what was chosen, what was left, and why.
    Left: pictures, which stay the evidence from UI suites.
 7. **Settings file and a thin script per app, versus a global install.**
    Chosen: per-app exact pin, so every app moves on its own schedule.
-8. **Read the tree inside the app, versus from the Mac.**
+8. **Take the screen down while code loads, versus redraw after loading.**
+   Chosen, in 0.2.1: the loader asks the hook to take the screen down, loads, then asks it to build the screen again.
+   It keeps iOS 27.0 from ending the app on an added or removed modifier (section 4).
+   Cost: apps change their hook once, and the screen is empty for a few frames on each load.
+   Left: redraw after loading, which 0.2.0 did and which iOS 27.2 tolerates.
+9. **Read the tree inside the app, versus from the Mac.**
    Chosen: the loader reads it, since it is already in the app and needs nothing installed.
    Cost: one private call to turn accessibility on.
    Left: an outside tool such as a UI test runner, which would add a build and a dependency to each read.
@@ -569,6 +655,7 @@ Times run from the save to the exit of `wait`.
 | A large view file: the 437-line catalog view | a color and a text edit in its header answered 0 in 0.85 s, then 0.87 s, with the change on screen |
 | Model code outside views | an edit to a computed property of an `@Observable` model answered 0, with the change on screen |
 | An iPad simulator (iPad Pro 11-inch, iOS 27.2) | a value edit and an added modifier each answered 0 in 1.7 s on a just-booted simulator, with the change on screen |
+| An added or removed modifier on a pushed screen, iOS 27.0 simulator | with the one-step load the app ended and `wait` waited out its timeout; with the two-step load and the phase hook each answered 0 with the change on screen (section 4) |
 | An app that targets iOS 17 | the test app's iOS 17 target compiled replacements for `arm64-apple-ios17.0-simulator`; a value edit and an added modifier answered 0 in 0.72 s and 0.66 s, with the change on screen |
 
 The iOS 17 target ran on the iOS 27.2 simulator: no iOS 17 simulator runtime was installed, so an iOS 17 runtime is still untried.

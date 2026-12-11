@@ -2,7 +2,7 @@ import Foundation
 import StokeCore
 
 /// The release this binary is; `scripts/release.sh` refuses a tag that differs.
-let stokeVersion = "0.2.0"
+let stokeVersion = "0.2.1"
 
 let usage = """
     usage: stoke <command> [--settings <file>]
@@ -12,13 +12,15 @@ let usage = """
       relaunch            launch the same build again: no loaded edits, generation 0
       wait <file.swift> [--check] [--timeout <seconds>]
                           wait for the answer to the file's current version:
-                          0 reloaded, 1 compile error, 2 rebuild needed, 3 stale or no answer in time;
+                          0 reloaded, 1 compile error, 2 rebuild needed, 3 stale, app ended or no answer in time;
                           with --check, a 0 also prints one JSON line per layout fault on the screen
       wait --event <name> [--timeout <seconds>]
                           wait for the next event of that name in events.jsonl
       tree                print the screen's accessibility elements, one line each
       shot [<file.png>]   save a screenshot without the status pill; prints its path
       stop                stop the watcher and the app
+      totals              add up this working copy's starts and wait answers, kept across sessions:
+                          starts and their seconds, reloads and their median, exit 1, 2 and 3 counts
       --version           print the version
 
     Settings come from --settings, STOKE_SETTINGS, or the nearest .stoke.json above the working folder.
@@ -91,6 +93,8 @@ func runCommand(_ arguments: Arguments) throws -> Int32 {
             try Context(settingsOption: arguments.options["--settings"]), output: arguments.positional.first)
     case "stop":
         return try Commands.stop(try Context(settingsOption: arguments.options["--settings"]))
+    case "totals":
+        return Commands.totals(try Context(settingsOption: arguments.options["--settings"]))
     case "watch-session":
         let context = try Context(settingsOption: arguments.options["--settings"])
         try WatcherLock.acquire(context.paths)
