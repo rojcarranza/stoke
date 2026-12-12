@@ -15,5 +15,6 @@
   "nightly_label": "the E2E test target, which runs only with STOKE_E2E=1 because it needs a simulator",
   "test_picker": "none: the unit tests take seconds; the E2E target runs when the engine or the test app changes",
   "nightly_suite": "STOKE_E2E=1 swift test, the full suite with the end-to-end target; run by hand before each release, since the project has no scheduler yet",
-  "uses_secrets": false
+  "uses_secrets": false,
+  "gate_command": "no-mistakes axi run --intent-file <file> --skip pr,document,ci,test,intent,review,push, then git push origin <branch>"
 }
