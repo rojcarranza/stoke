@@ -1,0 +1,21 @@
+# Changelog
+
+Release notes for each version are also on the [releases page](https://github.com/rojcarranza/stoke/releases).
+
+## 0.2.1
+
+- An added or removed modifier no longer ends the app on iOS 27.0.
+- `stoke wait` answers at once when the app ends during the wait.
+- A history of starts and `wait` answers is kept across sessions, and `stoke totals` adds it up.
+
+## 0.2.0
+
+The screen tree with its layout checks ([section 6.2 of the product requirements](docs/PRD.md#62-screen-tree-and-layout-checks)).
+
+## 0.1.0
+
+The engine ([section 6.1 of the product requirements](docs/PRD.md#61-engine)).
+
+## Next
+
+The first app's switch to stoke.
