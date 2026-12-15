@@ -3,6 +3,7 @@
 Status: the engine (release 0.1.0) and the screen text tree with its layout checks (section 9, version 0.2.0) are built.
 Version 0.2.1 loads each edit with the app's screen taken down (sections 4 and 5), answers at once when the app ends during `wait`, and keeps a history of starts and waits (section 8).
 This document says how stoke works, which parts were built and run, and which parts are still design.
+Section 15 holds the design summary, risk and license reasoning.
 
 Labels used below:
 
@@ -660,3 +661,54 @@ Times run from the save to the exit of `wait`.
 
 The iOS 17 target ran on the iOS 27.2 simulator: no iOS 17 simulator runtime was installed, so an iOS 17 runtime is still untried.
 Also unmeasured: the cost of the hot build's type erasure and dynamic calls.
+
+## 15. Design summary, non-goals, risk and license
+
+Moved here from the README.
+
+### Design summary
+
+- **Hot build.**
+  The app is built once into its own build folder, with the project file untouched.
+  Flags: `ENABLE_DEBUG_DYLIB=NO`, `SWIFT_ENABLE_OPAQUE_TYPE_ERASURE=YES`, `-Xfrontend -enable-implicit-dynamic`, `-Xfrontend -enable-private-imports`, `-Xlinker -export_dynamic`, and an app-specific compile condition.
+- **Loader.**
+  A small Objective-C dynamic library is inserted into the simulator app with `SIMCTL_CHILD_DYLD_INSERT_LIBRARIES`.
+  It watches a drop folder, asks the app's hook to take the screen down, loads each new bundle with `dlopen`, asks the hook to build the screen again, writes `events.jsonl` lines and draws a status pill.
+  It never links into an app.
+- **Command-line tool.**
+  A Swift tool using SwiftSyntax watches the working copy, compares the edited file with the file as built, and writes a replacement file using `@_dynamicReplacement`.
+  It compiles and links the replacement as a bundle, and a later edit is on screen about 0.7 s after the save.
+- **Edit check.**
+  Allowed: bodies of computed properties and functions on non-generic top-level types.
+  Anything else (stored properties, added or removed members, signatures, new types, enum cases, generics) answers exit code 2 with the declaration and reason, before compiling.
+- **Generations.**
+  Each load chains on the last.
+  After 50 loads the tool rebuilds and relaunches, because Swift cannot unload code.
+- **Commands.** `start`, `relaunch`, `wait` (exit 0 reloaded, 1 compile error, 2 rebuild needed, 3 stale, app ended or no answer in time), `tree`, `shot`, `stop`, `totals`.
+  Exit codes never claim a reload that did not happen.
+- **Screen checks.**
+  A text tree of the screen's accessibility elements, plus checks for small tap targets, unlabeled controls and overlaps.
+
+### Why
+
+In a lab run on a real app (Xcode 27.2, iPhone simulator), an edit that added a fade showed on screen in 2.5 s with no rebuild.
+InjectionLite needed 16.7 s for the same edit, because it falls back to a full rebuild, install and relaunch when an edit adds a modifier.
+InjectionLite answered a value edit at 2.7 s and stoke loaded a second edit in 0.7 s, so the largest gain is in structural view edits.
+
+### Not goals
+
+Physical devices, Release builds, keeping open sheets across a reload.
+
+### Risk
+
+`@_dynamicReplacement`, `@_private` imports and the two frontend flags are not public Swift.
+An Xcode release could break them.
+That stops hot reload, never the apps.
+
+### License
+
+stoke is licensed under the Apache License, Version 2.0.
+See [LICENSE](../LICENSE).
+
+Apache-2.0 was chosen because stoke follows the approach of an MIT project and an Apache-2.0 project and can carry code from both cleanly, with an explicit patent grant.
+The engine copies no code from either, as section 6 of this document says.
