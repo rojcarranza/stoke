@@ -2,11 +2,13 @@
 
 Hot reload for iOS apps: edit a Swift file and the new code appears in the simulator, with no rebuild.
 
-```sh
-stoke wait Sources/MyView.swift   # exit 0: the edit is on screen
+```text
+$ stoke totals
+reloads: 3, median 0.7 s from save to reload
+exit 2, rebuild needed: 1
 ```
 
-Xcode rebuilds, installs and relaunches the app after most edits, and swap-in tools fall back to that when an edit adds a modifier.
+Xcode rebuilds and relaunches the app after most edits, and swap-in tools do too when an edit adds a modifier.
 stoke compiles only the changed declarations into a small bundle and loads it into the app already running in the simulator.
 
 - **Fast structural edits** - an added modifier is on screen in 2.5 s; InjectionLite took 16.7 s for the same edit.
