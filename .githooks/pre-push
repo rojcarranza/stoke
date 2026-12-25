@@ -1,8 +1,53 @@
 #!/bin/sh
-# baseline shim: the hook itself lives in the baseline copy on this computer.
-hook="${BASELINE_HOME:-$HOME/.baseline}/hooks/pre-push"
-if [ ! -x "$hook" ]; then
-  echo "baseline: $hook is missing. Run: baseline doctor" >&2
+# Takes pushes to origin only, to branches named <type>/<topic>, and runs scripts/check.sh before a branch gets a
+# commit that origin's default branch does not hold. tmp/ branches and deletions run no checks.
+# Git passes the remote name as $1 and one line per ref on stdin. Enable once per clone:
+#   git config core.hooksPath .githooks
+[ "$1" = origin ] || {
+  echo "pre-push: push to '$1' refused; push to origin." >&2
   exit 1
-fi
-exec "$hook" "$@"
+}
+pattern='^refs/heads/(feat|fix|chore|test|refactor|docs|perf|ci|build|inf|tmp)/[a-z0-9][a-z0-9._-]*$'
+zero=0000000000000000000000000000000000000000
+on_default_branch() {
+  for ref in refs/remotes/origin/HEAD refs/remotes/origin/main; do
+    git merge-base --is-ancestor "$1" "$ref" 2>/dev/null && return 0
+  done
+  return 1
+}
+status=0
+unchecked=
+while read -r _ local_sha remote_ref _; do
+  [ "$local_sha" = "$zero" ] && continue
+  if ! printf '%s\n' "$remote_ref" | grep -Eq "$pattern"; then
+    echo "pre-push: branch '$remote_ref' must be named <type>/<topic> (feat, fix, chore, test, refactor, docs, perf, ci, build, inf or tmp)" >&2
+    status=1
+    continue
+  fi
+  case "$remote_ref" in refs/heads/tmp/*) continue ;; esac
+  on_default_branch "$local_sha" || unchecked="$unchecked $local_sha"
+done
+[ $status = 0 ] || exit $status
+[ -n "$unchecked" ] || exit 0
+
+# The checks read the working copy, so it must hold exactly the commit being pushed.
+head=$(git rev-parse HEAD) || exit 1
+for sha in $unchecked; do
+  [ "$(git rev-parse "$sha^{commit}")" = "$head" ] || {
+    echo "pre-push: refused; check out the branch you push, so the checks run on it." >&2
+    exit 1
+  }
+done
+dirty=$(git status --porcelain --untracked-files=all) || exit 1
+[ -z "$dirty" ] || {
+  echo "pre-push: refused; commit or remove these first, so the checks run on what you push:" >&2
+  printf '%s\n' "$dirty" >&2
+  exit 1
+}
+top=$(git rev-parse --show-toplevel) || exit 1
+# Git gives a hook variables such as GIT_DIR, which would point SwiftPM's own git calls at this repository.
+for name in $(git rev-parse --local-env-vars); do unset "$name"; done
+"$top/scripts/check.sh" || {
+  echo "pre-push: refused; scripts/check.sh failed." >&2
+  exit 1
+}
