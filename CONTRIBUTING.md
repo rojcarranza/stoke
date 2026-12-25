@@ -5,6 +5,9 @@
 - `swift build --build-tests && swift test --filter StokeCoreTests` builds the tool and runs the unit tests.
 - `STOKE_E2E=1 swift test --filter E2E` runs the end-to-end tests on a simulator against the test app in `TestApp`; without `STOKE_E2E=1` they are skipped.
   `AddedModifierTests` needs the iOS 27.0 simulator runtime; `STOKE_E2E_IOS27_0_DEVICE` names a simulator on it to reuse.
+- `scripts/check.sh` runs swift-format, shellcheck (install it first) and the unit tests.
+  Run `git config core.hooksPath .githooks` once per clone: the push hook then runs it before a push to origin.
+  The hook does not run the end-to-end tests.
 - `scripts/check-normal-builds.sh` shows that the test app's normal Debug and Release builds carry no hot pieces.
 
 ## Release

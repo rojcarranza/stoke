@@ -11,22 +11,20 @@ Status: the engine and the screen tree are built (version 0.2.1); the first app'
 - Sources/stoke: the CLI and its watcher; Sources/stoke/Loader holds the loader and its screen reader, embedded in the binary
 - TestApp: the SwiftUI test app with its `.stoke.json` (iOS 27) and `ios17.stoke.json` (iOS 17 target)
 - Tests/StokeCoreTests: unit tests; Tests/E2E: end-to-end tests on a simulator
-- scripts: `release.sh` builds the release binary and its checksum; `check-normal-builds.sh` proves normal builds clean
+- scripts: `check.sh` runs the quick checks; `release.sh` builds the release binary and its checksum; `check-normal-builds.sh` proves normal builds clean
 ## Run and test
-- Quick check: `swift build --build-tests && swift test --filter StokeCoreTests`
+- Quick checks: `scripts/check.sh` runs swift-format, shellcheck and the core tests.
+- Core tests alone: `swift build --build-tests && swift test --filter StokeCoreTests`
 - End to end, on a simulator (minutes): `STOKE_E2E=1 swift test --filter E2E`; set `STOKE_E2E_DEVICE` to reuse a simulator. `AddedModifierTests` needs the iOS 27.0 simulator runtime; `STOKE_E2E_IOS27_0_DEVICE` names a simulator on it to reuse.
-- Lint: `xcrun swift-format lint -s -r Sources Tests Package.swift TestApp/StokeTestApp`; `shellcheck scripts/release.sh scripts/check-normal-builds.sh`
 - Run it by hand: `cd TestApp && swift run --package-path .. stoke start`, then edit a file and `stoke wait <file>`.
-<!-- baseline:start v3 - kept current by baseline -->
 ## Working rules
 - Find or create the issue first. Name the branch `<type>/<short-topic>`.
-- Run `baseline gate`, then `git push origin <branch>`.
+- Once per clone, run `git config core.hooksPath .githooks`. The push hook takes pushes to origin only and runs `scripts/check.sh`.
+- Before pushing a change to the engine, the loader or the test app, run the end-to-end tests; run them before each release too.
 - Secrets live in Infisical. Never commit one or put one on a command line.
 - No code file over 1,000 lines.
 - Keep the README and documents current in the same pull request.
 - Read VISION.md before judging what is worth building, once it exists.
-- Write and fix tests by the test rules in `~/.baseline/rules/test-rules.md`.
-<!-- baseline:end -->
 ## Project rules
 - Add no app code until the architecture document and the product requirements document exist.
 ## Maintaining this file
