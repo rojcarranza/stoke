@@ -69,17 +69,21 @@ final class PrePushHookTests: XCTestCase {
             (repository.line(.checkedOut, to: "refs/heads/topic"), false, true),
             (repository.line(.notCheckedOut, to: "refs/heads/feat/another"), true, true),
         ]
-        for first in lines {
-            for second in lines {
-                for checksPass in [true, false] {
-                    let needsChecks = first.needsChecks || second.needsChecks
-                    let refused = first.refused || second.refused
-                    let push = try repository.push(
-                        remote: "origin", lines: [first.line, second.line], checksPass: checksPass)
-                    let name = "\(first.line) + \(second.line) checksPass=\(checksPass): \(push.output)"
-                    XCTAssertEqual(push.status == 0, !refused && (!needsChecks || checksPass), name)
-                    XCTAssertEqual(push.checkRuns, needsChecks && !refused ? 1 : 0, name)
-                }
+        let cases = lines.flatMap { first in
+            lines.flatMap { second in [true, false].map { (first: first, second: second, checksPass: $0) } }
+        }
+        DispatchQueue.concurrentPerform(iterations: cases.count) { index in
+            let (first, second, checksPass) = cases[index]
+            let needsChecks = first.needsChecks || second.needsChecks
+            let refused = first.refused || second.refused
+            do {
+                let push = try repository.push(
+                    remote: "origin", lines: [first.line, second.line], checksPass: checksPass)
+                let name = "\(first.line) + \(second.line) checksPass=\(checksPass): \(push.output)"
+                XCTAssertEqual(push.status == 0, !refused && (!needsChecks || checksPass), name)
+                XCTAssertEqual(push.checkRuns, needsChecks && !refused ? 1 : 0, name)
+            } catch {
+                XCTFail("\(error)")
             }
         }
     }
@@ -153,11 +157,9 @@ private struct ScratchRepository {
 
     @discardableResult
     private func git(_ arguments: String...) throws -> String {
-        // The person's own settings, such as commit signing, must not reach the scratch repository.
         let result = try run(
             "/usr/bin/git",
-            ["-c", "user.name=a", "-c", "user.email=a@example.com", "-c", "commit.gpgsign=false"]
-                + arguments, environment: [:])
+            ["-c", "user.name=a", "-c", "user.email=a@example.com"] + arguments, environment: [:])
         XCTAssertEqual(result.status, 0, result.output)
         return result.output.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -169,17 +171,21 @@ private struct ScratchRepository {
         process.executableURL = URL(fileURLWithPath: program)
         process.arguments = arguments
         process.currentDirectoryURL = repository
-        // A test run from a git hook would otherwise carry that repository's GIT_ variables into this one.
+        // A test run from a git hook would otherwise carry that repository's GIT_ variables into this one, and the
+        // person's own settings, such as a global hooks path or ignore file, must not reach the scratch repository.
+        let isolated = ["GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "XDG_CONFIG_HOME": folder.path]
         process.environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("GIT_") }
-            .merging(environment) { _, new in new }
+            .merging(isolated) { _, new in new }.merging(environment) { _, new in new }
         let stdin = Pipe()
         let output = Pipe()
         process.standardInput = stdin
         process.standardOutput = output
         process.standardError = output
-        try process.run()
-        try? stdin.fileHandleForWriting.write(contentsOf: Data(input.utf8))
+        // Written before the program starts: a hook that refuses without reading would break the pipe under a later
+        // write, and the signal would end the test run. The few hundred bytes fit the pipe's buffer.
+        try stdin.fileHandleForWriting.write(contentsOf: Data(input.utf8))
         try stdin.fileHandleForWriting.close()
+        try process.run()
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         return (process.terminationStatus, String(decoding: data, as: UTF8.self))

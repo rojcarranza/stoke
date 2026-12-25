@@ -47,8 +47,7 @@ dirty=$(git status --porcelain --untracked-files=all) || exit 1
 top=$(git rev-parse --show-toplevel) || exit 1
 # Git gives a hook variables such as GIT_DIR, which would point SwiftPM's own git calls at this repository.
 for name in $(git rev-parse --local-env-vars); do unset "$name"; done
-# stdin holds git's ref list, which the checks must not read.
-"$top/scripts/check.sh" </dev/null || {
+"$top/scripts/check.sh" || {
   echo "pre-push: refused; scripts/check.sh failed." >&2
   exit 1
 }
