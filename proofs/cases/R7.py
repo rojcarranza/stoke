@@ -97,7 +97,7 @@ class Actor:
                 return "watches"
             refused = "another watcher already runs for this session" in self.printed()
             return "fails" if refused else f"fails: {self.printed()}"
-        self.process.wait(120)
+        self.case.hot.until(f"{self.name} to end", lambda: self.process.poll() is not None)
         signalled = [line.removeprefix("signals ") for line in lines if line.startswith("signals ")]
         if self.kind == "wait":
             return "finds none" if "the watcher is not running" in self.printed() else "finds one"
