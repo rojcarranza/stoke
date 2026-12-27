@@ -104,7 +104,10 @@ class Case:
         edited = ""
         if name == "start":
             self.begins(build, elsewhere=simulator == "elsewhere")
-            self.hot.start(elsewhere=simulator == "elsewhere")
+            code, said = self.hot.start(elsewhere=simulator == "elsewhere")
+            # The spec has no such answer, so the case fails with stoke's own reason.
+            if build == "works" and code != 0:
+                edited = f", start gave exit {code}: {' '.join(said.split())}"
         elif name == "rebuild":
             edited = self.rebuild(build)
         elif name == "relaunch":

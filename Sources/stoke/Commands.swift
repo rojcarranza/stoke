@@ -73,16 +73,8 @@ enum Commands {
     /// Ends the session's earlier app before a launch. simctl ends only the one on the simulator it launches on, and an
     /// app on another simulator would go on loading the edits, which are compiled for the new app, and answering `wait`.
     static func endApps(_ context: Context) throws {
-        let deadline = now() + 10
-        while true {
-            let running = apps(launchedFor: context.paths.session)
-            if running.isEmpty { return }
-            guard now() < deadline else {
-                throw StokeError("the session's earlier app does not end (pid \(running[0]))")
-            }
-            for pid in running { kill(pid, SIGKILL) }
-            sleepSeconds(0.05)
-        }
+        guard let pid = StokeCore.endApps(within: 10, { apps(launchedFor: context.paths.session) }) else { return }
+        throw StokeError("the session's earlier app does not end (pid \(pid))")
     }
 
     /// The device named by `--device` or STOKE_DEVICE, else the one booted iPhone simulator.
