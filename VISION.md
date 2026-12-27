@@ -23,7 +23,8 @@ Agents change screens in these apps now, and a tool they leave unused saves them
 
 ## Appetite
 
-[NEEDS CLARIFICATION: how much more time is stoke worth?]
+The time to finish the features in the [product requirements](docs/PRD.md).
+Then the count of how often agents use it decides what happens next.
 
 ## Principles
 
@@ -35,7 +36,9 @@ Agents change screens in these apps now, and a tool they leave unused saves them
 
 ## Never
 
-[NEEDS CLARIFICATION: what will stoke always refuse to do?]
+- Change an app's normal Debug or Release builds.
+- Claim a reload that did not happen.
+- Replace an app's UI tests or their pictures.
 
 ## Success signal
 
