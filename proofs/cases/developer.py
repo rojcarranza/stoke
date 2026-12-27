@@ -5,6 +5,7 @@ Everything else is stoke's own."""
 
 import contextlib
 import os
+import re
 import shlex
 import signal
 import subprocess
@@ -121,7 +122,7 @@ class DeveloperSession(Session):
 
     def stop_watcher(self):
         # Its command line names the settings file, and so do the builds that it started.
-        subprocess.run(["pkill", "-9", "-f", self.folder], check=False)
+        subprocess.run(["pkill", "-9", "-f", re.escape(self.folder)], check=False)
         if self.watcher:
             self.watcher.wait()
 

@@ -134,13 +134,17 @@ def current (log : List Event) : List Event := ((sinceReady log).map (·.2)).get
 inductive Why | wrote (reason : Nat) | watcherStopped
 deriving DecidableEq
 
+/-- Why the last fresh rebuild that failed did, among events with no `ready`. The one under way has not failed, and a
+rebuild that another one follows with no word of its end was cut off with its watcher. -/
 def whyIn (now : Now) : List Event → Option Why
   | [] => none
   | e :: rest =>
-    if rest.any Event.aboutARebuild then whyIn now rest
-    else match e with
+    match whyIn now rest with
+    | some why => some why
+    | none =>
+      match e with
       | .rebuildFailed reason => some (.wrote reason)
-      | .building => if now.watcherRuns then none else some .watcherStopped
+      | .building => if now.watcherRuns && !rest.any Event.aboutARebuild then none else some .watcherStopped
       | _ => none
 
 /-- What one look of `wait` gives: the answer, and the reason it prints under it as `fresh rebuild failed:`. While the

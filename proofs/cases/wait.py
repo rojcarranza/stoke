@@ -104,14 +104,18 @@ TRACES = {
     "loads": {}, "refused": {}, "same-code": {}, "left-behind": {},
     "does-not-compile": {"compile": "echo 'Card.swift:2:27: error: no such thing'; exit 1"},
     "build-fails": {"build": "exit 65"},
-    "launch-fails": {"install": "exit 1"},
+    "install-fails": {"install": "exit 1"},
+    "launch-fails": {"on_launch": "exit 1"},
     # Nothing can remove a file or folder with this flag, so the copy cannot be made, or not be put back.
     "copy-fails": {},
     "restore-fails": {"build": 'chflags uchg "$derived"; exit 65'},
     "watcher-killed": {"build": "while :; do sleep 1; done"},
+    # The first rebuild fails, and the next load sets off one that never ends.
+    "tries-again": {"build": '[ -f "$0.failed" ] || { : > "$0.failed"; exit 65; }; while :; do sleep 1; done'},
 }
 TAKEN_UP = {"loads": "compiling", "refused": "rebuild", "same-code": "unchanged", "does-not-compile": "failed"}
-REBUILDS = ["build-fails", "launch-fails", "copy-fails", "restore-fails", "watcher-killed"]
+REBUILDS = [
+    "build-fails", "install-fails", "launch-fails", "copy-fails", "restore-fails", "watcher-killed", "tries-again"]
 EDITS = {
     "refused": CARD.replace("count = 0", "count = 1"),
     "same-code": CARD.replace("    var count", "    // A comment.\n    var count"),
@@ -120,7 +124,7 @@ EDITS = {
 
 def trace(folder, how, file, app, watcher):
     """Lets the shipped watcher write the log, and gives the case as it came out and what `wait` answers."""
-    built = {"Card.swift": CARD, "Badge.swift": CARD.replace("Card", "Badge")}
+    built = {f"{name}.swift": CARD.replace("Card", name) for name in ["Card", "Badge", "Footer"]}
     session = DeveloperSession(folder, built, generation=49 if how in REBUILDS else 0)
     outside = session.write("Outside.swift", "struct Outside {}\n")
     path = {"built": f"{folder}/Badge.swift", "edited": f"{folder}/Card.swift", "outside": outside}[file]
@@ -143,8 +147,12 @@ def trace(folder, how, file, app, watcher):
             if how == "watcher-killed":
                 session.stop_watcher()
             session.until("the rebuild to end", lambda: how == "watcher-killed" or session.last("rebuild-failed"))
-            if how in ["launch-fails", "restore-fails"]:
+            if how in ["install-fails", "launch-fails", "restore-fails"]:
                 session.watcher.wait(60)
+            if how == "tries-again":
+                session.write("Footer.swift", built["Footer.swift"].replace('"Footer"', '"Edited"'))
+                session.load(51)
+                session.until("the next rebuild", lambda: session.events()[-1]["event"] == "building")
         elif how != "left-behind":
             session.until("the watcher to take the edit up", lambda: session.last(TAKEN_UP[how]))
         if app == "app-ended":

@@ -417,8 +417,9 @@ Both hold only while the app that last reported `ready` still runs: once it has 
 Once the rebuild after the 50th load failed, or the watcher that ran it stopped, `wait` answers as if it had never been tried.
 While the old app runs, that is 0 for a file version it runs, and an edit still loads.
 When the app has ended or the watcher is gone, it is 3 as the stale check below says.
+It is 3 too when the rebuild built and its app did not come up: `state.json` then describes the new build, so an old app that still runs is one of another build.
 Under every answer `wait` then prints `fresh rebuild failed:` with the reason, such as the compile errors, until an app reports `ready` again.
-That includes the 2 for a file that is not part of the hot build, such as an added file that stopped the rebuild itself.
+That includes the 2 for a file that is not part of the hot build, such as an added file that stopped the rebuild itself, and the answers while the next load tries the rebuild again.
 
 **events.jsonl.**
 One JSON object per line, written by the loader and the CLI, with that earlier tool's names and fields kept: `event`, `t`, `file`, `ms`, `reason` and `views`.
@@ -654,8 +655,8 @@ Apps never copy them.
     The refusals this rule does not name, such as `App` bodies, overrides and attributes, are not in the spec.
   - R3: `proofs/tla/R3.tla` adds to the spec of R1 what held while `wait` looked, and TLC tries every order of up to two saves, one fresh rebuild and one `start` or `relaunch`.
     One look of `wait` reads several files, one after another, so each condition of the rule is one that held during the whole look.
-    An edit that the watcher took up while `start` launched the app was saved before the watcher began reading too.
-    It loads after all, so `wait` waits for it, and exits 3 only at its timeout.
+    An edit saved while `start` launches the app is older than the watcher's first read of the files, and that read takes it up all the same.
+    It loads, so `wait` waits for it and exits 3 only at its timeout; `wait` waits too until that first read is over.
     A file outside the hot build answers 2 whichever build runs, as R2 says.
     `proofs/cases/R3.py` replays the rule's cases on `stoke start`, `stoke relaunch`, the watcher and a fresh rebuild.
   - R4: `proofs/tla/Failed.tla` watches the actors of `Wait.tla`, in every order R1 tries, and keeps the last code that loaded whole.
@@ -672,11 +673,9 @@ Apps never copy them.
   - R9 and R10: `proofs/Rules/R9.lean` and `proofs/Rules/R10.lean` prove them for the spec of `wait` above, for every event log.
     `proofs/cases/R9.txt` and `R10.txt` list logs with what `wait` finds beside them, and the spec and `stoke wait` must answer each one alike.
     The script writes most of these logs itself.
-    In the others stoke's own watcher loads or refuses an edit, or its fresh rebuild fails at each step that can fail, and the log it writes must be the one in the list.
-  - R11: `proofs/Rules/R11.lean` proves the rule for a written spec of the watcher, `start`, `relaunch` and the kept copy (section 7), for any number of edits, rebuilds, starts and failures, wherever `stoke` ends.
-    `proofs/cases/R11.txt` lists such orders, and the spec and `stoke` must answer each one alike: the build the app runs after each step, and the build each edit was compiled for.
-    In them a build does not compile or link, fails after the link or in `stoke` itself, or is stopped before, during or after it writes; a restore fails; and the simulator does not install or start the app, or the app ends as it starts.
-    The proof takes as given that no `xcodebuild` or `swiftc` goes on writing after the `stoke` that ran it ended, that `start` and `relaunch` do not run at the same time, and that nobody else changes the build folder.
+    In the others stoke's own watcher loads or refuses an edit, or its fresh rebuild fails, and the log it writes must be the one in the list.
+    That rebuild fails while it copies the kept build, builds, puts the kept build back, installs or launches, or because the watcher is killed, and once the next load tries it again.
+    R10 is about waiting for the answer: after an exit 0, `wait --check` also waits up to 30 s for the screen's tree, which no proof covers.
 - `scripts/check-wait-proof.sh` checks the two proofs in `docs/proofs`, the two rules proved in `Wait.lean` itself and the table.
   Run it after a change to `WaitDecision.swift`, `WatcherLock.swift`, `KeptBuild.swift`, `docs/proofs` or `proofs/Rules/Wait.lean`.
 - A build check, `scripts/check-normal-builds.sh`: normal Debug and Release builds of the test app carry none of the hot flags, the loader or the hook.

@@ -14,7 +14,7 @@ Status: the engine and the screen tree are built (version 0.2.1) and the first a
 - TestApp: the SwiftUI test app with its `.stoke.json` (iOS 27) and `ios17.stoke.json` (iOS 17 target)
 - Tests/StokeCoreTests: unit tests; Tests/E2E: end-to-end tests on a simulator
 - proofs: the proofs of the rules in docs/ARCHITECTURE.md section 11.1, and in proofs/cases what runs their cases on the built `stoke`
-- scripts: `check.sh` runs the quick checks; `release.sh` builds the release binary and its checksum; `check-normal-builds.sh` proves normal builds clean; `check-wait-proof.sh` checks the proofs in docs/proofs
+- scripts: `check.sh` runs the quick checks; `release.sh` builds the release binary and its checksum; `check-normal-builds.sh` proves normal builds clean; `check-wait-proof.sh` checks the proofs in docs/proofs and proofs/Rules/Wait.lean
 ## Run and test
 - Quick checks: `scripts/check.sh` runs swift-format, shellcheck and the core tests.
 - Core tests alone: `swift build --build-tests && swift test --filter StokeCoreTests`

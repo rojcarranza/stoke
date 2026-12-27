@@ -5,7 +5,8 @@ R10: With no fresh rebuild under way, `stoke wait` keeps waiting only while the 
 version of the file has no answer yet.
 
 `wait` keeps waiting after a look whose answer is `pending`, and looks again 0.05 s later. The rule holds for each look
-on its own, so it holds for as long as `wait` waits.
+on its own, so it holds for as long as `wait` waits for the answer. After an exit 0, `wait --check` also waits for the
+screen's tree, up to 30 s; that wait is not in this rule's proof.
 -/
 
 /-- The last line about a fresh rebuild since the app last reported ready is that it began, and its watcher runs. -/

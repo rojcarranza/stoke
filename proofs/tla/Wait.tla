@@ -10,6 +10,8 @@
 \*
 \* `wait` looks again when a look finds no answer, and its timeout ends it with 3. So "pending" is an answer here.
 \* Time is counted in saves: a file's modification time is the number of saves so far.
+\* Every save changes the text. Saving the same text again is left out: it gives the file a new modification time and
+\* the watcher nothing to take up, so for a file that `relaunch` left behind `wait` then exits 3 only at its timeout.
 EXTENDS Naturals, Sequences
 
 CONSTANTS

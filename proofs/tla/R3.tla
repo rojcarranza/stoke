@@ -68,9 +68,9 @@ R3Seen == IF look.step \in {"file", "app", "done"}
 HasAnswer == truth.newest.text = look.text /\ truth.newest.answer # "none"
 
 \* "stale" exits 3 at once. "pending" exits nothing: `wait` looks again, and exits 3 once its timeout is over. So no
-\* exit but 3 is possible in any of these cases. R3 says more: `wait` keeps looking only for a version whose answer may
-\* still come, since the watcher has taken it up or has yet to read the files, or because the watcher ended or began
-\* during this very look, and then the next look says 3.
+\* exit but 3 is possible in any of these cases. R3 says more: `wait` keeps looking only for a version that the watcher
+\* has taken up, or when no watcher that had read every file once ran all through this look. A later look then finds
+\* the version taken up, left behind or without a watcher.
 R3 ==
   look.step = "done" /\ truth.noRebuild =>
     /\ truth.other => look.answer = "stale"
