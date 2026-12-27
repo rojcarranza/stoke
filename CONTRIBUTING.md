@@ -12,7 +12,7 @@
   Run it after a change to `Sources/StokeCore/WaitDecision.swift`, `Sources/StokeCore/WatcherLock.swift`, `Sources/StokeCore/KeptBuild.swift` or `docs/proofs`.
 - `sh scripts/plan-first.sh guard origin/main` and `sh scripts/proofs.sh` are what the `plan-first` check runs on each pull request.
   `sh scripts/proofs.sh R1 R2` checks single rules; it needs Java 11 or newer, and its first run downloads Lean and the TLA+ tools.
-  Run it after a change to the edit check, the watcher or `stoke wait`, or to `proofs`.
+  Run it after a change to the edit check, the watcher, the fresh rebuild, `start`, `relaunch` or `stoke wait`, or to `proofs`.
   A change to code whose [rule](docs/ARCHITECTURE.md#111-rules-to-prove) has no proof yet is refused.
 - `scripts/check-normal-builds.sh` shows that the test app's normal Debug and Release builds carry no hot pieces.
 
