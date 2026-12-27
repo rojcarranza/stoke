@@ -18,8 +18,8 @@ final class AppProcessTests: XCTestCase {
         XCTAssertFalse(appRuns(ready(pid: pid, at: Date().timeIntervalSince1970)))
     }
 
-    /// The task's ask: `wait` answers 3 when the app that reported ready has ended, so a program that started later
-    /// and took over its process number is not that app.
+    /// `wait` answers 3 once the app that reported ready has ended, so a program that started later and took over its
+    /// process number is not that app.
     func testALaterProgramWithTheAppsNumberIsNotTheApp() {
         XCTAssertTrue(appRuns(ready(pid: getpid(), at: Date().timeIntervalSince1970)))
         // The ready event of a real session, from before this process started.
