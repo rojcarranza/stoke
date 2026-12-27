@@ -52,7 +52,8 @@ size_at() {
 # base branch loosens "guard", so a change that adds it cannot free itself. The change's own line
 # has its Covers judged.
 joined_at() {
-  read_at "$1" VISION.md | visible | tr -d '*`' | awk '
+  read_at "$1" VISION.md | visible VISION.md | tr -d '*`' | awk '
+    substr($0, 1, 1) == "\001" { print "!" substr($0, 2); exit }
     tolower($0) ~ /^joined:/ {
       if (tolower($0) ~ /^joined:[ \t]*[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][ \t]*$/) print "joined"
       else print "!VISION.md needs a day after \"Joined:\", such as 2026-12-27"
@@ -81,38 +82,70 @@ first_open() {
 }
 
 # Markdown a reader does not see as text (code fences, comments) never counts as a rule or a piece.
-visible() {
-  tr -d '\r' | awk '
+# One that is left open hides rows nobody meant to hide, or rows GitHub still draws. Reading stops there
+# with a line that starts with \001, which table and joined_at refuse.
+visible() { # file, for the refusal
+  tr -d '\r' | awk -v file="$1" '
+    function refuse(line, what) { print "\001" file " line " line " opens " what; stopped = 1; exit }
     match($0, /^[ \t]*(```+|~~~+)/) {
       mark = substr($0, RSTART, RLENGTH); gsub(/[ \t]/, "", mark)
-      if (fence == "") { fence = mark; next }
+      if (fence == "") { fence = mark; fenced = NR }
       # A longer fence may show a shorter one as text, so only its own kind closes it.
-      if (index(mark, fence) == 1) fence = ""
+      else if (index(mark, fence) == 1) fence = ""
+      print ""; next
+    }
+    fence != "" {
+      # An arrow in a diagram ends a comment too.
+      if (hidden && index($0, "-->")) refuse(hidden, "a comment that ends inside a code block")
       next
     }
-    fence != "" { next }
     {
       line = $0; out = ""
+      if (hidden && inline && line ~ /^[ \t]*$|^#+[ \t]|\|/) refuse(hidden, "a comment inside a text and does not close it there")
       while (1) {
-        if (hidden) { at = index(line, "-->"); if (!at) { line = ""; break } line = substr(line, at + 3); hidden = 0 }
+        if (hidden) {
+          at = index(line, "-->"); again = index(line, "<!--")
+          if (again && (!at || again < at)) refuse(hidden, "a comment that is still open where line " NR " opens another")
+          if (!at) break
+          line = substr(line, at + 3); hidden = 0
+        }
         at = index(line, "<!--"); if (!at) { out = out line; break }
-        out = out substr(line, 1, at - 1); line = substr(line, at + 4); hidden = 1
+        out = out substr(line, 1, at - 1); line = substr(line, at + 4); hidden = NR
+      }
+      if (hidden == NR) {
+        # GitHub ends such a comment with its row, or with its paragraph, which an empty line, a heading
+        # and a table end. It draws what follows.
+        if (out ~ /\|/) refuse(NR, "a comment inside a row and does not close it there")
+        inline = out ~ /[^ \t]/
       }
       print out
+    }
+    END {
+      if (stopped) exit
+      if (hidden) refuse(hidden, "a comment that never closes")
+      if (fence != "") refuse(fenced, "a code block that never closes")
     }'
 }
 
-# table <heading words> <column>...: the named columns of the table under that heading.
+# table <file> <heading words> <column>...: the named columns of the table under that heading.
 table() {
-  heading=$1; shift
+  file=$1; heading=$2; shift 2
   names=$(printf '%s|' "$@")
-  visible | awk -v heading="$heading" -v names="$names" '
+  visible "$file" | awk -v heading="$heading" -v names="$names" '
     function trim(s) { gsub(/^[ \t`*]+/, "", s); gsub(/[ \t`*]+$/, "", s); return s }
     # A star in a path is part of it: "src/app*" without it is another path.
     function path(s) { gsub(/`/, "", s); gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    substr($0, 1, 1) == "\001" { print "!" substr($0, 2); exit }
     /^#+[ \t]/ { if (head) exit; on = index(tolower($0), heading) > 0; next }
-    !on || !/^[ \t]*\|/ { next }
+    !on { next }
+    # A row needs no | around it. GitHub draws each line under a row as one more row, up to an empty line
+    # or the start of a list, a quote, HTML or a line across the page.
+    !/^[ \t]*\|/ {
+      bare = $0; gsub(/\\\||`[^`]*`/, "", bare)
+      if (bare !~ /\|/ && (!rows || /^[ \t]*$/ || /^[ \t]*([-+*][ \t]|[0-9]+[.)][ \t]|[<>]|[-_*][-_* \t]*$)/)) { rows = 0; next }
+    }
     {
+      rows = 1
       line = $0; gsub(/\\\|/, "\001", line); gsub(/\t/, " ", line)
       sub(/^[ \t]*\|/, "", line); sub(/\|[ \t]*$/, "", line)
       count = split(line, cell, "|")
@@ -120,7 +153,7 @@ table() {
         head = 1; want = split(names, name, "|") - 1
         for (w = 1; w <= want; w++) {
           for (i = 1; i <= count; i++) if (tolower(trim(cell[i])) == name[w]) place[w] = i
-          if (!place[w]) { print "!the table under \"" heading "\" has no column named \"" name[w] "\""; exit }
+          if (!place[w]) { print "!the table under \"" heading "\" starts with \"" $0 "\" and has no column named \"" name[w] "\""; exit }
         }
         next
       }
@@ -132,7 +165,8 @@ table() {
 }
 
 rules_at() {
-  read_at "$1" "$(design_at "$1")" | table "rules to prove" "rule" "tool" "in plain words" | awk -F '\t' '
+  design=$(design_at "$1")
+  read_at "$1" "$design" | table "$design" "rules to prove" "rule" "tool" "in plain words" | awk -F '\t' '
     /^!/ { print; exit }
     {
       tool = tolower($2); lean = index(tool, "lean") > 0; tla = index(tool, "tla") > 0
@@ -146,7 +180,8 @@ rules_at() {
 
 # Each rule with the code it is about: the rule, then its paths with commas between them, or none.
 covers_at() {
-  read_at "$1" "$(design_at "$1")" | table "rules to prove" "rule" "covers" | awk -F '\t' '
+  design=$(design_at "$1")
+  read_at "$1" "$design" | table "$design" "rules to prove" "rule" "covers" | awk -F '\t' '
     /^!/ { print; exit }
     {
       paths = $2; gsub(/[ \t]*,[ \t]*/, ",", paths); gsub(/,,+/, ",", paths); gsub(/^,|,$/, "", paths)
@@ -158,13 +193,15 @@ covers_at() {
 }
 
 no_rules_at() {
-  read_at "$1" "$(design_at "$1")" | visible | awk '
+  design=$(design_at "$1")
+  read_at "$1" "$design" | visible "$design" | awk '
     /^#+[ \t]/ { on = index(tolower($0), "rules to prove") > 0; next }
     on && tolower($0) ~ /^none:[ \t]*[^ \t<]/ { sub(/^[Nn][Oo][Nn][Ee]:[ \t]*/, ""); print; exit }'
 }
 
 pieces_at() {
-  read_at "$1" "$(plan_at "$1")" | table "pieces" "#" "done" "rules" "piece" | awk -F '\t' '
+  plan=$(plan_at "$1")
+  read_at "$1" "$plan" | table "$plan" "pieces" "#" "done" "rules" "piece" | awk -F '\t' '
     /^!/ { print; exit }
     {
       mark = tolower($2); gsub(/[ \t]/, "", mark)
