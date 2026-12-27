@@ -215,9 +215,12 @@ final class HotSessionTests: SimulatorSessionCase {
 
     /// Bug: after the app ended, `wait` answered unchanged with exit 0 for a file nobody edited since the hot build.
     func testZZEndedAppAnswersStaleForAnUneditedFile() throws {
-        let unedited = Self.app.appendingPathComponent("StokeTestApp/CatalogView.swift").path
+        let unedited = Self.app.appendingPathComponent("StokeTestApp/PushedDetailScreen.swift").path
         let running = wait(unedited)
         XCTAssertEqual(running.status, 0, running.output)
+        // Fails once another test edits this file: the watcher then answered for it, and this test needs a file it
+        // never answered for.
+        XCTAssertTrue(running.output.contains("has not changed since the hot build"), running.output)
         let pid = try XCTUnwrap(readyPids().last)
         XCTAssertEqual(kill(pid_t(pid), SIGKILL), 0)
         try waitUntilEnded(pid)
