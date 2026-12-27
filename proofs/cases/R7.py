@@ -17,6 +17,7 @@ import re
 import signal
 import subprocess
 import sys
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 from developer import DeveloperSession
@@ -54,13 +55,19 @@ class Actor:
     def until_next(self):
         """What the process says until it stands before its next step or has ended."""
         lines = []
+        # A stoke that leaves out a step says nothing more, and a watcher never ends by itself.
+        limit = threading.Timer(120, self.process.kill)
+        limit.start()
         for line in self.said:
             if line.startswith("at "):
-                return lines
+                break
             lines.append(line.rstrip("\n"))
-            # Nothing it does after its look or its start is a step, and a watcher never ends by itself.
+            # Nothing it does after its look or its start is a step.
             if lines[-1] == LAST and self.kind == "w":
-                return lines
+                break
+        if limit.finished.is_set():
+            raise SystemExit(f"{self.name} took no step for 120 s after: {', '.join(lines) or 'nothing'}")
+        limit.cancel()
         return lines
 
     def step(self):
@@ -174,12 +181,16 @@ def answer(numbered):
     try:
         return case.answer()
     except SystemExit as failure:
-        return str(failure)
+        raise SystemExit(f"case {number + 1}, {line}: {failure}")
     finally:
         case.close()
 
 
 with ScratchFolder() as folder:
     with ThreadPoolExecutor(8) as pool:
-        for said in pool.map(answer, enumerate(sys.stdin.read().splitlines())):
-            print(said, flush=True)
+        try:
+            for said in pool.map(answer, enumerate(sys.stdin.read().splitlines())):
+                print(said, flush=True)
+        finally:
+            # A case that waited in vain ends the run: each of the others may wait as long.
+            pool.shutdown(wait=False, cancel_futures=True)
