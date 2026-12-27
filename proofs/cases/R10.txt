@@ -1,0 +1,291 @@
+loads edited app-runs watcher-runs saved-after | ready watching compiling-edited-1
+loads edited app-ended watcher-runs saved-after | ready watching compiling-edited-1
+loads edited app-runs watcher-stopped saved-after | ready watching compiling-edited-1
+loads built app-runs watcher-runs saved-before | ready watching
+loads outside app-runs watcher-runs saved-before | ready watching
+refused edited app-runs watcher-runs saved-after | ready watching refused-edited
+refused edited app-ended watcher-stopped saved-after | ready watching refused-edited
+same-code edited app-runs watcher-runs saved-after | ready watching unchanged-edited
+does-not-compile edited app-runs watcher-runs saved-after | ready watching compiling-edited-1 failed-1
+does-not-compile edited app-ended watcher-runs saved-after | ready watching compiling-edited-1 failed-1
+left-behind edited app-runs watcher-runs saved-before | ready watching
+written built app-runs watcher-runs saved-before | ready watching
+written built app-runs watcher-runs saved-after | ready watching
+written built app-runs watcher-stopped saved-before | ready watching
+written built app-runs watcher-stopped saved-after | ready watching
+written built app-ended watcher-runs saved-before | ready watching
+written built app-ended watcher-runs saved-after | ready watching
+written built app-ended watcher-stopped saved-before | ready watching
+written built app-ended watcher-stopped saved-after | ready watching
+written edited app-runs watcher-runs saved-before | ready watching
+written edited app-runs watcher-runs saved-after | ready watching
+written edited app-runs watcher-stopped saved-before | ready watching
+written edited app-runs watcher-stopped saved-after | ready watching
+written edited app-ended watcher-runs saved-before | ready watching
+written edited app-ended watcher-runs saved-after | ready watching
+written edited app-ended watcher-stopped saved-before | ready watching
+written edited app-ended watcher-stopped saved-after | ready watching
+written outside app-runs watcher-runs saved-before | ready watching
+written outside app-runs watcher-stopped saved-before | ready watching
+written outside app-ended watcher-runs saved-before | ready watching
+written outside app-ended watcher-stopped saved-before | ready watching
+written built app-runs watcher-runs saved-before | ready watching compiling-edited-1
+written built app-runs watcher-runs saved-after | ready watching compiling-edited-1
+written built app-runs watcher-stopped saved-before | ready watching compiling-edited-1
+written built app-runs watcher-stopped saved-after | ready watching compiling-edited-1
+written built app-ended watcher-runs saved-before | ready watching compiling-edited-1
+written built app-ended watcher-runs saved-after | ready watching compiling-edited-1
+written built app-ended watcher-stopped saved-before | ready watching compiling-edited-1
+written built app-ended watcher-stopped saved-after | ready watching compiling-edited-1
+written edited app-runs watcher-runs saved-before | ready watching compiling-edited-1
+written edited app-runs watcher-runs saved-after | ready watching compiling-edited-1
+written edited app-runs watcher-stopped saved-before | ready watching compiling-edited-1
+written edited app-runs watcher-stopped saved-after | ready watching compiling-edited-1
+written edited app-ended watcher-runs saved-before | ready watching compiling-edited-1
+written edited app-ended watcher-runs saved-after | ready watching compiling-edited-1
+written edited app-ended watcher-stopped saved-before | ready watching compiling-edited-1
+written edited app-ended watcher-stopped saved-after | ready watching compiling-edited-1
+written outside app-runs watcher-runs saved-before | ready watching compiling-edited-1
+written outside app-runs watcher-stopped saved-before | ready watching compiling-edited-1
+written outside app-ended watcher-runs saved-before | ready watching compiling-edited-1
+written outside app-ended watcher-stopped saved-before | ready watching compiling-edited-1
+written built app-runs watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1
+written built app-runs watcher-runs saved-after | ready watching compiling-edited-1 reloaded-1
+written built app-runs watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1
+written built app-runs watcher-stopped saved-after | ready watching compiling-edited-1 reloaded-1
+written built app-ended watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1
+written built app-ended watcher-runs saved-after | ready watching compiling-edited-1 reloaded-1
+written built app-ended watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1
+written built app-ended watcher-stopped saved-after | ready watching compiling-edited-1 reloaded-1
+written edited app-runs watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1
+written edited app-runs watcher-runs saved-after | ready watching compiling-edited-1 reloaded-1
+written edited app-runs watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1
+written edited app-runs watcher-stopped saved-after | ready watching compiling-edited-1 reloaded-1
+written edited app-ended watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1
+written edited app-ended watcher-runs saved-after | ready watching compiling-edited-1 reloaded-1
+written edited app-ended watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1
+written edited app-ended watcher-stopped saved-after | ready watching compiling-edited-1 reloaded-1
+written outside app-runs watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1
+written outside app-runs watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1
+written outside app-ended watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1
+written outside app-ended watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1
+written built app-runs watcher-runs saved-before | ready watching compiling-edited-1 failed-1
+written built app-runs watcher-runs saved-after | ready watching compiling-edited-1 failed-1
+written built app-runs watcher-stopped saved-before | ready watching compiling-edited-1 failed-1
+written built app-runs watcher-stopped saved-after | ready watching compiling-edited-1 failed-1
+written built app-ended watcher-runs saved-before | ready watching compiling-edited-1 failed-1
+written built app-ended watcher-runs saved-after | ready watching compiling-edited-1 failed-1
+written built app-ended watcher-stopped saved-before | ready watching compiling-edited-1 failed-1
+written built app-ended watcher-stopped saved-after | ready watching compiling-edited-1 failed-1
+written edited app-runs watcher-runs saved-before | ready watching compiling-edited-1 failed-1
+written edited app-runs watcher-runs saved-after | ready watching compiling-edited-1 failed-1
+written edited app-runs watcher-stopped saved-before | ready watching compiling-edited-1 failed-1
+written edited app-runs watcher-stopped saved-after | ready watching compiling-edited-1 failed-1
+written edited app-ended watcher-runs saved-before | ready watching compiling-edited-1 failed-1
+written edited app-ended watcher-runs saved-after | ready watching compiling-edited-1 failed-1
+written edited app-ended watcher-stopped saved-before | ready watching compiling-edited-1 failed-1
+written edited app-ended watcher-stopped saved-after | ready watching compiling-edited-1 failed-1
+written outside app-runs watcher-runs saved-before | ready watching compiling-edited-1 failed-1
+written outside app-runs watcher-stopped saved-before | ready watching compiling-edited-1 failed-1
+written outside app-ended watcher-runs saved-before | ready watching compiling-edited-1 failed-1
+written outside app-ended watcher-stopped saved-before | ready watching compiling-edited-1 failed-1
+written built app-runs watcher-runs saved-before | ready watching compiling-edited-1 load-failed-1
+written built app-runs watcher-runs saved-after | ready watching compiling-edited-1 load-failed-1
+written built app-runs watcher-stopped saved-before | ready watching compiling-edited-1 load-failed-1
+written built app-runs watcher-stopped saved-after | ready watching compiling-edited-1 load-failed-1
+written built app-ended watcher-runs saved-before | ready watching compiling-edited-1 load-failed-1
+written built app-ended watcher-runs saved-after | ready watching compiling-edited-1 load-failed-1
+written built app-ended watcher-stopped saved-before | ready watching compiling-edited-1 load-failed-1
+written built app-ended watcher-stopped saved-after | ready watching compiling-edited-1 load-failed-1
+written edited app-runs watcher-runs saved-before | ready watching compiling-edited-1 load-failed-1
+written edited app-runs watcher-runs saved-after | ready watching compiling-edited-1 load-failed-1
+written edited app-runs watcher-stopped saved-before | ready watching compiling-edited-1 load-failed-1
+written edited app-runs watcher-stopped saved-after | ready watching compiling-edited-1 load-failed-1
+written edited app-ended watcher-runs saved-before | ready watching compiling-edited-1 load-failed-1
+written edited app-ended watcher-runs saved-after | ready watching compiling-edited-1 load-failed-1
+written edited app-ended watcher-stopped saved-before | ready watching compiling-edited-1 load-failed-1
+written edited app-ended watcher-stopped saved-after | ready watching compiling-edited-1 load-failed-1
+written outside app-runs watcher-runs saved-before | ready watching compiling-edited-1 load-failed-1
+written outside app-runs watcher-stopped saved-before | ready watching compiling-edited-1 load-failed-1
+written outside app-ended watcher-runs saved-before | ready watching compiling-edited-1 load-failed-1
+written outside app-ended watcher-stopped saved-before | ready watching compiling-edited-1 load-failed-1
+written built app-runs watcher-runs saved-before | ready watching refused-edited
+written built app-runs watcher-runs saved-after | ready watching refused-edited
+written built app-runs watcher-stopped saved-before | ready watching refused-edited
+written built app-runs watcher-stopped saved-after | ready watching refused-edited
+written built app-ended watcher-runs saved-before | ready watching refused-edited
+written built app-ended watcher-runs saved-after | ready watching refused-edited
+written built app-ended watcher-stopped saved-before | ready watching refused-edited
+written built app-ended watcher-stopped saved-after | ready watching refused-edited
+written edited app-runs watcher-runs saved-before | ready watching refused-edited
+written edited app-runs watcher-runs saved-after | ready watching refused-edited
+written edited app-runs watcher-stopped saved-before | ready watching refused-edited
+written edited app-runs watcher-stopped saved-after | ready watching refused-edited
+written edited app-ended watcher-runs saved-before | ready watching refused-edited
+written edited app-ended watcher-runs saved-after | ready watching refused-edited
+written edited app-ended watcher-stopped saved-before | ready watching refused-edited
+written edited app-ended watcher-stopped saved-after | ready watching refused-edited
+written outside app-runs watcher-runs saved-before | ready watching refused-edited
+written outside app-runs watcher-stopped saved-before | ready watching refused-edited
+written outside app-ended watcher-runs saved-before | ready watching refused-edited
+written outside app-ended watcher-stopped saved-before | ready watching refused-edited
+written built app-runs watcher-runs saved-before | ready watching unchanged-edited
+written built app-runs watcher-runs saved-after | ready watching unchanged-edited
+written built app-runs watcher-stopped saved-before | ready watching unchanged-edited
+written built app-runs watcher-stopped saved-after | ready watching unchanged-edited
+written built app-ended watcher-runs saved-before | ready watching unchanged-edited
+written built app-ended watcher-runs saved-after | ready watching unchanged-edited
+written built app-ended watcher-stopped saved-before | ready watching unchanged-edited
+written built app-ended watcher-stopped saved-after | ready watching unchanged-edited
+written edited app-runs watcher-runs saved-before | ready watching unchanged-edited
+written edited app-runs watcher-runs saved-after | ready watching unchanged-edited
+written edited app-runs watcher-stopped saved-before | ready watching unchanged-edited
+written edited app-runs watcher-stopped saved-after | ready watching unchanged-edited
+written edited app-ended watcher-runs saved-before | ready watching unchanged-edited
+written edited app-ended watcher-runs saved-after | ready watching unchanged-edited
+written edited app-ended watcher-stopped saved-before | ready watching unchanged-edited
+written edited app-ended watcher-stopped saved-after | ready watching unchanged-edited
+written outside app-runs watcher-runs saved-before | ready watching unchanged-edited
+written outside app-runs watcher-stopped saved-before | ready watching unchanged-edited
+written outside app-ended watcher-runs saved-before | ready watching unchanged-edited
+written outside app-ended watcher-stopped saved-before | ready watching unchanged-edited
+written built app-runs watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2
+written built app-runs watcher-runs saved-after | ready watching compiling-edited-1 reloaded-1 compiling-built-2
+written built app-runs watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2
+written built app-runs watcher-stopped saved-after | ready watching compiling-edited-1 reloaded-1 compiling-built-2
+written built app-ended watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2
+written built app-ended watcher-runs saved-after | ready watching compiling-edited-1 reloaded-1 compiling-built-2
+written built app-ended watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2
+written built app-ended watcher-stopped saved-after | ready watching compiling-edited-1 reloaded-1 compiling-built-2
+written edited app-runs watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2
+written edited app-runs watcher-runs saved-after | ready watching compiling-edited-1 reloaded-1 compiling-built-2
+written edited app-runs watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2
+written edited app-runs watcher-stopped saved-after | ready watching compiling-edited-1 reloaded-1 compiling-built-2
+written edited app-ended watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2
+written edited app-ended watcher-runs saved-after | ready watching compiling-edited-1 reloaded-1 compiling-built-2
+written edited app-ended watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2
+written edited app-ended watcher-stopped saved-after | ready watching compiling-edited-1 reloaded-1 compiling-built-2
+written outside app-runs watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2
+written outside app-runs watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2
+written outside app-ended watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2
+written outside app-ended watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2
+written built app-runs watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2 reloaded-2
+written built app-runs watcher-runs saved-after | ready watching compiling-edited-1 reloaded-1 compiling-built-2 reloaded-2
+written built app-runs watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2 reloaded-2
+written built app-runs watcher-stopped saved-after | ready watching compiling-edited-1 reloaded-1 compiling-built-2 reloaded-2
+written built app-ended watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2 reloaded-2
+written built app-ended watcher-runs saved-after | ready watching compiling-edited-1 reloaded-1 compiling-built-2 reloaded-2
+written built app-ended watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2 reloaded-2
+written built app-ended watcher-stopped saved-after | ready watching compiling-edited-1 reloaded-1 compiling-built-2 reloaded-2
+written edited app-runs watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2 reloaded-2
+written edited app-runs watcher-runs saved-after | ready watching compiling-edited-1 reloaded-1 compiling-built-2 reloaded-2
+written edited app-runs watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2 reloaded-2
+written edited app-runs watcher-stopped saved-after | ready watching compiling-edited-1 reloaded-1 compiling-built-2 reloaded-2
+written edited app-ended watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2 reloaded-2
+written edited app-ended watcher-runs saved-after | ready watching compiling-edited-1 reloaded-1 compiling-built-2 reloaded-2
+written edited app-ended watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2 reloaded-2
+written edited app-ended watcher-stopped saved-after | ready watching compiling-edited-1 reloaded-1 compiling-built-2 reloaded-2
+written outside app-runs watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2 reloaded-2
+written outside app-runs watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2 reloaded-2
+written outside app-ended watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2 reloaded-2
+written outside app-ended watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1 compiling-built-2 reloaded-2
+written built app-runs watcher-runs saved-before | ready watching compiling-edited-1 compiling-built-2 reloaded-2
+written built app-runs watcher-runs saved-after | ready watching compiling-edited-1 compiling-built-2 reloaded-2
+written built app-runs watcher-stopped saved-before | ready watching compiling-edited-1 compiling-built-2 reloaded-2
+written built app-runs watcher-stopped saved-after | ready watching compiling-edited-1 compiling-built-2 reloaded-2
+written built app-ended watcher-runs saved-before | ready watching compiling-edited-1 compiling-built-2 reloaded-2
+written built app-ended watcher-runs saved-after | ready watching compiling-edited-1 compiling-built-2 reloaded-2
+written built app-ended watcher-stopped saved-before | ready watching compiling-edited-1 compiling-built-2 reloaded-2
+written built app-ended watcher-stopped saved-after | ready watching compiling-edited-1 compiling-built-2 reloaded-2
+written edited app-runs watcher-runs saved-before | ready watching compiling-edited-1 compiling-built-2 reloaded-2
+written edited app-runs watcher-runs saved-after | ready watching compiling-edited-1 compiling-built-2 reloaded-2
+written edited app-runs watcher-stopped saved-before | ready watching compiling-edited-1 compiling-built-2 reloaded-2
+written edited app-runs watcher-stopped saved-after | ready watching compiling-edited-1 compiling-built-2 reloaded-2
+written edited app-ended watcher-runs saved-before | ready watching compiling-edited-1 compiling-built-2 reloaded-2
+written edited app-ended watcher-runs saved-after | ready watching compiling-edited-1 compiling-built-2 reloaded-2
+written edited app-ended watcher-stopped saved-before | ready watching compiling-edited-1 compiling-built-2 reloaded-2
+written edited app-ended watcher-stopped saved-after | ready watching compiling-edited-1 compiling-built-2 reloaded-2
+written outside app-runs watcher-runs saved-before | ready watching compiling-edited-1 compiling-built-2 reloaded-2
+written outside app-runs watcher-stopped saved-before | ready watching compiling-edited-1 compiling-built-2 reloaded-2
+written outside app-ended watcher-runs saved-before | ready watching compiling-edited-1 compiling-built-2 reloaded-2
+written outside app-ended watcher-stopped saved-before | ready watching compiling-edited-1 compiling-built-2 reloaded-2
+written built app-runs watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1 ready watching
+written built app-runs watcher-runs saved-after | ready watching compiling-edited-1 reloaded-1 ready watching
+written built app-runs watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1 ready watching
+written built app-runs watcher-stopped saved-after | ready watching compiling-edited-1 reloaded-1 ready watching
+written built app-ended watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1 ready watching
+written built app-ended watcher-runs saved-after | ready watching compiling-edited-1 reloaded-1 ready watching
+written built app-ended watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1 ready watching
+written built app-ended watcher-stopped saved-after | ready watching compiling-edited-1 reloaded-1 ready watching
+written edited app-runs watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1 ready watching
+written edited app-runs watcher-runs saved-after | ready watching compiling-edited-1 reloaded-1 ready watching
+written edited app-runs watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1 ready watching
+written edited app-runs watcher-stopped saved-after | ready watching compiling-edited-1 reloaded-1 ready watching
+written edited app-ended watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1 ready watching
+written edited app-ended watcher-runs saved-after | ready watching compiling-edited-1 reloaded-1 ready watching
+written edited app-ended watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1 ready watching
+written edited app-ended watcher-stopped saved-after | ready watching compiling-edited-1 reloaded-1 ready watching
+written outside app-runs watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1 ready watching
+written outside app-runs watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1 ready watching
+written outside app-ended watcher-runs saved-before | ready watching compiling-edited-1 reloaded-1 ready watching
+written outside app-ended watcher-stopped saved-before | ready watching compiling-edited-1 reloaded-1 ready watching
+written built app-runs watcher-runs saved-before | ready watching compiling-edited-1 building rebuild-failed
+written built app-runs watcher-runs saved-after | ready watching compiling-edited-1 building rebuild-failed
+written built app-runs watcher-stopped saved-before | ready watching compiling-edited-1 building rebuild-failed
+written built app-runs watcher-stopped saved-after | ready watching compiling-edited-1 building rebuild-failed
+written built app-ended watcher-runs saved-before | ready watching compiling-edited-1 building rebuild-failed
+written built app-ended watcher-runs saved-after | ready watching compiling-edited-1 building rebuild-failed
+written built app-ended watcher-stopped saved-before | ready watching compiling-edited-1 building rebuild-failed
+written built app-ended watcher-stopped saved-after | ready watching compiling-edited-1 building rebuild-failed
+written edited app-runs watcher-runs saved-before | ready watching compiling-edited-1 building rebuild-failed
+written edited app-runs watcher-runs saved-after | ready watching compiling-edited-1 building rebuild-failed
+written edited app-runs watcher-stopped saved-before | ready watching compiling-edited-1 building rebuild-failed
+written edited app-runs watcher-stopped saved-after | ready watching compiling-edited-1 building rebuild-failed
+written edited app-ended watcher-runs saved-before | ready watching compiling-edited-1 building rebuild-failed
+written edited app-ended watcher-runs saved-after | ready watching compiling-edited-1 building rebuild-failed
+written edited app-ended watcher-stopped saved-before | ready watching compiling-edited-1 building rebuild-failed
+written edited app-ended watcher-stopped saved-after | ready watching compiling-edited-1 building rebuild-failed
+written outside app-runs watcher-runs saved-before | ready watching compiling-edited-1 building rebuild-failed
+written outside app-runs watcher-stopped saved-before | ready watching compiling-edited-1 building rebuild-failed
+written outside app-ended watcher-runs saved-before | ready watching compiling-edited-1 building rebuild-failed
+written outside app-ended watcher-stopped saved-before | ready watching compiling-edited-1 building rebuild-failed
+written built app-runs watcher-runs saved-before | ready watching compiling-edited-50 reloaded-50 building
+written built app-runs watcher-runs saved-after | ready watching compiling-edited-50 reloaded-50 building
+written built app-runs watcher-stopped saved-before | ready watching compiling-edited-50 reloaded-50 building
+written built app-runs watcher-stopped saved-after | ready watching compiling-edited-50 reloaded-50 building
+written built app-ended watcher-runs saved-before | ready watching compiling-edited-50 reloaded-50 building
+written built app-ended watcher-runs saved-after | ready watching compiling-edited-50 reloaded-50 building
+written built app-ended watcher-stopped saved-before | ready watching compiling-edited-50 reloaded-50 building
+written built app-ended watcher-stopped saved-after | ready watching compiling-edited-50 reloaded-50 building
+written edited app-runs watcher-runs saved-before | ready watching compiling-edited-50 reloaded-50 building
+written edited app-runs watcher-runs saved-after | ready watching compiling-edited-50 reloaded-50 building
+written edited app-runs watcher-stopped saved-before | ready watching compiling-edited-50 reloaded-50 building
+written edited app-runs watcher-stopped saved-after | ready watching compiling-edited-50 reloaded-50 building
+written edited app-ended watcher-runs saved-before | ready watching compiling-edited-50 reloaded-50 building
+written edited app-ended watcher-runs saved-after | ready watching compiling-edited-50 reloaded-50 building
+written edited app-ended watcher-stopped saved-before | ready watching compiling-edited-50 reloaded-50 building
+written edited app-ended watcher-stopped saved-after | ready watching compiling-edited-50 reloaded-50 building
+written outside app-runs watcher-runs saved-before | ready watching compiling-edited-50 reloaded-50 building
+written outside app-runs watcher-stopped saved-before | ready watching compiling-edited-50 reloaded-50 building
+written outside app-ended watcher-runs saved-before | ready watching compiling-edited-50 reloaded-50 building
+written outside app-ended watcher-stopped saved-before | ready watching compiling-edited-50 reloaded-50 building
+written built app-runs watcher-runs saved-before | ready-other-build watching
+written built app-runs watcher-runs saved-after | ready-other-build watching
+written built app-runs watcher-stopped saved-before | ready-other-build watching
+written built app-runs watcher-stopped saved-after | ready-other-build watching
+written built app-ended watcher-runs saved-before | ready-other-build watching
+written built app-ended watcher-runs saved-after | ready-other-build watching
+written built app-ended watcher-stopped saved-before | ready-other-build watching
+written built app-ended watcher-stopped saved-after | ready-other-build watching
+written edited app-runs watcher-runs saved-before | ready-other-build watching
+written edited app-runs watcher-runs saved-after | ready-other-build watching
+written edited app-runs watcher-stopped saved-before | ready-other-build watching
+written edited app-runs watcher-stopped saved-after | ready-other-build watching
+written edited app-ended watcher-runs saved-before | ready-other-build watching
+written edited app-ended watcher-runs saved-after | ready-other-build watching
+written edited app-ended watcher-stopped saved-before | ready-other-build watching
+written edited app-ended watcher-stopped saved-after | ready-other-build watching
+written outside app-runs watcher-runs saved-before | ready-other-build watching
+written outside app-runs watcher-stopped saved-before | ready-other-build watching
+written outside app-ended watcher-runs saved-before | ready-other-build watching
+written outside app-ended watcher-stopped saved-before | ready-other-build watching

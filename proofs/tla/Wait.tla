@@ -8,14 +8,16 @@
 \* What goes wrong is here too: the app or the watcher ends at any moment, an edit is refused, does not compile, does
 \* not link or does not load, and a build or a launch fails.
 \*
-\* Left out, because they only make `wait` answer 3 where it would keep waiting: the `watching` event and the timeout.
+\* `wait` looks again when a look finds no answer, and its timeout ends it with 3. So "pending" is an answer here.
+\* Time is counted in saves: a file's modification time is the number of saves so far.
 EXTENDS Naturals, Sequences
 
 CONSTANTS
   Saves,      \* how often the file is saved: the size of this check, with the next two
   FreshRebuilds, \* how often the load limit, 50 in stoke, sets off a rebuild
   Commands,   \* how often `start` or `relaunch` runs
-  AskLoader   \* TRUE is the design: 0 needs the loader's `reloaded`. FALSE takes a finished compile for a reload
+  AskLoader,  \* TRUE is the design: 0 needs the loader's `reloaded`. FALSE takes a finished compile for a reload
+  AskWatching \* TRUE is the design: an edit older than `watching` that has no line of its own is stale. FALSE waits
 
 \* The texts the file can hold. Text 2 is text 0 with only a comment changed, so both are the same code.
 Texts == 0..2
@@ -28,7 +30,8 @@ VARIABLES
   touched,   \* the file was saved since the build under way began
   state,     \* state.json: the text that the session's build compiled, which also stands for its source id
   folder,    \* the build folder: the text its app was compiled from, and whether `kept-build` is there
-  app,       \* n: which launch, up: whether it runs, code: the code of the file it runs, loads: the texts it loaded
+  app,       \* n: which launch, up: whether it runs, said: whether it reported ready, built: the text it was built from,
+             \* code: the code of the file it runs, loads: the texts it loaded
   drop,      \* the bundles the loader has not taken: generation and text
   told,      \* the events the loader still has to write, two frames after it loaded
   log,       \* events.jsonl from the last `ready` on: `wait` uses nothing older once there is one
@@ -42,7 +45,9 @@ vars == <<disk, saves, rebuilds, touched, state, folder, app, drop, told, log, w
 ----------------------------------------------------------------------------
 \* The log
 
+\* `n` is the launch for `ready`, and for `watching` when the watcher began reading the files.
 Ready(n, built)   == [event |-> "ready", n |-> n, text |-> built, gen |-> 0]
+Watching(began)   == [event |-> "watching", n |-> began, text |-> 0, gen |-> 0]
 Line(event, t, g) == [event |-> event, n |-> 0, text |-> t, gen |-> g]
 
 \* A refusal is a `rebuild` with generation 0 here: it answers a text, and no generation.
@@ -56,6 +61,7 @@ Last(events, Wanted(_)) ==
   IN IF places = {} THEN 0 ELSE CHOOSE i \in places : \A j \in places : j <= i
 
 IsReady(e) == e.event = "ready"
+IsWatching(e) == e.event = "watching"
 SinceReady(events) == SubSeq(events, Last(events, IsReady) + 1, Len(events))
 
 RebuildUnderWay(events, watcherRuns) ==
@@ -67,9 +73,10 @@ Outcome(events, i) ==
                   events[j].gen = events[i].gen /\ events[j].event \in {"reloaded", "failed", "rebuild"}}
   IN IF found = {} THEN "none" ELSE events[CHOOSE j \in found : \A k \in found : j <= k].event
 
-\* Section 8: what the log says about a text, before `wait` asks whether the app still runs.
+\* Section 8: what the log says about a text, before `wait` asks whether the app still runs. "building" waits for a
+\* fresh rebuild, and "untouched" is a text that no line is about although the watcher read the files.
 Says(events, built, watcherRuns, text) ==
-  IF Last(events, IsReady) = 0 THEN (IF RebuildUnderWay(events, watcherRuns) THEN "pending" ELSE "stale")
+  IF Last(events, IsReady) = 0 THEN (IF RebuildUnderWay(events, watcherRuns) THEN "building" ELSE "stale")
   ELSE
     LET ready == events[Last(events, IsReady)]
         since == SinceReady(events)
@@ -80,25 +87,36 @@ Says(events, built, watcherRuns, text) ==
     IN IF ready.text # built /\ ~building THEN "stale"
        ELSE IF mine /\ outcome # "none" THEN outcome
        ELSE IF mine /\ ~AskLoader THEN "reloaded"
-       ELSE IF building THEN "pending"
+       ELSE IF building THEN "building"
        ELSE IF text = built /\ Last(since, AboutFile) = 0 THEN "unchanged"
+       ELSE IF ~watcherRuns THEN "stale"
+       ELSE IF /\ AskWatching /\ Last(since, IsWatching) > 0
+               /\ \A i \in 1..Len(since) : AboutFile(since[i]) => since[i].text # text
+            THEN "untouched"
        ELSE "pending"
+
+\* When the watcher last began reading the files, and 0 when it has not said so.
+Began(events) == LET last == Last(events, IsWatching) IN IF last = 0 THEN 0 ELSE events[last].n
 
 ----------------------------------------------------------------------------
 Whole(text) == [text |-> text, kept |-> FALSE]
 Building    == [text |-> disk, kept |-> TRUE]
 
 \* What an ended watcher or app remembered plays no part any more.
-DeadWatcher == [step |-> "dead", handled |-> 0, built |-> 0, gen |-> 0, live |-> FALSE, text |-> 0]
-Looks == [step |-> "state", built |-> 0, watcherRuns |-> FALSE, says |-> [t \in Texts |-> "pending"],
-          n |-> 0, code |-> 0, loads |-> {}, text |-> 0, answer |-> "none", up |-> FALSE]
+DeadWatcher == [step |-> "dead", handled |-> 0, built |-> 0, gen |-> 0, live |-> FALSE, text |-> 0, began |-> 0,
+                first |-> FALSE]
+\* A watcher reads every file once before it says `watching`: `first` is that pass, and `began` is when it began.
+Begins(handled, built) == [DeadWatcher EXCEPT !.step = "begin", !.handled = handled, !.built = built, !.first = TRUE]
+Looks == [step |-> "state", built |-> 0, watcherRuns |-> FALSE, says |-> [t \in Texts |-> "pending"], began |-> 0,
+          building |-> FALSE, n |-> 0, code |-> 0, loads |-> {}, text |-> 0, saved |-> 0, answer |-> "none",
+          up |-> FALSE]
 
 Init ==
   /\ disk = 0 /\ saves = 0 /\ rebuilds = 0 /\ touched = FALSE /\ state = 0 /\ folder = Whole(0)
-  /\ app = [n |-> 1, up |-> TRUE, code |-> 0, loads |-> {}]
+  /\ app = [n |-> 1, up |-> TRUE, said |-> TRUE, built |-> 0, code |-> 0, loads |-> {}]
   /\ drop = <<>> /\ told = <<>>
-  /\ log = <<Ready(1, 0)>>
-  /\ watcher = [step |-> "idle", handled |-> 0, built |-> 0, gen |-> 0, live |-> FALSE, text |-> 0]
+  /\ log = <<Ready(1, 0), Watching(0)>>
+  /\ watcher = [DeadWatcher EXCEPT !.step = "idle"]
   /\ command = "none" /\ commands = 0
   /\ look = Looks
 
@@ -109,6 +127,11 @@ Save ==
 
 ----------------------------------------------------------------------------
 \* The loader
+
+\* It writes the build that its app was made from. `<<...>>`, since `wait` uses nothing older than the last `ready`.
+Reports ==
+  /\ app.up /\ ~app.said /\ app' = [app EXCEPT !.said = TRUE] /\ log' = <<Ready(app.n, app.built)>>
+  /\ UNCHANGED <<disk, saves, rebuilds, touched, state, folder, drop, told, watcher, command, commands, look>>
 
 \* It takes every bundle that waits, in order. Each loads or does not.
 Load ==
@@ -129,7 +152,7 @@ Tell ==
   /\ UNCHANGED <<disk, saves, rebuilds, touched, state, folder, app, drop, watcher, command, commands, look>>
 
 AppEnds ==
-  /\ app.up /\ app' = [app EXCEPT !.up = FALSE, !.code = 0, !.loads = {}] /\ told' = <<>>
+  /\ app.up /\ app' = [app EXCEPT !.up = FALSE, !.built = 0, !.code = 0, !.loads = {}] /\ told' = <<>>
   /\ UNCHANGED <<disk, saves, rebuilds, touched, state, folder, drop, log, watcher, command, commands, look>>
 
 ----------------------------------------------------------------------------
@@ -137,15 +160,29 @@ AppEnds ==
 
 WatcherAlone == UNCHANGED <<disk, saves, rebuilds, state, folder, app, told, command, commands, look>>
 
-Reads ==
-  /\ watcher.step = "idle" /\ disk # watcher.handled
-  /\ watcher' = [watcher EXCEPT !.step = "check", !.handled = disk, !.text = disk]
+BeginsReading ==
+  /\ watcher.step = "begin" /\ watcher' = [watcher EXCEPT !.step = "read", !.began = saves]
   /\ UNCHANGED <<touched, drop, log>> /\ WatcherAlone
+
+\* What it does once it is done with a text.
+Afterwards == IF watcher.first THEN "say" ELSE "idle"
+
+Reads ==
+  /\ \/ watcher.step = "idle" /\ disk # watcher.handled
+     \/ watcher.step = "read"
+  /\ watcher' = IF disk = watcher.handled THEN [watcher EXCEPT !.step = "say"]
+                ELSE [watcher EXCEPT !.step = "check", !.handled = disk, !.text = disk]
+  /\ UNCHANGED <<touched, drop, log>> /\ WatcherAlone
+
+SaysWatching ==
+  /\ watcher.step = "say" /\ watcher' = [watcher EXCEPT !.step = "idle", !.began = 0, !.first = FALSE]
+  /\ log' = Append(log, Watching(watcher.began))
+  /\ UNCHANGED <<touched, drop>> /\ WatcherAlone
 
 \* The edit check. Whether it may refuse is another rule's matter, so here it may refuse any text.
 \* `live` says that a generation was dropped since the launch: the text as built is then compiled again too.
 Refuses ==
-  /\ watcher.step = "check" /\ watcher' = [watcher EXCEPT !.step = "idle"]
+  /\ watcher.step = "check" /\ watcher' = [watcher EXCEPT !.step = Afterwards]
   /\ log' = Append(log, Line("rebuild", watcher.text, 0))
   /\ UNCHANGED <<touched, drop>> /\ WatcherAlone
 
@@ -153,21 +190,21 @@ Accepts ==
   /\ watcher.step = "check"
   /\ IF Code(watcher.text) = Code(watcher.built) /\ ~watcher.live
      THEN /\ log' = Append(log, Line("unchanged", watcher.text, 0))
-          /\ watcher' = [watcher EXCEPT !.step = "idle"]
+          /\ watcher' = [watcher EXCEPT !.step = Afterwards]
      ELSE /\ log' = Append(log, Line("compiling", watcher.text, watcher.gen + 1))
           /\ watcher' = [watcher EXCEPT !.step = "compile"]
   /\ UNCHANGED <<touched, drop>> /\ WatcherAlone
 
 \* swiftc or the linker fails. The generation's number is used again.
 CompileFails ==
-  /\ watcher.step = "compile" /\ watcher' = [watcher EXCEPT !.step = "idle"]
+  /\ watcher.step = "compile" /\ watcher' = [watcher EXCEPT !.step = Afterwards]
   /\ \E event \in {"failed", "rebuild"} : log' = Append(log, Line(event, watcher.text, watcher.gen + 1))
   /\ UNCHANGED <<touched, drop>> /\ WatcherAlone
 
 Drops ==
   /\ watcher.step = "compile"
   /\ drop' = Append(drop, [gen |-> watcher.gen + 1, text |-> watcher.text])
-  /\ watcher' = [watcher EXCEPT !.gen = @ + 1, !.live = TRUE, !.step = "idle"]
+  /\ watcher' = [watcher EXCEPT !.gen = @ + 1, !.live = TRUE, !.step = Afterwards]
   /\ UNCHANGED <<touched, log>> /\ WatcherAlone
 
 \* The load that reaches the limit may be another file's, so the fresh rebuild may start whenever the watcher is idle.
@@ -199,22 +236,26 @@ Empties ==
   /\ watcher.step = "empty" /\ watcher' = [watcher EXCEPT !.step = "launch"]
   /\ drop' = <<>> /\ UNCHANGED <<touched, log>> /\ WatcherAlone
 
-Launched == [n |-> app.n + 1, up |-> TRUE, code |-> Code(folder.text), loads |-> {}]
+Launched == [n |-> app.n + 1, up |-> TRUE, said |-> FALSE, built |-> folder.text, code |-> Code(folder.text),
+             loads |-> {}]
+
+\* A launch waits for a `ready` that names the session's build.
+SessionsAppIsReady == app.said /\ log # <<>> /\ log[1] = Ready(app.n, state)
 
 Relaunches ==
   /\ watcher.step = "launch" /\ watcher' = [watcher EXCEPT !.step = "ready"]
   /\ app' = Launched /\ told' = <<>>
   /\ UNCHANGED <<disk, saves, rebuilds, touched, state, folder, drop, log, command, commands, look>>
 
+\* It says why the rebuild failed, and then it ends.
 LaunchFails ==
-  /\ watcher.step \in {"launch", "ready"} /\ watcher' = DeadWatcher
+  /\ watcher.step \in {"launch", "ready"} /\ watcher' = [DeadWatcher EXCEPT !.step = "failed"]
   /\ log' = Append(log, Line("rebuild-failed", 0, 0))
   /\ UNCHANGED <<touched, drop>> /\ WatcherAlone
 
 SeesReady ==
-  /\ watcher.step = "ready" /\ app.up /\ log' = <<Ready(app.n, state)>>
-  /\ watcher' = [watcher EXCEPT !.step = "idle", !.handled = watcher.built, !.gen = 0, !.live = FALSE]
-  /\ UNCHANGED <<touched, drop>> /\ WatcherAlone
+  /\ watcher.step = "ready" /\ SessionsAppIsReady /\ watcher' = Begins(watcher.built, watcher.built)
+  /\ UNCHANGED <<touched, drop, log>> /\ WatcherAlone
 
 WatcherEnds ==
   /\ watcher.step # "dead" /\ watcher' = DeadWatcher
@@ -262,18 +303,18 @@ CommandLaunches ==
   /\ UNCHANGED <<touched, state, folder, drop, log, watcher, commands>> /\ CommandAlone
 
 AppReady ==
-  /\ command = "ready" /\ app.up /\ log' = <<Ready(app.n, state)>> /\ command' = "watch"
-  /\ UNCHANGED <<touched, state, folder, app, drop, told, watcher, commands>> /\ CommandAlone
+  /\ command = "ready" /\ SessionsAppIsReady /\ command' = "watch"
+  /\ UNCHANGED <<touched, state, folder, app, drop, told, log, watcher, commands>> /\ CommandAlone
 
 StartsWatcher ==
   /\ command = "watch" /\ command' = "none"
-  /\ watcher' = [step |-> "idle", handled |-> IF watcher.handled = 3 THEN disk ELSE state, built |-> state,
-                 gen |-> 0, live |-> FALSE, text |-> 0]
+  /\ watcher' = Begins(IF watcher.handled = 3 THEN disk ELSE state, state)
   /\ UNCHANGED <<touched, state, folder, app, drop, told, log, commands>> /\ CommandAlone
 
 ----------------------------------------------------------------------------
 \* `wait`: five reads, one after the other, then the answer. What the log says is kept for every text, because `wait`
-\* reads the file after the log. `n`, `code` and `loads` are what the app ran at the moment `wait` read the log.
+\* reads the file after the log. `n`, `code` and `loads` are what the app ran at the moment `wait` read the log, and
+\* `building` says whether the log it read has a fresh rebuild under way.
 
 WaitAlone == UNCHANGED <<disk, saves, rebuilds, touched, state, folder, app, drop, told, log, watcher, command, commands>>
 
@@ -289,25 +330,30 @@ ReadsLog ==
   /\ LET last == Last(log, IsReady) IN
      look' = [look EXCEPT !.step = "file", !.built = 0, !.watcherRuns = FALSE,
                           !.says = [t \in Texts |-> Says(log, look.built, look.watcherRuns, t)],
+                          !.building = RebuildUnderWay(SinceReady(log), look.watcherRuns), !.began = Began(log),
                           !.n = IF last = 0 THEN 0 ELSE log[last].n, !.code = app.code, !.loads = app.loads]
   /\ WaitAlone
 
 ReadsFile ==
-  /\ look.step = "file" /\ look' = [look EXCEPT !.step = "app", !.text = disk] /\ WaitAlone
+  /\ look.step = "file" /\ look' = [look EXCEPT !.step = "app", !.text = disk, !.saved = saves] /\ WaitAlone
 
 \* The app that last reported ready is asked for by its process, so a later launch does not count as that app.
 AsksApp ==
   /\ look.step = "app"
   /\ LET says == look.says[look.text]
          runs == app.up /\ app.n = look.n
-         answer == IF says \in {"reloaded", "unchanged"} /\ ~runs THEN "stale" ELSE says
+         answer == IF says = "building" THEN "pending"
+                   ELSE IF says \in {"reloaded", "unchanged", "untouched", "pending"} /\ ~runs
+                        THEN IF look.building THEN "pending" ELSE "stale"
+                   ELSE IF says = "untouched" THEN (IF look.saved <= look.began THEN "stale" ELSE "pending")
+                   ELSE says
      IN look' = [look EXCEPT !.step = "done", !.answer = answer, !.up = runs]
   /\ WaitAlone
 
 ----------------------------------------------------------------------------
 Next ==
-  \/ Save \/ Load \/ Tell \/ AppEnds
-  \/ Reads \/ Refuses \/ Accepts \/ CompileFails \/ Drops
+  \/ Save \/ Reports \/ Load \/ Tell \/ AppEnds
+  \/ BeginsReading \/ Reads \/ SaysWatching \/ Refuses \/ Accepts \/ CompileFails \/ Drops
   \/ Rebuilds \/ RebuildFails \/ BuildsAgain \/ RebuildWorks \/ Empties \/ Relaunches \/ LaunchFails \/ SeesReady
   \/ WatcherEnds
   \/ Start \/ StartEmptiesLog \/ StartFails \/ StartBuilds \/ Relaunch \/ CommandEmpties \/ CommandLaunches

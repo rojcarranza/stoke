@@ -19,14 +19,16 @@ def digest(data):
 
 class Session:
     """`built` maps each file of the hot build to its text. `compile` holds what differs from a compiler that refuses
-    everything."""
+    everything. `generation` is the newest one that the app loaded. `environment` is stoke's, or None for this one."""
 
-    def __init__(self, folder, built, compile={}, executable="", app=("/bin/sleep", "3600")):
+    environment = None
+
+    def __init__(self, folder, built, compile={}, executable="", app=("/bin/sleep", "3600"), generation=0):
         self.folder = folder
         self.root = f"{folder}/.stoke/{SCHEME}"
         self.drop = f"{self.root}/session/drop"
         self.events_path = f"{self.root}/session/events.jsonl"
-        for name in ["session/drop", "built", "gen", "module-cache", "loader", "shots"]:
+        for name in ["session/drop", "build", "built", "gen", "module-cache", "loader", "shots"]:
             os.makedirs(f"{self.root}/{name}")
         self.settings = f"{folder}/.stoke.json"
         names = ["scheme", "bundleId", "module", "compileCondition", "redrawNotification"]
@@ -39,7 +41,8 @@ class Session:
             self.write(f".stoke/{SCHEME}/built/{copy}", text)
         self.state = {
             "settingsPath": self.settings, "device": "none", "appArguments": [], "sourceId": "build-1",
-            "builtDigests": digests, "appPath": "", "executablePath": executable, "loaderPath": "", "generation": 0,
+            "builtDigests": digests, "appPath": "", "executablePath": executable, "loaderPath": "",
+            "generation": generation,
             "compile": {
                 "swiftc": "/usr/bin/false", "arguments": [], "target": "", "sdk": "", "sources": sorted(digests),
                 "moduleFolder": "", "frameworkPaths": [], **compile,
@@ -65,11 +68,13 @@ class Session:
         with open(self.events_path) as log:
             return [json.loads(line) for line in log]
 
-    def watch(self):
+    def watch(self, *options):
+        before = len(self.events())
         with open(f"{self.root}/watcher.log", "w") as log:
             self.watcher = subprocess.Popen(
-                [STOKE, "watch-session", "--settings", self.settings], stdout=log, stderr=log)
-        self.until("the watcher to start", lambda: any(e["event"] == "watching" for e in self.events()))
+                [STOKE, "watch-session", *options, "--settings", self.settings], stdout=log, stderr=log,
+                env=self.environment)
+        self.until("the watcher to start", lambda: any(e["event"] == "watching" for e in self.events()[before:]))
 
     def until(self, what, happened, seconds=120):
         deadline = time.time() + seconds
@@ -82,7 +87,7 @@ class Session:
         """What `stoke wait` answers: its exit code and what it prints."""
         done = subprocess.run(
             [STOKE, "wait", path, "--timeout", str(timeout), "--settings", self.settings],
-            capture_output=True, text=True)
+            capture_output=True, text=True, env=self.environment)
         return done.returncode, done.stdout + done.stderr
 
     def end_app(self):

@@ -3,9 +3,9 @@ import XCTest
 
 @testable import StokeCore
 
-/// Ties `WaitDecision.decide` to its written spec, docs/proofs/WaitExit.lean, which proves the rules of what `wait`
-/// answers once the app has ended or a fresh rebuild has failed: the code gives the spec's answer for every case in
-/// the table the spec prints.
+/// Ties `WaitDecision.decide` to its written spec, proofs/Rules/Wait.lean, for which the rules of what `wait` answers
+/// once the app has ended or a fresh rebuild has failed are proved: the code gives the spec's answer for every case
+/// in the table that proofs/cases/wait-answers.lean prints from it.
 final class WaitAnswerTableTests: XCTestCase {
     static let file = "/Users/dev/StokeTestApp/StokeTestApp/ContentView.swift"
     static let thisBuild = "54fc6047b0d326b0"
