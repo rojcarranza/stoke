@@ -160,7 +160,7 @@ The iOS 27.2 simulator kept the app running in the same case.
 
 Lab: loading took 6.2 ms for the first bundle and 3.6 ms for the second.
 
-`RTLD_NOW` makes a bundle with an unresolved symbol fail at load, which the loader answers with a `rebuild` event naming the load error, so `wait` exits 2 as today's tool does.
+`RTLD_NOW` makes a bundle with an unresolved symbol fail at load, which the loader answers with a `rebuild` event naming the load error, so `wait` exits 2 as the lab app's earlier tool did.
 A failed load is never reported as reloaded.
 
 **Status pill.**
@@ -374,7 +374,7 @@ Second edit: 0.71 s.
 
 ## 8. Commands, events and exit codes
 
-Commands. `start`, `wait`, `shot` and `stop` keep the behavior of the lab app's current tool (`hot_reload.sh` and `hot_reload_wait.py`) so callers do not change. `tree` and `wait --check` are new.
+Commands. `start`, `wait`, `shot` and `stop` keep the behavior of the tool the lab app had before stoke (`hot_reload.sh` and `hot_reload_wait.py`), so its callers did not change. `tree` and `wait --check` are new.
 
 | Command | Does |
 | --- | --- |
@@ -418,7 +418,7 @@ Under every answer `wait` then prints `fresh rebuild failed:` with the reason, s
 That includes the 2 for a file that is not part of the hot build, such as an added file that stopped the rebuild itself.
 
 **events.jsonl.**
-One JSON object per line, written by the loader and the CLI, with today's names and fields kept: `event`, `t`, `file`, `ms`, `reason` and `views`.
+One JSON object per line, written by the loader and the CLI, with that earlier tool's names and fields kept: `event`, `t`, `file`, `ms`, `reason` and `views`.
 New fields: `generation`, `sourceId`, `pid` on `ready`, `seq` on `pill-hidden` and `tree`, `errors` on `failed`, and `digest`, the SHA-256 of the file version an event is about.
 `wait` reads this file and nothing else, so a human, an agent and a test see the same facts.
 
@@ -655,18 +655,17 @@ Each rule is one sentence from the [product requirements](PRD.md) or this docume
 `Covers` names the code that could break it.
 A change to that code waits for the rule's proof, until a piece in the [build plan](BUILD-PLAN.md) that names the rule is done.
 `sh scripts/proofs.sh` runs the proofs.
-No rule has a proof yet.
 
 | Rule | In plain words | Tool | Covers |
 |---|---|---|---|
-| R1 | No exit code of `stoke wait` claims a reload that did not happen: 0 means the loader confirmed this version of the file, or the app already runs it. | TLA+ | `Sources/stoke/Commands.swift`, `Sources/stoke/Generation.swift`, `Sources/stoke/HotBuild.swift`, `Sources/stoke/Loader/StokeLoader.m`, `Sources/stoke/Session.swift`, `Sources/stoke/Shell.swift`, `Sources/stoke/Watcher.swift`, `Sources/stoke/main.swift`, `Sources/StokeCore/BuildSources.swift`, `Sources/StokeCore/CompileCommand.swift`, `Sources/StokeCore/EditCheck.swift`, `Sources/StokeCore/Events.swift`, `Sources/StokeCore/JSONLines.swift`, `Sources/StokeCore/ReplacementWriter.swift`, `Sources/StokeCore/SourceModel.swift`, `Sources/StokeCore/WaitDecision.swift` |
-| R2 | A change to a stored property, a member or a signature, a new type or enum case, a generic, top-level code or a file outside the build is never loaded: it answers rebuild needed. | Lean | `Sources/stoke/Commands.swift`, `Sources/stoke/Watcher.swift`, `Sources/StokeCore/EditCheck.swift`, `Sources/StokeCore/SourceModel.swift` |
-| R3 | When the app runs older code than the file on disk, or ended before it answered for that file, `stoke wait` answers 3. | TLA+ | `Sources/stoke/Commands.swift`, `Sources/stoke/HotBuild.swift`, `Sources/stoke/Loader/StokeLoader.m`, `Sources/stoke/Session.swift`, `Sources/stoke/Watcher.swift`, `Sources/StokeCore/BuildSources.swift`, `Sources/StokeCore/Events.swift`, `Sources/StokeCore/JSONLines.swift`, `Sources/StokeCore/WaitDecision.swift` |
-| R4 | A compile error answers 1 and a failed load answers 2, and both leave the app running the last good code. | TLA+ | `Sources/stoke/Generation.swift`, `Sources/stoke/Loader/StokeLoader.m`, `Sources/stoke/Watcher.swift`, `Sources/StokeCore/ReplacementWriter.swift`, `Sources/StokeCore/WaitDecision.swift` |
-| R5 | stoke loads new code only after it has asked the app to take its screen down. | TLA+ | `Sources/stoke/Loader/StokeLoader.m`, `TestApp/StokeTestApp/HotReloadRedraw.swift` |
-| R6 | The 50th load triggers a fresh rebuild and relaunch of the app. | TLA+ | `Sources/stoke/HotBuild.swift`, `Sources/stoke/Session.swift`, `Sources/stoke/Watcher.swift` |
+| R1 | No exit code of `stoke wait` claims a reload that did not happen: 0 means the loader confirmed this version of the file, or the app already runs it. | TLA+ | `Package.swift`, `Sources/stoke/Commands.swift`, `Sources/stoke/Generation.swift`, `Sources/stoke/HotBuild.swift`, `Sources/stoke/Loader/StokeLoader.m`, `Sources/stoke/Session.swift`, `Sources/stoke/Shell.swift`, `Sources/stoke/Watcher.swift`, `Sources/stoke/main.swift`, `Sources/StokeCore/BuildSources.swift`, `Sources/StokeCore/CompileCommand.swift`, `Sources/StokeCore/EditCheck.swift`, `Sources/StokeCore/Events.swift`, `Sources/StokeCore/JSONLines.swift`, `Sources/StokeCore/ReplacementWriter.swift`, `Sources/StokeCore/Settings.swift`, `Sources/StokeCore/SourceModel.swift`, `Sources/StokeCore/WaitDecision.swift` |
+| R2 | A stored property added, removed or changed, a member added or removed, a changed signature, a new type, nested type or enum case, a generic type or function, top-level code or a file outside the hot build is never loaded: it answers rebuild needed. | Lean | `Package.swift`, `Sources/stoke/Commands.swift`, `Sources/stoke/HotBuild.swift`, `Sources/stoke/Session.swift`, `Sources/stoke/Watcher.swift`, `Sources/stoke/main.swift`, `Sources/StokeCore/BuildSources.swift`, `Sources/StokeCore/CompileCommand.swift`, `Sources/StokeCore/EditCheck.swift`, `Sources/StokeCore/Events.swift`, `Sources/StokeCore/JSONLines.swift`, `Sources/StokeCore/SourceModel.swift`, `Sources/StokeCore/WaitDecision.swift` |
+| R3 | `stoke wait` answers 3 when the app runs another build than the session's, except during the fresh rebuild; and when a file version has no answer and the watcher is stopped, the app has ended or the file changed before the watcher last began reading. | TLA+ | `Sources/stoke/Commands.swift`, `Sources/stoke/HotBuild.swift`, `Sources/stoke/Loader/StokeLoader.m`, `Sources/stoke/Session.swift`, `Sources/stoke/Watcher.swift`, `Sources/stoke/main.swift`, `Sources/StokeCore/BuildSources.swift`, `Sources/StokeCore/Events.swift`, `Sources/StokeCore/JSONLines.swift`, `Sources/StokeCore/WaitDecision.swift` |
+| R4 | A compile error answers 1 and a failed load answers 2, and both leave the app running the last good code. | TLA+ | `Package.swift`, `Sources/stoke/Commands.swift`, `Sources/stoke/Generation.swift`, `Sources/stoke/Loader/StokeLoader.m`, `Sources/stoke/Session.swift`, `Sources/stoke/Shell.swift`, `Sources/stoke/Watcher.swift`, `Sources/stoke/main.swift`, `Sources/StokeCore/Events.swift`, `Sources/StokeCore/JSONLines.swift`, `Sources/StokeCore/ReplacementWriter.swift`, `Sources/StokeCore/SourceModel.swift`, `Sources/StokeCore/WaitDecision.swift` |
+| R5 | stoke loads new code only two frames after it has asked the app to take its screen down. | TLA+ | `Sources/stoke/HotBuild.swift`, `Sources/stoke/Loader/StokeLoader.m`, `Sources/StokeCore/Settings.swift` |
+| R6 | The 50th load triggers a fresh rebuild and relaunch of the app. | TLA+ | `Sources/stoke/Commands.swift`, `Sources/stoke/HotBuild.swift`, `Sources/stoke/Session.swift`, `Sources/stoke/Watcher.swift` |
 | R7 | stoke never signals a process by a saved process number, so a program that reused the number is never signalled. | TLA+ | `Sources/stoke/Commands.swift`, `Sources/stoke/Session.swift` |
-| R8 | With `--check`, `stoke wait` reports each fault its three layout checks describe, and says so when they could not run. | Lean | `Sources/stoke/Commands.swift`, `Sources/stoke/Loader/StokeLoader.m`, `Sources/stoke/Loader/StokeTree.m`, `Sources/StokeCore/LayoutChecks.swift`, `Sources/StokeCore/ScreenTree.swift` |
+| R8 | With `--check`, `stoke wait` reports each fault its three layout checks describe, and says so when they could not run. | Lean | `Sources/stoke/Commands.swift`, `Sources/stoke/Loader/StokeLoader.m`, `Sources/stoke/Loader/StokeTree.m`, `Sources/stoke/Session.swift`, `Sources/stoke/main.swift`, `Sources/StokeCore/Events.swift`, `Sources/StokeCore/JSONLines.swift`, `Sources/StokeCore/LayoutChecks.swift`, `Sources/StokeCore/ScreenTree.swift` |
 
 Where each rule comes from: R1 PRD goal 3 and section 8 here; R2 PRD section 4; R3 PRD section 6.1 and section 8 here; R4 PRD sections 4 and 6.1; R5 section 4 here; R6 PRD section 6.1; R7 section 8 here; R8 PRD section 6.2 and section 9 here.
 
