@@ -1,6 +1,6 @@
 """Replays edits that do not compile, link or load on the shipped stoke, with a small Mac program as the app. After each
-one the app says what it runs: the last good code, in the same process. A disk that refuses the pill's file or state.json
-changes no answer."""
+one the app says what it runs: the last good code, in the same process. A disk that refuses the pill's file or
+state.json changes no answer."""
 
 import os
 import signal
@@ -90,8 +90,8 @@ with ScratchFolder() as folder:
         check("a good edit after all of these", 0, "reloaded")
         runs("a good edit after all of these", card="four", badge="two", loads=7)
 
-        # `wait` may answer before the watcher tries to write the refused file. The watcher takes one edit after another,
-        # so each file is asked about again once the other one has its answer.
+        # `wait` may answer before the watcher tries to write the refused file. The watcher takes one edit at a time, so
+        # each file is asked about again once the other one has its answer.
         style, no_pill = hot.path("Style.swift"), "without the pill's file"
         hot.refuse("session/control.json")
         save(BROKEN)
