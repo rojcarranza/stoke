@@ -1,6 +1,8 @@
 # stoke architecture
 
-Status: the engine (release 0.1.0) and the screen text tree with its layout checks (section 9, version 0.2.0) are built.
+Status: approved 2026-12-27
+
+The engine (release 0.1.0) and the screen text tree with its layout checks (section 9, version 0.2.0) are built.
 Version 0.2.1 loads each edit with the app's screen taken down (sections 4 and 5), answers at once when the app ends during `wait`, and keeps a history of starts and waits (section 8).
 This document says how stoke works, which parts were built and run, and which parts are still design.
 Section 15 holds the design summary, risk and license reasoning.
@@ -549,7 +551,7 @@ It does not replace pictures from the UI suites.
 ## 10. How apps pin a release
 
 Built: the settings file, which the CLI reads, and the release binary with its SHA-256 (`scripts/release.sh`).
-Design: the app's launcher script that fetches and checks the pinned release.
+Built in the first app: its launcher script, which fetches and checks the pinned release.
 
 **Settings file.** `.stoke.json` in the app repo:
 
@@ -646,6 +648,27 @@ Apps never copy them.
 The [product requirements](PRD.md#61-engine) hold the full list of what the first release must show.
 Tests assert behavior of the CLI and the app.
 A pass at exit 0 requires the picture to show the edit.
+
+### 11.1 Rules to prove
+
+Each rule is one sentence from the [product requirements](PRD.md) or this document, and the owner approves it by merging it.
+`Covers` names the code that could break it.
+A change to that code waits for the rule's proof, until a piece in the [build plan](BUILD-PLAN.md) that names the rule is done.
+`sh scripts/proofs.sh` runs the proofs.
+No rule has a proof yet.
+
+| Rule | In plain words | Tool | Covers |
+|---|---|---|---|
+| R1 | No exit code of `stoke wait` claims a reload that did not happen: 0 means the loader confirmed this version of the file, or the app already runs it. | TLA+ | `Sources/stoke/Commands.swift`, `Sources/stoke/Generation.swift`, `Sources/stoke/HotBuild.swift`, `Sources/stoke/Loader/StokeLoader.m`, `Sources/stoke/Session.swift`, `Sources/stoke/Shell.swift`, `Sources/stoke/Watcher.swift`, `Sources/stoke/main.swift`, `Sources/StokeCore/BuildSources.swift`, `Sources/StokeCore/CompileCommand.swift`, `Sources/StokeCore/EditCheck.swift`, `Sources/StokeCore/Events.swift`, `Sources/StokeCore/JSONLines.swift`, `Sources/StokeCore/ReplacementWriter.swift`, `Sources/StokeCore/SourceModel.swift`, `Sources/StokeCore/WaitDecision.swift` |
+| R2 | A stored property, member, signature, new type or case, generic, top-level or out-of-build change is never loaded: it answers rebuild needed. | Lean | `Sources/StokeCore/EditCheck.swift`, `Sources/StokeCore/SourceModel.swift` |
+| R3 | `stoke wait` answers 3 when the app runs older code than the file on disk, or ended before it answered for that file. | TLA+ | `Sources/stoke/Commands.swift`, `Sources/stoke/HotBuild.swift`, `Sources/stoke/Loader/StokeLoader.m`, `Sources/stoke/Session.swift`, `Sources/stoke/Watcher.swift`, `Sources/StokeCore/BuildSources.swift`, `Sources/StokeCore/Events.swift`, `Sources/StokeCore/JSONLines.swift`, `Sources/StokeCore/WaitDecision.swift` |
+| R4 | A compile error answers 1 and a failed load answers 2, and both leave the app running the last good code. | TLA+ | `Sources/stoke/Generation.swift`, `Sources/stoke/Loader/StokeLoader.m`, `Sources/stoke/Watcher.swift`, `Sources/StokeCore/ReplacementWriter.swift`, `Sources/StokeCore/WaitDecision.swift` |
+| R5 | stoke loads new code only while the app's screen is taken down, so no shown view meets a replaced body. | TLA+ | `Sources/stoke/Loader/StokeLoader.m`, `TestApp/StokeTestApp/HotReloadRedraw.swift` |
+| R6 | The 50th load triggers a fresh rebuild and relaunch, so no more loads than that stack up in one app run. | TLA+ | `Sources/stoke/HotBuild.swift`, `Sources/stoke/Session.swift`, `Sources/stoke/Watcher.swift` |
+| R7 | stoke never signals a process by a saved process number, so a program that reused the number is never signalled. | TLA+ | `Sources/stoke/Commands.swift`, `Sources/stoke/Session.swift` |
+| R8 | `stoke wait --check` reports the small tap targets, unlabeled controls and overlaps it covers, and says so when it could not run. | Lean | `Sources/stoke/Commands.swift`, `Sources/stoke/Loader/StokeLoader.m`, `Sources/stoke/Loader/StokeTree.m`, `Sources/StokeCore/LayoutChecks.swift`, `Sources/StokeCore/ScreenTree.swift` |
+
+Where each rule comes from: R1 PRD goal 3 and section 8 here; R2 PRD section 4; R3 PRD section 6.1 and section 8 here; R4 PRD sections 4 and 6.1; R5 section 4 here; R6 PRD section 6.1; R7 section 8 here; R8 PRD section 6.2 and section 9 here.
 
 ## 12. What stoke relies on, and what breaks
 

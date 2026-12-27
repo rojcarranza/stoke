@@ -62,7 +62,9 @@ Options, session files and the layout checks are in [the usage guide](docs/USAGE
 
 - [Usage guide](docs/USAGE.md) - how to set up an app, and every option and output.
 - [How it works](docs/ARCHITECTURE.md) - design, limits and risk.
+- [Vision](VISION.md) - why stoke exists and what it refuses.
 - [Product requirements](docs/PRD.md) - who stoke serves and what is out of scope.
+- [Build plan](docs/BUILD-PLAN.md) - the rules still to prove.
 - [Changelog](CHANGELOG.md) - what changed in each release.
 
 ## Contributing

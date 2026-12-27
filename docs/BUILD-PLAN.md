@@ -1,0 +1,33 @@
+# stoke: build plan
+
+Status: approved 2026-12-27
+
+stoke joined the planned way of working with its code already built.
+A fix or a feature needs no piece here, unless it touches code whose rule has no proof yet ([architecture, section 11.1](ARCHITECTURE.md#111-rules-to-prove)).
+The pieces of the build itself are in the [product requirements, section 6](PRD.md#6-features-and-when-each-is-done).
+
+## Pieces
+
+| Done | # | Piece | Needs | Rules | Check | Review | Done when |
+|---|---|---|---|---|---|---|---|
+| [x] | 1 | The code as it was | - | none | `scripts/check.sh` | normal | it joined |
+| [ ] | 2 | Prove R1 | 1 | R1 | `sh scripts/proofs.sh R1` | independent | the check passes |
+| [ ] | 3 | Prove R2 | 1 | R2 | `sh scripts/proofs.sh R2` | independent | the check passes |
+| [ ] | 4 | Prove R3 | 1 | R3 | `sh scripts/proofs.sh R3` | independent | the check passes |
+| [ ] | 5 | Prove R4 | 1 | R4 | `sh scripts/proofs.sh R4` | independent | the check passes |
+| [ ] | 6 | Prove R5 | 1 | R5 | `sh scripts/proofs.sh R5` | independent | the check passes |
+| [ ] | 7 | Prove R6 | 1 | R6 | `sh scripts/proofs.sh R6` | independent | the check passes |
+| [ ] | 8 | Prove R7 | 1 | R7 | `sh scripts/proofs.sh R7` | independent | the check passes |
+| [ ] | 9 | Prove R8 | 1 | R8 | `sh scripts/proofs.sh R8` | independent | the check passes |
+
+## Order
+
+Every piece needs only piece 1, so they can be done in any order: the next is the rule whose code a change has to touch.
+
+```mermaid
+flowchart LR
+    one["1: the code as it was"] --> rules["2 to 9: one proof each"]
+```
+
+The `plan-first` check runs on Linux.
+A proof whose cases run stoke's own Swift needs a macOS runner first, because `StokeCore` imports Apple's CryptoKit; change the check for that in a pull request of its own.
