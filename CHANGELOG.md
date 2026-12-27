@@ -12,6 +12,8 @@ Release notes for each version are also on the [releases page](https://github.co
 - A `stoke` command that looks for the watcher while one starts no longer makes that watcher fail with "another watcher already runs".
 - When the fresh rebuild after the 50th load fails, `stoke wait` answers at once and prints why.
   It used to wait out its timeout and exit 3 with no reason.
+- After such a failure `stoke wait` also prints why for a file that is not part of the hot build, such as an added file that does not compile.
+  It used to exit 2 without the reason or the hint to run `stoke start`.
 - An edit after a failed fresh rebuild is compiled against the build the running app has.
   When the rebuild failed in a script after the link, the edit used to be compiled against the new build, and could answer exit 0 for code that did not fit the app.
   When it failed at the link, every later edit was refused.
