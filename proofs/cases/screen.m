@@ -7,6 +7,7 @@
 #undef dlopen
 #import <UIKit/UIKit.h>
 #include <dlfcn.h>
+#include <fcntl.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include <sys/stat.h>
@@ -49,9 +50,12 @@ static NSMutableArray<CADisplayLink *> *links;
 - (void)invalidate { [links removeObject:self]; }
 
 + (void)drawFrame {
-    NSString *held = [folder stringByAppendingPathComponent:@"frames"];
-    if ([NSFileManager.defaultManager fileExistsAtPath:held]) {
-        [[NSString stringWithFormat:@"%lu", (unsigned long)links.count] writeToFile:held atomically:NO encoding:NSUTF8StringEncoding error:nil];
+    // Opened without O_CREAT: R8.py deletes the file to let the frames go on, and a write that made it again would hold
+    // them for good.
+    int held = open([folder stringByAppendingPathComponent:@"frames"].fileSystemRepresentation, O_WRONLY | O_TRUNC);
+    if (held >= 0) {
+        dprintf(held, "%lu", (unsigned long)links.count);
+        close(held);
         return;
     }
     for (CADisplayLink *link in [links copy]) {
