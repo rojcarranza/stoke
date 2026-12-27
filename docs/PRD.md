@@ -62,8 +62,9 @@ The first edit is fast because `start` compiles a warm-up file while the app lau
 | A member added or removed, or a signature changed | exit 2 |
 | A new type, nested type or enum case | exit 2 |
 | A generic type or generic function, or top-level code | exit 2 |
+| Stored properties or enum cases in another order | exit 2 |
 | A file that was not part of the hot build | exit 2 |
-| Code that does not compile | exit 1: `path:line:column: error: message` |
+| Code that does not compile | exit 1: `path:line:column: error: message`; exit 2 when the syntax error is outside the changed bodies |
 | A change that compiles but fails to load | exit 2, with the load error |
 
 Every exit 2 says why: a refused edit names the declaration or file and the reason, and a failed load gives the load error.

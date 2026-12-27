@@ -279,4 +279,133 @@ final class EditCheckTests: XCTestCase {
         let result = EditCheck.check(fileName: "Legend.swift", built: nil, edited: edited, types: try Self.appTypes())
         XCTAssertEqual(result, refusal("Legend.swift", "not part of the hot build"))
     }
+
+    // MARK: Edits the check once answered wrongly
+
+    /// Checks a file of its own, the only one of its hot build, with `old` replaced by `new`.
+    func check(_ built: String, replacing old: String, with new: String) -> EditCheckResult {
+        XCTAssertTrue(built.contains(old), "the fixture does not contain: \(old)")
+        return EditCheck.check(
+            fileName: "Card.swift", built: built, edited: built.replacingOccurrences(of: old, with: new),
+            types: TypeIndex(files: [("Card.swift", built)]))
+    }
+
+    /// Bug: a file that does not compile because of text outside every body was answered as already running, or its
+    /// changed body was loaded. R1 in docs/ARCHITECTURE.md section 11.1: exit 0 means the app runs this file.
+    func testSyntaxErrorOutsideTheChangedBodiesIsRefused() throws {
+        let built = try Self.appFile("CounterModel.swift")
+        let end = try XCTUnwrap(built.range(of: "}", options: .backwards))
+        let edits = [
+            "no last brace": built.replacingCharacters(in: end, with: ""),
+            "an open comment": built + "/* the rest\n",
+            "a control character": built + "\u{1}\n",
+            "conflict markers": "<<<<<<< HEAD\n=======\n>>>>>>> main\n" + built,
+        ]
+        for (name, edited) in edits {
+            for text in [edited, edited.replacingOccurrences(of: "taps so far", with: "taps")] {
+                let result = EditCheck.check(
+                    fileName: "CounterModel.swift", built: built, edited: text, types: try Self.appTypes())
+                guard case .refused(let refusal) = result else {
+                    XCTFail("\(name): \(result)")
+                    continue
+                }
+                XCTAssertTrue(refusal.reason.hasPrefix("syntax error outside"), "\(name): \(refusal)")
+            }
+        }
+    }
+
+    /// docs/PRD.md section 4: code that does not compile answers 1, with the compiler's own words. So a syntax error
+    /// inside a changed body still goes to the compiler.
+    func testSyntaxErrorInAChangedBodyGoesToTheCompiler() throws {
+        let result = try checkContentView(replacing: "Text(\"Hot reload\")", with: "Text(\"Hot reload\" +)")
+        XCTAssertEqual(result, .allowed([body]))
+    }
+
+    /// Bug: the check compared the tokens' texts, which are the same for `a - b` and for `a`, then `-b`, so an edit of
+    /// layout that changes what the code does was answered as already running.
+    func testLayoutThatChangesTheCodeIsAnEdit() {
+        let built = """
+            struct Card {
+                var total = 3
+                let step = 1
+
+                func left() -> Int {
+                    var left = total - step
+                    left += 1
+                    return left
+                }
+            }
+
+            let spare = 4
+            let least = spare - 1
+            """
+        XCTAssertEqual(
+            check(built, replacing: "total - step", with: "total\n        -step"),
+            .allowed([ChangedMember(typeKey: "struct Card", memberKey: "func left()")]))
+        XCTAssertEqual(
+            check(built, replacing: "spare - 1", with: "spare\n-1"), refusal("let least", "top-level code changed"))
+        XCTAssertEqual(
+            check(
+                built.replacingOccurrences(of: "let step = 1", with: "let step = Int.max - 1"),
+                replacing: "Int.max - 1", with: "Int.max\n    -1"),
+            refusal("Card.step", "stored property changed"))
+        XCTAssertEqual(check(built, replacing: "total - step", with: "total\n            - step"), .allowed([]))
+    }
+
+    /// Bug: `some` in a parameter makes a function generic without naming a type parameter, and its body was loaded.
+    func testFunctionGenericOverASomeParameterIsRefused() {
+        for parameter in ["_ label: some View", "_ labels: [some View]"] {
+            let built = """
+                struct Card: View {
+                    var body: some View { Text("Card") }
+
+                    func framed(\(parameter)) -> some View { Text("Label").padding(12) }
+                }
+                """
+            XCTAssertEqual(
+                check(built, replacing: "padding(12)", with: "padding(16)"),
+                refusal("Card.framed(_:)", "generic function"))
+        }
+    }
+
+    /// Bug: a second type with a name the file already had was not seen as a new one.
+    func testSecondTypeOfTheSameNameIsRefused() {
+        let built = "struct Card {\n    var title: String { \"Card\" }\n}\n"
+        let second = "struct Card {\n    var title: String { \"Second\" }\n}\n"
+        XCTAssertEqual(check(built, replacing: built, with: built + second), refusal("Card", "new struct"))
+    }
+
+    /// Bug: enum cases in another order, or a stored property moved past an `#if` block that may hold one, were
+    /// answered as already running.
+    func testMembersWhoseOrderCountsAreRefusedWhenMoved() {
+        let cases = "enum Card: Int {\n    case plain\n    case bold\n}\n"
+        let moved = "order of stored properties, enum cases or #if blocks changed"
+        XCTAssertEqual(
+            check(cases, replacing: "    case plain\n    case bold\n", with: "    case bold\n    case plain\n"),
+            refusal("Card", moved))
+        let block = "    #if DEBUG\n    var taps = 0\n    #endif\n"
+        let stored = "    var title = 1\n"
+        XCTAssertEqual(
+            check("struct Card {\n\(block)\(stored)}\n", replacing: block + stored, with: stored + block),
+            refusal("Card", moved))
+    }
+
+    /// Bug: a property's accessors were taken for its body, so one that lost its setter, or whose getter began to
+    /// throw, was loaded although its signature had changed.
+    func testAccessorsArePartOfThePropertysSignature() {
+        let get = "{ get { taps } }"
+        let set = "{ get { taps } set { taps = newValue } }"
+        let throwing = "{ get throws { taps } }"
+        func card(_ accessors: String) -> String {
+            "struct Card {\n    var taps = 0\n    var total: Int \(accessors)\n}\n"
+        }
+        for (before, after) in [(get, set), (set, get), (get, throwing), ("{ taps }", set), (throwing, "{ taps }")] {
+            XCTAssertEqual(
+                check(card(before), replacing: before, with: after), refusal("Card.total", "signature changed"),
+                "\(before) to \(after)")
+        }
+        XCTAssertEqual(
+            check(card(get), replacing: get, with: "{ taps + 1 }"),
+            .allowed([ChangedMember(typeKey: "struct Card", memberKey: "var total")]))
+    }
 }
