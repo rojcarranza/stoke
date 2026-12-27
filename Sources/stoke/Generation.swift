@@ -26,14 +26,12 @@ struct GenerationBuilder {
 
     /// The command that compiles every file of the app, as the hot build did, and keeps nothing.
     ///
-    /// The compiler reads the files from the overlay, but `swiftc` itself stops at an input that is no longer on disk.
-    /// Such a file is passed on to the compiler, which compiles it all the same.
+    /// The compiler reads the files from the overlay, so one that is no longer on disk is compiled all the same.
     func wholeAppArguments(overlay: String) -> [String] {
-        let files = compile.sources.filter { $0.hasSuffix(".swift") }
-        return compile.arguments + [
+        compile.arguments + [
             "-emit-sil", "-whole-module-optimization", "-module-name", context.settings.module, "-module-cache-path",
             context.paths.moduleCache, "-vfsoverlay", overlay, "-o", "/dev/null",
-        ] + files.flatMap { FileManager.default.fileExists(atPath: $0) ? [$0] : ["-Xfrontend", $0] }
+        ] + compile.sources.filter { $0.hasSuffix(".swift") }
     }
 
     /// Begins to compile the app with `edited`, the text of each file that is not as built. The overlay puts every
