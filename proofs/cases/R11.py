@@ -7,7 +7,8 @@ The words of a case, which proofs/cases/R11.lean reads too:
   relaunch         `stoke relaunch`
   edit             an edit, with `stoke wait`
   end-app, end-stoke  the app or the watcher is killed
-A build ends as hotapp.py's BUILDS say, or it works and the app is `refused` by the simulator or `crashes` as it starts.
+A build ends as hotapp.py's BUILDS say, or it works and the app is `uninstalled` or `refused` by the simulator, or
+`crashes` as it starts.
 The build numbered n is the nth that a case begins, and its source has a `Style` of n values.
 """
 
@@ -34,7 +35,7 @@ class Case:
         self.builds += 1
         self.hot.unlock()
         self.hot.write("Style.swift", style(self.builds))
-        if build in ["refused", "crashes"]:
+        if build in ["uninstalled", "refused", "crashes"]:
             self.hot.next_launch(build)
         else:
             self.hot.next_build(build)
@@ -71,8 +72,9 @@ class Case:
         with open(path, "w") as file:
             json.dump({**state, "generation": 49}, file)
         watching = self.hot.count("watching")
-        subprocess.Popen(
-            [STOKE, "watch-session", "--from-disk", "--settings", self.hot.path(".stoke.json")],
+        # Not a child of this process: an ended child that nobody waited for still has its number.
+        subprocess.run(
+            ["sh", "-c", '"$@" &', "sh", STOKE, "watch-session", "--from-disk", "--settings", self.hot.path(".stoke.json")],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
             env={**os.environ, "DEVELOPER_DIR": self.hot.xcode.developer})
         self.hot.until("the watcher", lambda: self.hot.count("watching") > watching)
@@ -81,7 +83,10 @@ class Case:
         self.nears_the_limit()
         self.begins(build)
         ended = self.hot.count("rebuild-failed") + self.hot.count("watching")
+        runs = self.hot.app
         digest = self.save()
+        if runs:
+            self.hot.until("the app to load the edit", lambda: self.edited_for(digest))
         self.hot.until("the rebuild to end", lambda: not self.hot.watcher or (
             self.hot.count("rebuild-failed") + self.hot.count("watching") > ended))
         # A watcher that gives up says so before it ends, so only its answer to one more save tells that it goes on.
@@ -128,6 +133,6 @@ def answer(numbered):
 with ScratchFolder() as folder:
     os.makedirs(f"{folder}/xcode")
     xcode = Xcode(f"{folder}/xcode")
-    with ThreadPoolExecutor(max_workers=12) as pool:
+    with ThreadPoolExecutor(max_workers=min(12, 2 * os.cpu_count())) as pool:
         for said in pool.map(answer, enumerate(sys.stdin.read().splitlines())):
             print(said, flush=True)

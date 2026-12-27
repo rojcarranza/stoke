@@ -1,22 +1,26 @@
 ------------------------------- MODULE Failed -------------------------------
 \* What a compile error and a failed load do, from docs/PRD.md sections 4 and 6.1 and docs/ARCHITECTURE.md sections 4,
 \* 7 and 8. The actors and their steps are those of Wait.tla. This module only watches them: it keeps what became of
-\* the version the watcher took last, and the last code that loaded whole.
+\* the version the watcher took last, the last code that loaded whole, and whether each failure left the app running.
+\*
+\* Wait.tla takes from dlopen that a bundle loads whole or not at all. R4.broken.cfg shows what depends on that, and
+\* R4.py tries it on a bundle that lacks a symbol. A disk that refuses a write is not here.
 EXTENDS Wait
 
 VARIABLES
   last,  \* the version the watcher took last since the app reported ready: its text, its generation and its fate
   good,  \* the code of the last bundle that loaded whole since the launch, or of the build before any did
-  saw    \* `last`, `good` and whether the app runs the session's build, at the moment `wait` read the log
+  saw,   \* `last`, `good` and whether the app runs the session's build, at the moment `wait` read the log
+  spared \* whether every failure so far was noted down and left the app running
 
-watched == <<vars, last, good, saw>>
+watched == <<vars, last, good, saw, spared>>
 
 None == [text |-> 3, gen |-> 0, fate |-> "none"]
 Fated(fate) == [last EXCEPT !.fate = fate]
 
 InitFailed ==
   /\ Init /\ last = None /\ good = 0
-  /\ saw = [last |-> None, good |-> 0, sessions |-> TRUE]
+  /\ saw = [last |-> None, good |-> 0, sessions |-> TRUE] /\ spared = TRUE
 
 \* A fate is known once its author wrote it down: the compiler and the linker as they fail, the loader two frames after
 \* it tried. The loader's word counts for the version it names, and for `last` only when that is the one.
@@ -46,11 +50,23 @@ SawNow ==
         sessions |-> LET ready == Last(log, IsReady) IN ready > 0 /\ log[ready].text = look.built]
   ELSE saw
 
-NextFailed == Next /\ last' = LastNow /\ good' = GoodNow /\ saw' = SawNow
+\* The watcher gives a compile up when it goes on to the next version without a bundle, and the loader takes bundles when
+\* they go while no launch is under way. A failure is noted down in the log, or in what the loader still has to write.
+GivesUp == watcher.step = "compile" /\ watcher'.step = "idle" /\ drop' = drop
+Takes == drop # <<>> /\ drop' = <<>> /\ watcher' = watcher /\ command' = command
+SparedNow ==
+  /\ spared
+  /\ GivesUp =>
+       /\ log' # log /\ log'[Len(log')].event \in {"failed", "rebuild"}
+       /\ log'[Len(log')].text = watcher.text /\ log'[Len(log')].gen = watcher.gen + 1
+  /\ Takes => Len(told') = Len(drop) /\ \A i \in 1..Len(drop) : told'[i].gen = drop[i].gen
+  /\ GivesUp \/ Takes => app'.up = app.up /\ app'.n = app.n
+
+NextFailed == Next /\ last' = LastNow /\ good' = GoodNow /\ saw' = SawNow /\ spared' = SparedNow
 
 SpecFailed == InitFailed /\ [][NextFailed]_watched
 
-SeenFailed == IF look.step \in {"file", "app", "done"} THEN <<Seen, saw>> ELSE <<vars, last, good>>
+SeenFailed == IF look.step \in {"file", "app", "done"} THEN <<Seen, saw, spared>> ELSE <<vars, last, good, spared>>
 
 \* The broken setup: the loader binds a bundle's symbols only when they are used, so a bundle that lacks one takes
 \* effect all the same, and still counts as failed.
@@ -64,10 +80,12 @@ LoadsLazily ==
   /\ UNCHANGED <<disk, saves, rebuilds, touched, state, folder, log, watcher, command, commands, look>>
 
 ----------------------------------------------------------------------------
-\* R4: the app always runs the last good code, whatever failed since. `wait` answers 1, "failed", for this version of
-\* the file exactly when it does not compile, and 2, "rebuild", once it compiled and its bundle did not link or load.
-\* Another rule comes first: an app of another build than the session's is stale, exit 3.
+\* R4: a failure leaves the app running and is noted down, and the app always runs the last good code, whatever failed
+\* since. `wait` answers 1, "failed", for this version of the file exactly when it does not compile, and 2, "rebuild",
+\* once it compiled and its bundle did not link or load. Another rule comes first: an app of another build than the
+\* session's is stale, exit 3.
 R4 ==
+  /\ spared
   /\ app.up => app.code = good
   /\ look.step = "done" =>
        LET mine == saw.last.text = look.text

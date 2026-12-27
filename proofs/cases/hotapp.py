@@ -1,10 +1,11 @@
-"""Runs every command of the shipped stoke, its watcher and its fresh rebuild on a small Mac program, without a simulator.
+"""Runs `start`, `relaunch`, `wait`, the watcher and the fresh rebuild of the shipped stoke on a small Mac program, without
+a simulator.
 
 stoke, swiftc and the linker are the real ones. Three things are stand-ins, since they need a simulator:
   xcodebuild  compiles the files on disk with swiftc and writes them where Xcode does, or stops as a case asks
   simctl      starts the program on this Mac
-  the loader  is part of the program. It opens each bundle with dlopen as Sources/stoke/Loader/StokeLoader.m does, and
-              writes the same events
+  the loader  is part of the program. The function that opens a bundle and words its event is stoke's own, cut from
+              Sources/stoke/Loader/StokeLoader.m. The rest of that file draws on the simulator's screen
 The program says what it runs, on request and after each load, so a replay reads the code from the app itself.
 """
 
@@ -21,11 +22,12 @@ import time
 
 STOKE = os.environ["STOKE"]
 NAME = "Replay"
-# What xcodebuild does: the first four are builds that fail, the next three end stoke itself while the build runs.
+# What xcodebuild does: the first five are builds that fail, the next three end stoke itself while the build runs.
 BUILDS = [
     "compile",  # a file does not compile, so nothing is written
     "link",  # the new Swift module is there and the executable is gone
     "script",  # the whole build is there, and a script that runs after the link fails
+    "unrecorded",  # xcodebuild works, and stoke fails after it replaced the compile command and the copies as built
     "unrestored",  # as link, and the files of the last build cannot be put back
     "killed-early", "killed-half", "killed-late",  # before, halfway and after what the build writes
     "works",
@@ -49,19 +51,11 @@ func runs() -> [String: Any] {
 }
 
 func load(_ generation: Int) {
-    let bundle = "\\(session)/drop/gen-\\(generation)"
-    let sidecar = FileManager.default.contents(atPath: bundle + ".json")!
-    var event = try! JSONSerialization.jsonObject(with: sidecar) as! [String: Any]
-    event["generation"] = generation
-    if dlopen(bundle + ".bundle", RTLD_NOW | RTLD_LOCAL) == nil {
-        event["event"] = "rebuild"
-        event["reason"] = "load failed: " + String(cString: dlerror()).replacingOccurrences(of: "\\n", with: " ")
-    } else {
-        event["event"] = "reloaded"
-        event["ms"] = 1
-        event["runs"] = runs()
-    }
-    write(event)
+    let loader = NSClassFromString("ReplayLoader") as AnyObject
+    let answer = loader.perform(
+        NSSelectorFromString("load:from:"), with: NSNumber(value: generation),
+        with: "\\(session)/drop/gen-\\(generation).bundle")
+    write((answer!.takeUnretainedValue() as! [String: Any]).merging(["runs": runs()]) { $1 })
 }
 
 @main struct Replay {
@@ -86,6 +80,20 @@ func load(_ generation: Int) {
         }
     }
 }
+"""
+
+LOADER = """#import <Foundation/Foundation.h>
+#import <dlfcn.h>
+static double StokeNow(void) { return NSDate.date.timeIntervalSince1970; }
+static NSInteger goodGeneration;
+%s
+@interface ReplayLoader : NSObject
+@end
+@implementation ReplayLoader
++ (NSDictionary *)load:(NSNumber *)generation from:(NSString *)path {
+    return StokeLoadGeneration(generation.integerValue, path);
+}
+@end
 """
 
 # What an edit is compiled against shows in the edit itself: the build numbered n has a Style of n values, and the
@@ -132,6 +140,14 @@ class Xcode:
         self.developer = f"{folder}/Xcode.app/Contents/Developer"
         os.makedirs(f"{self.developer}/usr/bin")
         os.makedirs(f"{folder}/built")
+        with open("Sources/stoke/Loader/StokeLoader.m") as file:
+            loader = file.read()
+        begin = loader.index("static NSMutableDictionary *StokeLoadGeneration(")
+        with open(f"{folder}/loader.m", "w") as file:
+            file.write(LOADER % loader[begin:loader.index("\n}\n", begin) + 3])
+        self.target = f"{os.uname().machine}-apple-macosx14.0"
+        run("xcrun", "clang", "-c", "-fobjc-arc", "-target", self.target, "-isysroot", self.sdk, f"{folder}/loader.m",
+            "-o", f"{folder}/loader.o")
         for part, skipped in [("..", "Developer"), (".", "usr"), ("usr", "bin")]:
             for name in os.listdir(f"{real}/{part}"):
                 if name != skipped:
@@ -143,15 +159,15 @@ class Xcode:
         with open(f"{folder}/xcode.json", "w") as file:
             json.dump({
                 "swiftc": self.swiftc, "edits": self.fast_swiftc() if fast_compile else self.swiftc,
-                "flags": ["-target", f"{os.uname().machine}-apple-macosx14.0", "-sdk", self.sdk],
+                "flags": ["-target", self.target, "-sdk", self.sdk],
             }, file)
 
     def fast_swiftc(self):
         """A compiler for edits whose text does not matter: it answers each one with the same object file."""
         with open(f"{self.folder}/edit.swift", "w") as file:
             file.write("public func edited() {}\n")
-        run(self.swiftc, "-sdk", self.sdk, "-target", f"{os.uname().machine}-apple-macosx14.0", "-parse-as-library",
-            "-module-name", "Edited", "-emit-object", f"{self.folder}/edit.swift", "-o", f"{self.folder}/edit.o")
+        run(self.swiftc, "-sdk", self.sdk, "-target", self.target, "-parse-as-library", "-module-name", "Edited",
+            "-emit-object", f"{self.folder}/edit.swift", "-o", f"{self.folder}/edit.o")
         path = f"{self.folder}/swiftc"
         with open(path, "w") as file:
             # The object file is stoke's last argument.
@@ -203,8 +219,9 @@ class HotApp:
         self.write("next-build", ends)
 
     def next_launch(self, ends):
-        """`refused`: simctl does not start the app. `crashes`: the app ends as it starts."""
-        assert ends in ["refused", "crashes"], ends
+        """`uninstalled`: simctl does not install the app. `refused`: it does not start it. `crashes`: the app ends as it
+        starts."""
+        assert ends in ["uninstalled", "refused", "crashes"], ends
         self.write("next-launch", ends)
 
     def events(self):
@@ -269,11 +286,13 @@ class HotApp:
             os.chflags(f"{self.root}/built/{name}", 0)
 
 
-def asked_for(folder, name):
-    """The word a case left for a stand-in, which holds for one run."""
+def asked_for(folder, name, only=""):
+    """The word a case left for a stand-in, which holds for one run. With `only`, any other word stays."""
     try:
         with open(f"{folder}/{name}") as file:
             word = file.read()
+        if only and word != only:
+            return ""
         os.remove(f"{folder}/{name}")
         return word
     except FileNotFoundError:
@@ -297,7 +316,7 @@ def compiled(shared, folder, xcode):
         run(xcode["swiftc"], *xcode["flags"], "-parse-as-library", "-module-name", NAME, "-Xfrontend",
             "-enable-implicit-dynamic", "-Xfrontend", "-enable-private-imports", "-Xlinker", "-export_dynamic",
             "-emit-module", "-emit-module-path", f"{partial}/{NAME}.swiftmodule", "-emit-executable",
-            *swift_files(folder), "-o", f"{partial}/{NAME}.app/{NAME}")
+            *swift_files(folder), f"{shared}/loader.o", "-o", f"{partial}/{NAME}.app/{NAME}")
         with open(f"{partial}/{NAME}.app/Info.plist", "w") as file:
             file.write(f'<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>{NAME}</string>'
                        f"<key>CFBundleExecutable</key><string>{NAME}</string></dict></plist>\n")
@@ -349,6 +368,8 @@ def xcodebuild(shared, real, words):
         print("error: the app does not link")
         sys.exit(65)
     shutil.copytree(f"{build}/{NAME}.app", app)
+    if ends == "unrecorded":
+        os.mkdir(f"{app}/stoke-source-id")  # where stoke writes a file, once it has recorded the rest
     if ends == "killed-late":
         stop_stoke()
     if ends == "script":
@@ -361,6 +382,9 @@ def xcodebuild(shared, real, words):
 def simctl(shared, real, words):
     if words[0] == "install":
         folder, app = words[1:3]
+        if asked_for(folder, "next-launch", only="uninstalled"):
+            print("the simulator does not install the app")
+            sys.exit(1)
         shutil.rmtree(f"{folder}/installed", ignore_errors=True)
         shutil.copytree(app, f"{folder}/installed/{NAME}.app")
     if words[0] == "launch":

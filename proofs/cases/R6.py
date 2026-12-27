@@ -81,6 +81,7 @@ def a_failed_rebuild_is_tried_again(loads):
     loads.launched()
     loads.load(3)
     loads.then()
+    loads.hot.until("load 3", lambda: loads.hot.count("reloaded") == 54)
 
 
 def a_relaunch_begins_the_count_again(loads):

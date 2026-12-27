@@ -5,11 +5,13 @@ import Rules.R11
 /-- What happens from the build's first write on, for each way a build ends. -/
 def builds : List (String × List Event) := [
   ("works", [.writes, .works, .savesState, .dropsCopy, .launches]),
+  ("uninstalled", [.writes, .works, .savesState, .dropsCopy, .launchFails]),
   ("refused", [.writes, .works, .savesState, .dropsCopy, .launchFails]),
   ("crashes", [.writes, .works, .savesState, .dropsCopy, .appEnds, .launchFails]),
   ("compile", [.fails, .restored]),
   ("link", [.writes, .fails, .restored]),
   ("script", [.writes, .fails, .restored]),
+  ("unrecorded", [.writes, .fails, .restored]),
   ("unrestored", [.writes, .fails, .restores, .stokeEnds]),
   ("killed-early", [.stokeEnds]),
   ("killed-half", [.writes, .stokeEnds]),
