@@ -83,10 +83,10 @@ class Session:
                 raise SystemExit(f"waited {seconds} s for {what}")
             time.sleep(0.05)
 
-    def wait(self, path, timeout=120):
+    def wait(self, path, timeout=120, options=()):
         """What `stoke wait` answers: its exit code and what it prints."""
         done = subprocess.run(
-            [STOKE, "wait", path, "--timeout", str(timeout), "--settings", self.settings],
+            [STOKE, "wait", path, *options, "--timeout", str(timeout), "--settings", self.settings],
             capture_output=True, text=True, env=self.environment)
         return done.returncode, done.stdout + done.stderr
 

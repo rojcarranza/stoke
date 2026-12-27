@@ -496,15 +496,19 @@ sequenceDiagram
     Loader->>Loader: wait two frames, and for the accessibility bundles after a launch
     Loader->>Loader: walk the windows' accessibility elements
     Loader->>CLI: tree.json, then a tree event
+    CLI->>CLI: ask again when a bundle in drop/ had no answer before that event
     CLI->>CLI: print one line per element, or one JSON line per fault
 ```
 
 **Reading the screen.**
 The loader walks every window of the active scene, the pill's left out, as assistive technology would: hidden views, hidden elements and what lies under a modal view are skipped, and so are elements wholly off the screen.
+A view with an alpha under 0.01 counts as hidden, and a hidden modal view covers nothing.
+Each window is read by itself, so a modal view covers nothing in the windows below its own.
 Turning accessibility on makes the simulator load its accessibility bundles over the next seconds, and until then a UIKit control such as a stepper has no elements.
 A read waits for them, until UIKit's bundle has loaded and a second has passed with no further one.
 Where no bundle carries that name, it waits five seconds from the switch.
-The CLI gives a read 30 s before it reports that the loader did not answer.
+The app has no screen between the two steps of a load (section 4), so a read that the loader answered while it had a bundle to load does not count, and the CLI asks again.
+The CLI gives a read 30 s in all before it reports that the loader did not answer.
 Built: the first read right after a launch answered in about 1.5 to 3 s, longer on a busy computer, and later ones in under 0.3 s.
 
 **Tree lines.**
@@ -527,9 +531,9 @@ A control is a button, link, switch, text field, search field, slider or adjusta
 
 | `check` | Reported when | Left out |
 | --- | --- | --- |
-| `small-tap-target` | the width or height of a control's accessibility frame is under 44 pt | controls in a navigation bar, tab bar or toolbar: the system draws a 44 pt button around a smaller element |
-| `unlabeled-control` | a control's label is empty | nothing |
-| `overlapping-controls` | two controls share more than half a point each way | two controls in bars, which the system lays out, and a bar's control over content that scrolls under it |
+| `small-tap-target` | the width or height of a control's accessibility frame is under 44 pt, to the tenth of a point that the line prints | controls in a navigation bar, tab bar or toolbar: the system draws a 44 pt button around a smaller element |
+| `unlabeled-control` | a control's label is empty or only spaces | nothing |
+| `overlapping-controls` | two controls share more than half a point each way | two controls in bars, which the system lays out, and a bar's control over content that scrolls under it, a text view included |
 
 ```json
 {"check":"small-tap-target","element":{"frame":{"height":18,"width":18,"x":192,"y":471},"identifier":"settings","label":"Settings","role":"button"},"note":"The accessibility frame is under 44 pt. A SwiftUI control may take taps over a larger area, so confirm with Apple's hit-region audit (performAccessibilityAudit(for: .hitRegion)) before changing code."}
@@ -633,9 +637,6 @@ Apps never copy them.
   - unless a fresh rebuild is under way, `wait` then answers at once, with 1 or 2 when that is the file's answer and 3 otherwise
 
   The proof is about the spec, not the Swift code: the unit tests run the code on a table of cases that `proofs/cases/wait-answers.lean` prints from the spec, `docs/proofs/wait-answers.txt`.
-- A written spec of the watcher's lock, `docs/proofs/WatcherLock.lean`, in Lean 4.
-  It proves two rules for any number of watchers and commands, in any order of their steps: a command never names a past watcher, and only another watcher makes a starting one fail.
-  This proof is about the spec too: the unit tests run the code in the two orders that broke the rules.
 - A written spec of the build kept while `start` or a fresh rebuild builds (section 7), `docs/proofs/KeptBuild.lean`, in Lean 4.
   It proves two rules for any number of rebuilds, starts and failures, wherever stoke ends: an edit is compiled only against the build the running app was made from, and `relaunch` never installs a build other than the one the session describes.
   This proof is about the spec too: `KeptBuildTests` stops the Swift code at every step.
@@ -645,7 +646,7 @@ Apps never copy them.
   For R4, R6 and R11 that is `start`, `relaunch`, `wait`, the watcher and the fresh rebuild, with the real compiler and linker (`proofs/cases/hotapp.py`).
   Stand-ins take the place of `xcodebuild`, of `simctl` and of the simulator's app, which is a small Mac program here.
   It opens each bundle with the loader's own function, cut from `StokeLoader.m`; the rest of the loader, such as the two frames before a load, runs only in the end-to-end tests.
-  For R3, R9 and R10 small scripts take the place of Xcode and the simulator (`proofs/cases/developer.py`): they build, install and launch, and fail when told to.
+  For R3, R7, R9 and R10 small scripts take the place of Xcode and the simulator (`proofs/cases/developer.py`): they build, install and launch, and fail when told to.
   - R1: `proofs/tla/Wait.tla` is a written spec of a person who saves a file, the watcher, the loader, the app, `start`, `relaunch` and `wait`, each acting at any moment.
     TLC tries every order of up to three saves, one fresh rebuild and one `start` or `relaunch`, with the app, the watcher, a compile, a load, a build and a launch failing anywhere.
     `proofs/cases/R1.py` replays the orders that broke a weakened spec on `stoke`, with a small Mac program as the app, and plays the loader itself.
@@ -670,14 +671,26 @@ Apps never copy them.
     The rebuild follows the 50th load, and each later one while a rebuild fails, before the watcher takes another save.
     `proofs/cases/R6.py` loads 50 edits and more: the rebuild fails and then works, `relaunch` begins the count again, the simulator refuses the new app, and the app ended before the 50th load.
     Every edit there gets the same object file in place of the compiler's, since only the number of loads counts.
+  - R7: `proofs/Rules/R7.lean` proves the rule for a written spec of the watcher's lock, for any number of watchers and commands, whose file calls come in any order and which may end at any of them.
+    `proofs/cases/R7.txt` lists who goes next, and `proofs/cases/steps.c`, loaded into the built `stoke`, stops its watcher, `start`, `stop`, `relaunch` and `wait` before each file call on the two locks.
+    The spec and `stoke` must take each step alike and come to the same end.
+    A command that found a watcher ends there, before it signals it.
+    The kernel is taken at its word that a process that ends drops its locks, and the cases kill one at every step.
+    A watcher of stoke 0.2.1 or older takes no guard, and both halves of the rule fail for it, as the spec shows.
+  - R8: `proofs/Rules/R8.lean` says what a fault is, in the words of section 9, and proves that a spec of the loader's walk and of the three checks finds each one and nothing else, for every screen.
+    `proofs/cases/R8.txt` lists screens and how things stand, and the spec and `stoke wait --check` must answer each one alike.
+    The loader's two files run as they ship, compiled for a small Mac program, `proofs/cases/screen.m`, that shows each screen in the words of UIKit.
+    So the proof takes UIKit at its word: that it has a view's elements ready a second after its accessibility bundles loaded, and that its labels, traits and frames are what a person meets.
+    An element that two views hold is not in the spec: the loader reads it once.
+    Nor is the order of the lines.
   - R9 and R10: `proofs/Rules/R9.lean` and `proofs/Rules/R10.lean` prove them for the spec of `wait` above, for every event log.
     `proofs/cases/R9.txt` and `R10.txt` list logs with what `wait` finds beside them, and the spec and `stoke wait` must answer each one alike.
     The script writes most of these logs itself.
     In the others stoke's own watcher loads or refuses an edit, or its fresh rebuild fails, and the log it writes must be the one in the list.
     That rebuild fails while it copies the kept build, builds, puts the kept build back, installs or launches, or because the watcher is killed, and once the next load tries it again.
-    R10 is about waiting for the answer: after an exit 0, `wait --check` also waits up to 30 s for the screen's tree, which no proof covers.
-- `scripts/check-wait-proof.sh` checks the two proofs in `docs/proofs`, the two rules proved in `Wait.lean` itself and the table.
-  Run it after a change to `WaitDecision.swift`, `WatcherLock.swift`, `KeptBuild.swift`, `docs/proofs` or `proofs/Rules/Wait.lean`.
+    R10 is about waiting for the answer: after an exit 0, `wait --check` also waits up to 30 s for the screen's tree, which that proof leaves out.
+- `scripts/check-wait-proof.sh` checks the proof in `docs/proofs`, the two rules proved in `Wait.lean` itself and the table.
+  Run it after a change to `WaitDecision.swift`, `KeptBuild.swift`, `docs/proofs` or `proofs/Rules/Wait.lean`.
 - A build check, `scripts/check-normal-builds.sh`: normal Debug and Release builds of the test app carry none of the hot flags, the loader or the hook.
 - The screen tree end to end (`Tests/E2E/ScreenTreeTests.swift`), on the screens in `TestApp/StokeTestApp/LayoutScreens.swift`:
   - the tree lists the screen without the pill
@@ -715,20 +728,16 @@ A change to that code waits for the rule's proof, until a piece in the [build pl
 
 Where each rule comes from: R1 PRD goal 3 and section 8 here; R2 PRD section 4; R3 PRD section 6.1 and section 8 here; R4 PRD sections 4 and 6.1; R5 section 4 here; R6 PRD section 6.1 and section 7 here; R7 section 8 here; R8 PRD section 6.2 and section 9 here; R9 PRD section 6.1 and section 8 here; R10 section 11 here; R11 PRD section 6.1 and section 7 here.
 
-R1 to R4, R6 and R9 to R11 are proved in [`proofs/`](../proofs) ([section 11](#11-testing)).
+R1 to R4 and R6 to R11 are proved in [`proofs/`](../proofs) ([section 11](#11-testing)).
 
 Three cases are outside these proofs, and there `stoke` does not keep the rules yet:
 
-- A second simulator (R1, R3, R4, R9, R10, R11): a `start` on another simulator leaves the first app running.
-  That app loads the edits compiled for the new build too, and `wait` takes whichever app answers first.
+- A second simulator (R1, R3, R4, R8 to R11): a `start` on another simulator leaves the first app running.
+  That app loads the edits compiled for the new build too, and `wait` takes whichever app answers first, also when it asks for the screen.
 - A watcher that begins late (R11): when a `start` is stopped before its watcher holds the lock, the next `start` does not see that watcher.
   If it begins during the next build, or after that build was stopped halfway, it compiles edits against what the build folder holds then.
 - A disk that refuses a write (R4, R6): when the pill's file cannot be written after a compile error, `wait` answers 2 instead of 1.
   When `state.json` cannot be written at the 50th load, the rebuild waits for the next load.
-
-A Lean spec in `docs/proofs/` already proves one of the other rules, and `scripts/check-wait-proof.sh` checks it ([section 11](#11-testing)):
-[`proofs/WatcherLock.lean`](proofs/WatcherLock.lean) proves R7 for a spec of the watcher's lock.
-`sh scripts/proofs.sh` does not run it, so R7 still waits for its proof.
 
 ## 12. What stoke relies on, and what breaks
 

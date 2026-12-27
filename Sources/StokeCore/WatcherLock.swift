@@ -6,7 +6,7 @@ import Foundation
 /// That lock alone does not say whose number the file holds: between taking it and writing, a watcher leaves a past
 /// watcher's number there, which may be another program's by now. A reader, which tests the lock by taking it, would
 /// also refuse a watcher that starts at that moment. So a watcher's start and a reader's look each hold a second
-/// lock, on `watcher.lock.guard`, from beginning to end. `docs/proofs/WatcherLock.lean` states both rules.
+/// lock, on `watcher.lock.guard`, from beginning to end. `proofs/Rules/R7.lean` proves both rules.
 public enum WatcherLock {
     /// Takes the lock for the calling process until it exits. The descriptor closes on exec, so the compilers and
     /// builds the watcher starts never hold the lock after it ends.

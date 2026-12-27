@@ -1,0 +1,150 @@
+past stop1 stop1 stop1 stop1
+missing stop1 stop1 stop1 stop1
+empty stop1 stop1 stop1 stop1
+past w1 w1 w1 w1 w1 stop1 stop1 stop1 stop1
+past stop1 w1 stop1 stop1 stop1 w1 w1 w1 w1 w1
+past stop1 stop1 w1 stop1 stop1 w1 w1 w1 w1 w1
+past stop1 stop1 stop1 w1 stop1 w1 w1 w1 w1 w1
+past start1 start1 start1 start1
+missing start1 start1 start1 start1
+empty start1 start1 start1 start1
+past w1 w1 w1 w1 w1 start1 start1 start1 start1
+past start1 w1 start1 start1 start1 w1 w1 w1 w1 w1
+past start1 start1 w1 start1 start1 w1 w1 w1 w1 w1
+past start1 start1 start1 w1 start1 w1 w1 w1 w1 w1
+past relaunch1 relaunch1 relaunch1 relaunch1
+missing relaunch1 relaunch1 relaunch1 relaunch1
+empty relaunch1 relaunch1 relaunch1 relaunch1
+past w1 w1 w1 w1 w1 relaunch1 relaunch1 relaunch1 relaunch1
+past relaunch1 w1 relaunch1 relaunch1 relaunch1 w1 w1 w1 w1 w1
+past relaunch1 relaunch1 w1 relaunch1 relaunch1 w1 w1 w1 w1 w1
+past relaunch1 relaunch1 relaunch1 w1 relaunch1 w1 w1 w1 w1 w1
+past wait1 wait1 wait1 wait1
+missing wait1 wait1 wait1 wait1
+empty wait1 wait1 wait1 wait1
+past w1 w1 w1 w1 w1 wait1 wait1 wait1 wait1
+past wait1 w1 wait1 wait1 wait1 w1 w1 w1 w1 w1
+past wait1 wait1 w1 wait1 wait1 w1 w1 w1 w1 w1
+past wait1 wait1 wait1 w1 wait1 w1 w1 w1 w1 w1
+past half1 half1 half1 half1
+missing half1 half1 half1 half1
+empty half1 half1 half1 half1
+past w1 w1 w1 w1 w1 half1 half1 half1 half1
+past half1 w1 half1 half1 half1 w1 w1 w1 w1 w1
+past half1 half1 w1 half1 half1 w1 w1 w1 w1 w1
+past half1 half1 half1 w1 half1 w1 w1 w1 w1 w1
+past w1 stop1 w1 w1 w1 w1 stop1 stop1 stop1 stop1
+past w1 w1 stop1 w1 w1 w1 stop1 stop1 stop1 stop1
+past w1 w1 w1 stop1 w1 w1 stop1 stop1 stop1 stop1
+past w1 w1 w1 w1 stop1 w1 stop1 stop1 stop1 stop1
+missing w1 stop1 w1 w1 w1 w1 stop1 stop1 stop1 stop1
+missing w1 w1 stop1 w1 w1 w1 stop1 stop1 stop1 stop1
+missing w1 w1 w1 stop1 w1 w1 stop1 stop1 stop1 stop1
+missing w1 w1 w1 w1 stop1 w1 stop1 stop1 stop1 stop1
+past w1 wait1 w1 w1 w1 w1 wait1 wait1 wait1 wait1
+past w1 w1 wait1 w1 w1 w1 wait1 wait1 wait1 wait1
+past w1 w1 w1 wait1 w1 w1 wait1 wait1 wait1 wait1
+past w1 w1 w1 w1 wait1 w1 wait1 wait1 wait1 wait1
+missing w1 wait1 w1 w1 w1 w1 wait1 wait1 wait1 wait1
+missing w1 w1 wait1 w1 w1 w1 wait1 wait1 wait1 wait1
+missing w1 w1 w1 wait1 w1 w1 wait1 wait1 wait1 wait1
+missing w1 w1 w1 w1 wait1 w1 wait1 wait1 wait1 wait1
+past w1 w1! stop1 stop1 stop1 stop1 w2 w2 w2 w2 w2 wait1 wait1 wait1 wait1
+empty w1 w1! stop1 stop1 stop1 stop1 w2 w2 w2 w2 w2 wait1 wait1 wait1 wait1
+past w1 w1 w1! stop1 stop1 stop1 stop1 w2 w2 w2 w2 w2 wait1 wait1 wait1 wait1
+empty w1 w1 w1! stop1 stop1 stop1 stop1 w2 w2 w2 w2 w2 wait1 wait1 wait1 wait1
+past w1 w1 w1 w1! stop1 stop1 stop1 stop1 w2 w2 w2 w2 w2 wait1 wait1 wait1 wait1
+empty w1 w1 w1 w1! stop1 stop1 stop1 stop1 w2 w2 w2 w2 w2 wait1 wait1 wait1 wait1
+past w1 w1 w1 w1 w1! stop1 stop1 stop1 stop1 w2 w2 w2 w2 w2 wait1 wait1 wait1 wait1
+empty w1 w1 w1 w1 w1! stop1 stop1 stop1 stop1 w2 w2 w2 w2 w2 wait1 wait1 wait1 wait1
+past w1 w1 w1 w1 w1 w1! stop1 stop1 stop1 stop1 w2 w2 w2 w2 w2 wait1 wait1 wait1 wait1
+past w1 w1 w1 w1 w1 w1! w2 w2 w2! stop1 stop1 stop1 stop1 w3 w3 w3 w3 w3 stop2 stop2 stop2 stop2
+past w1 w1 w1 w1 w1 w1! w2 w2 w2 w2! stop1 stop1 stop1 stop1 w3 w3 w3 w3 w3 stop2 stop2 stop2 stop2
+past w1 w1 w1 w1 w1 w1! w2 w2 w2 w2 w2! stop1 stop1 stop1 stop1 w3 w3 w3 w3 w3 stop2 stop2 stop2 stop2
+past stop1 stop1! w1 w1 w1 w1 w1 wait1 wait1 wait1 wait1
+past w1 w1 w1 w1 w1 stop1 stop1! w2 w2 w2 w2 wait1 wait1 wait1 wait1
+past stop1 stop1 stop1! w1 w1 w1 w1 w1 wait1 wait1 wait1 wait1
+past w1 w1 w1 w1 w1 stop1 stop1 stop1! w2 w2 w2 w2 wait1 wait1 wait1 wait1
+past stop1 stop1 stop1 stop1! w1 w1 w1 w1 w1 wait1 wait1 wait1 wait1
+past w1 w1 w1 w1 w1 stop1 stop1 stop1 stop1! w2 w2 w2 w2 wait1 wait1 wait1 wait1
+past w1 w2 w1 w1 w1 w1 w2 w2 w2 w2 stop1 stop1 stop1 stop1
+past w1 w1 w2 w1 w1 w1 w2 w2 w2 w2 stop1 stop1 stop1 stop1
+past w1 w1 w1 w2 w1 w1 w2 w2 w2 w2 stop1 stop1 stop1 stop1
+past w1 w1 w1 w1 w2 w1 w2 w2 w2 w2 stop1 stop1 stop1 stop1
+past w1 w1 w1 w1 w1 w2 w2 w2 w1! w2 w2 w3 w3 w3 w3 w3 stop1 stop1 stop1 stop1
+past stop1 wait1 stop1 stop1 stop1 wait1 wait1 wait1 wait1
+past w1 w1 w1 w1 w1 stop1 wait1 stop1 stop1 stop1 wait1 wait1 wait1 wait1
+past stop1 stop1 wait1 stop1 stop1 wait1 wait1 wait1 wait1
+past w1 w1 w1 w1 w1 stop1 stop1 wait1 stop1 stop1 wait1 wait1 wait1 wait1
+past stop1 stop1 stop1 wait1 stop1 wait1 wait1 wait1 wait1
+past w1 w1 w1 w1 w1 stop1 stop1 stop1 wait1 stop1 wait1 wait1 wait1 wait1
+past w1 w1 w1 w1 w1 w1+ w1! stop1 stop1 stop1 stop1 w2 w2 w2 w2 w2
+past w1 w1 w1 w1 w1 w1+ stop1 stop1 stop1 stop1
+past w1 w1 w1 w1 w1 w1+ w1! wait1 wait1 wait1 wait1 w2 w2 w2 w2 w2
+past w1 w1 w1 w1 w1 w1+ wait1 wait1 wait1 wait1
+past w1 w1 w1 w1 w1 w1+ w1! relaunch1 relaunch1 relaunch1 relaunch1 w2 w2 w2 w2 w2
+past w1 w1 w1 w1 w1 w1+ relaunch1 relaunch1 relaunch1 relaunch1
+past w1 w1 w1 w1 w1 w1+ w1! w2 w2 w2! stop1 stop1 stop1 stop1
+empty stop1 w1 w1 w1 w2! stop1 w2 stop1! relaunch1 w2 relaunch1 relaunch1 w1 w1 w2 w2 relaunch1 w2
+missing w1 w1 wait1 wait1 w3 stop1 w2 w2 w3 w3 w3 w1 stop1 w3 stop1 w1 wait1 w3 w3 wait1 w1
+empty w1 w3 stop1 stop1 w3! stop1 relaunch1 w1 w3 w2 stop1 stop1 w3 stop1 w3 w3 stop1 w2 w2 w2! relaunch1 w3! stop1 relaunch1 w2 relaunch1 w1
+empty stop1 stop1 w1 w2 w1 w1 relaunch1 w1 relaunch1! w2 w2 w3 stop1 stop1 stop1 w3 w1 w3 w2 w2 relaunch1 relaunch1
+empty w1 w3 w2 w2 relaunch1 w2 w2 stop1 w2 stop1 w1 w3 w2 w3 w3 w3 w1 w2 stop1 relaunch1 stop1 w3 w1 w1 w2 w2
+missing stop1 w1 w2 w1 stop1 w2 relaunch1 w3 relaunch1 w1 w1 w2 w2 w2! w2 w2 w3
+empty w3 wait1 wait1 wait1 w2 w1 w2 w2 stop1 w1 w3 wait1 w1 w1 w3! w1
+empty w1 wait1 wait1 w3 wait1 wait1 wait1 w3 w2 w2 stop1 w1 stop1 w3 w2 w3 w2 w2 w1 stop1 w2 stop1 stop1 w2 w1 w1 stop1 w1
+missing w1 w2 w1 w3! w2 w2 w3 relaunch1 relaunch1 w3 w1 w2 w1 w1 w3 w2 w1 w3 stop1 w3 w1 w2 w2 w2
+missing w2 relaunch1 w3 w1 w1! relaunch1 w2 w2 w1 stop1 relaunch1 stop1 w3 w2 w2 w3 w2! w3 w1 stop1 w3 w3! w2 stop1!
+empty w3 w3 w2! stop1 w3 w2 w1 w1 relaunch1! w1 w2 relaunch1 w2 relaunch1 w3 stop1 relaunch1 w1 relaunch1 relaunch1 relaunch1 relaunch1 w1 relaunch1
+empty w1! w3 stop1 wait1! w1 w2 w1 w1 wait1 w1 w1 stop1 w1 w2 w2 stop1 stop1
+past w1 w2 w2 w3 w2! w1 w1 stop1 relaunch1 stop1 w1 relaunch1 w1 w1 w1 stop1 stop1 w2 w1 relaunch1 w3 relaunch1 w1 w2 stop1 w2! stop1 stop1
+past stop1 w3! w3 w1 w2 w3 w1 relaunch1 stop1 w1 w1 w3 w2 w3 w3 w3 stop1 stop1 relaunch1 w1! stop1
+empty w1 relaunch1 stop1 w3 w3 w2 relaunch1 w1 w2 relaunch1 stop1 stop1 stop1 relaunch1 w1 relaunch1 w2 relaunch1 w1 stop1 relaunch1 w3 w1
+past relaunch1 w2 w2 stop1 w3 w1 stop1 stop1 stop1! stop1 relaunch1 stop1 w1 w2 w1 stop1 w1! w2
+past w3 stop1 w1 w3 relaunch1 w3 relaunch1! relaunch1 stop1 w3 w2 w2 w1 w3! w2 stop1 w2 w3
+missing stop1 stop1 w3 relaunch1 stop1 w3 w2 w2 w3 relaunch1 w2 stop1 w1 w2 w1 relaunch1 w1 w2 w3 w1 w3 relaunch1 w1 stop1 w3 w1! w3
+past w2 w3 stop1 stop1 wait1 w2 stop1! stop1 stop1! w1 w1 w1 w3 w3 wait1! w3 w3! wait1 w1! w2 stop1 stop1 stop1 w2
+past w3 w2 w3 stop1 wait1 w2 w2 w1 stop1 w3 stop1 w1 w1 stop1 stop1 w2 wait1 w2 w1 w3 wait1 w3 w2 w2 w2 wait1 w1 w2
+missing stop1 w1! w2 w3! w3 w1 wait1 w1 w2 w3 w1 wait1 w3 w3 w1 w3! w2 w3 w3 w3 w1 wait1 stop1 stop1 w2 w1
+past w3 stop1 w3 w3 w1 w3 stop1 w2 stop1 stop1 w1 w3 w2 w1 stop1 relaunch1 relaunch1 w3 relaunch1 w1 stop1 w2
+past w1 stop1 relaunch1 w2 w2 relaunch1 stop1 w2! relaunch1 w3 w2 w2! relaunch1 w1 w3 relaunch1 w3 w3 stop1 w3 stop1
+missing w2 relaunch1 stop1 stop1 w1 stop1 stop1 w1! w2 w3 relaunch1 relaunch1 w2! w1 w1 stop1 w2 w2 w3 w3 relaunch1 stop1 relaunch1
+missing w3 w2 w1 stop1 w3 stop1 w3 wait1! w3 stop1 wait1 w1 wait1 stop1 w3 w3 w3 w1 w2 w1 wait1 wait1 w3 w1 w3
+past w3 w2 relaunch1 w1! relaunch1 w1 relaunch1 relaunch1 w2 relaunch1 w2 w2 stop1 w2 w3 w3 w1 relaunch1 relaunch1 stop1 relaunch1 w2 w1! relaunch1!
+missing w1 w1! wait1 w2 w2 wait1 stop1 w2 w1 w1 stop1 w1 stop1 stop1 stop1 w1 w1 w3
+empty relaunch1 w3 w2 relaunch1! w3 w2 w3 stop1 w2 relaunch1 relaunch1 w1 w2 w3 stop1 w1 w2 w1 relaunch1 w3 w1! w2 w1 w1 relaunch1 w2
+past stop1 w2 w1! w1 w3 w2 w2 w3 w1 w3! w3 wait1 w3 w1 w1 w1 w1 w2 w1 w3 w1 w3 w1! stop1 w2 wait1 wait1 w2 w2 w2
+missing wait1 w3 stop1 w1 w1 w3 wait1 stop1 w2 w2 wait1 w3 wait1 stop1 w3 stop1 w3 w2 w2 w3 wait1 w2 w3
+missing w3 w3 w1 w1 w2 w3 stop1 w1 w1 stop1 w1 stop1 wait1 w3 w2 stop1! w2 stop1 wait1
+missing wait1 w2 stop1 w3 w1 w2 w2 stop1 w1 stop1 w2 w3 stop1 w1! wait1 w2 w1 stop1 stop1 w3 stop1 stop1 w2 w1 wait1 w1
+past w1 stop1 w3 w1 stop1 relaunch1 stop1 w2 w1 w2 relaunch1 w2 stop1 w3 w2 stop1
+empty stop1 stop1 stop1! w3 w3 stop1 w1 w3 w3 w1 relaunch1 w2 w3 w1 w2 w3 w1 w2 stop1 w2 stop1 w2 relaunch1 w1 relaunch1 w3 w2
+empty w1 w3 w2 relaunch1! stop1 stop1 w2 w1 w3 relaunch1 w3 w3 w1 w3 w1! w1 w3 w1 stop1 w2! stop1 w3 w3 relaunch1 w2 w3
+missing w3 stop1 wait1 wait1 w2 w1 w3 w2 w1 w1 wait1 wait1 stop1 w1! stop1 w1 wait1 wait1 wait1 w1 stop1 w2 w2 stop1 w1 w2 wait1 w3 w1
+missing wait1 w1 stop1 stop1 w1 wait1 w2 stop1 w1 w2 w1 w1 w1 w1 w1 w1 wait1 w2 w3 w2 w1 wait1 stop1
+past w1! w1 wait1 w3 wait1 stop1 w3 wait1 stop1 w2 w1 w2 stop1 stop1 wait1 w3 wait1 wait1 w1 wait1 wait1 w2 stop1 w2 w3 w3 stop1
+past w2 relaunch1 relaunch1 stop1 w1 stop1 w2 w2 w1 stop1 w3 w1 stop1 relaunch1 w1 relaunch1 w3 relaunch1 relaunch1 w2 w1 w3 relaunch1 relaunch1 w2! stop1 w1 stop1 w2
+missing relaunch1 w1! relaunch1 relaunch1 w3 stop1 relaunch1 w3 w3 w2 w1! relaunch1 stop1 w1 stop1 w1 relaunch1 w1 relaunch1 stop1
+empty w2 w3 w1 w1 w1 wait1 stop1! w2 w1 w3 stop1 w1 w3 w1 stop1 w2 w1 w2 w2 w2 wait1 w2 w1 stop1 w1 w3 w2
+missing w3 w1 stop1 w2 w2 stop1 w1 w3 w2 w1 stop1 relaunch1! w2 w3 w2 stop1 w2 w1
+past w3 w1 wait1 w2 wait1 w3 stop1 wait1 w2 w2 w2 w1 stop1 w2 wait1 w2
+past wait1 w1 w3 stop1 stop1 stop1 w3 wait1 w3! w3 w1 stop1 w1 w2 w3 stop1 w1
+empty relaunch1! relaunch1 w2 w2 w2 w3 w1! w2 relaunch1 stop1 stop1 w1 w1 stop1 relaunch1 w1 stop1 relaunch1 w2 relaunch1 stop1 w1 stop1
+past w1 w3 w3 wait1 w3 wait1! wait1 w3 stop1 w1 wait1 w3 wait1 w2 stop1 stop1 w1! wait1 wait1 wait1 w1 w3
+missing w1 w3 w2 relaunch1 relaunch1 w1 relaunch1 stop1 w2 stop1 w3 w1 w3 relaunch1 w2 w2 w3 relaunch1 stop1
+empty w3 wait1 wait1 w3 w2 w3 w3 w2 w1 w1 w3 w1 stop1 w1 w2 w3 w2 w3 wait1
+missing w2 w1! relaunch1 stop1 relaunch1 w3 relaunch1 stop1 w3 w3 relaunch1 stop1 w1 stop1 w3 w3 stop1 relaunch1 w3 relaunch1
+past w1! w3 stop1 wait1 wait1 stop1 wait1 stop1 w3! w3 w1 wait1 stop1 stop1 wait1 w2 stop1 wait1 wait1 wait1 w1 w3
+past w2 w3 relaunch1 stop1 relaunch1 relaunch1 w2 w1 relaunch1 relaunch1 w1 w1 w3 relaunch1! w3 w1 w1 stop1 relaunch1 relaunch1 w2 stop1 w2 relaunch1
+empty wait1 stop1 w1 wait1 w2 w2! w1 wait1 w2 stop1! w2 wait1 w1 wait1 w2! wait1 w3! stop1
+past stop1 w1 stop1 relaunch1 w3 stop1! w2 w2 w2! w3 w3 relaunch1 w3 w1 stop1 w3 stop1 w3 stop1! w1 w2 w2 w3 w2 stop1 w2 w3 stop1 relaunch1 stop1
+empty w2 w3 stop1 w3 stop1 w2 w1 w1 w3 stop1! relaunch1 w1 w1 w2 w1 w3 w3 w3 w3 stop1 stop1 stop1 w2 w2! w3 w1
+missing stop1 w1 w1 relaunch1 w1 relaunch1 w2 w2 w1 w2 w2 relaunch1 stop1 relaunch1 w1 w3 relaunch1 w1 w1!
+past w3 w1 stop1 wait1 w3 w3 stop1 w3 stop1 w2 wait1 w2 w2! wait1 wait1 w2 w2 w2 stop1 w3 stop1 w2 w1 stop1 w3 w2 w2 w2
+empty w2 w2 stop1 stop1 w1 w1 w2! w3 w1 stop1 w2 stop1 w3 w1! stop1 stop1 w3 relaunch1 stop1 stop1 relaunch1 w3 w3 w3 w1 w1! stop1 w3
+empty w3 w3 w3 w3 w3 w3 w1 stop1 w2 stop1 w3 w1 w2 stop1 stop1 w1 stop1
+past w1 relaunch1 w3 w1 stop1 w1 w2 w2 w1 relaunch1 relaunch1 w1 relaunch1 relaunch1 w2 relaunch1
+empty w3 stop1 stop1 w2 w3 w1 w2 stop1 w2 w3 stop1 w2 stop1 w2 w2 w1 w3 w2 w3 w2 w2 w1 relaunch1 stop1 stop1
+past wait1 stop1 w2 w1 wait1! w2! w1! wait1 stop1 w2 w1 w2 w3 w3 w1 w1 wait1 w3 w1 w3 wait1 wait1 w2 w2 w1 wait1
+past w1 w2 w3 stop1 relaunch1 relaunch1 w3 w1! w2 stop1 w1 relaunch1 relaunch1 stop1 stop1 relaunch1 w3
+missing w2 w1 w3 w3 stop1 w3! relaunch1 w2! stop1 relaunch1! w2 w2 w3 w3 relaunch1 w2 w1 w1 stop1 w1 w3 w2 w2 w3 w3 relaunch1 w2 relaunch1 w3 w3

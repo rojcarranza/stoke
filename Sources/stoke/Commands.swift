@@ -184,21 +184,28 @@ enum Commands {
     /// Asks the loader for the elements on the screen now and reads its answer.
     static func screenElements(_ context: Context) throws -> [ScreenElement] {
         _ = try SessionState.load(context.paths)
-        let before = context.log.read().count
-        let request = try Control.update(context.paths) { $0.treeSeq += 1 }
         // The first read after a launch waits for the simulator's accessibility bundles, which a busy computer loads
         // slowly.
-        guard
-            let answer = context.waitForEvent(
-                "tree", after: before, timeout: 30, matches: { $0.seq == request.treeSeq })
-        else {
-            throw StokeError("the loader did not answer; is the app running and on screen? Run stoke start")
+        let deadline = now() + 30
+        while true {
+            let before = context.log.read().count
+            let request = try Control.update(context.paths) { $0.treeSeq += 1 }
+            guard
+                let answer = context.waitForEvent(
+                    "tree", after: before, timeout: deadline - now(), matches: { $0.seq == request.treeSeq })
+            else {
+                throw StokeError("the loader did not answer; is the app running and on screen? Run stoke start")
+            }
+            if let reason = answer.reason { throw StokeError("cannot read the screen: \(reason)") }
+            guard let data = FileManager.default.contents(atPath: context.paths.tree) else {
+                throw StokeError("cannot read \(context.paths.tree)")
+            }
+            // Asked after the file is read: another command's reading, taken during a later load, may have replaced it.
+            let dropped = droppedGenerations(try FileManager.default.contentsOfDirectory(atPath: context.paths.drop))
+            if !wasLoading(whenAnswering: request.treeSeq, dropped: dropped, events: context.log.read()) {
+                return readingOrder(try JSONDecoder().decode([ScreenElement].self, from: data))
+            }
         }
-        if let reason = answer.reason { throw StokeError("cannot read the screen: \(reason)") }
-        guard let data = FileManager.default.contents(atPath: context.paths.tree) else {
-            throw StokeError("cannot read \(context.paths.tree)")
-        }
-        return readingOrder(try JSONDecoder().decode([ScreenElement].self, from: data))
     }
 
     /// `wait --check`, after an exit 0: one JSON line per layout fault on the screen the app now shows.

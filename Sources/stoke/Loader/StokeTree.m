@@ -61,12 +61,14 @@ typedef struct {
     BOOL scrolls;   // inside a scroll view, so it can pass under a bar
 } StokePlace;
 
+static BOOL StokeIsUnseen(UIView *view) { return view.hidden || view.alpha < 0.01; }
+
 static void StokeWalk(id node, StokePlace place, CGRect screen, NSHashTable *seen, NSMutableArray *out) {
     if (node == nil || [seen containsObject:node]) return;
     [seen addObject:node];
     if ([node isKindOfClass:UIView.class]) {
         UIView *view = node;
-        if (view.hidden || view.alpha < 0.01) return;
+        if (StokeIsUnseen(view)) return;
         if ([view isKindOfClass:UINavigationBar.class] || [view isKindOfClass:UITabBar.class] ||
             [view isKindOfClass:UIToolbar.class]) {
             place.inBar = YES;
@@ -113,10 +115,11 @@ static void StokeWalk(id node, StokePlace place, CGRect screen, NSHashTable *see
         }
     }
     // A modal view hides what lies under it from assistive technology. What lies over it stays: a sheet's dimming
-    // layer is modal, and the sheet's content sits above it.
+    // layer is modal, and the sheet's content sits above it. One that nobody sees, such as an overlay faded out to an
+    // alpha of 0, hides nothing.
     for (NSInteger index = (NSInteger)children.count - 1; index > 0; index--) {
         id child = children[index];
-        if ([child isKindOfClass:UIView.class] && [child accessibilityViewIsModal] && ![(UIView *)child isHidden]) {
+        if ([child isKindOfClass:UIView.class] && [child accessibilityViewIsModal] && !StokeIsUnseen(child)) {
             children = [children subarrayWithRange:NSMakeRange(index, children.count - index)];
             break;
         }
