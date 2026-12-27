@@ -25,6 +25,10 @@ struct SessionPaths {
     var compileCommand: String { "\(root)/compile.json" }
     /// Each compiled source as the hot build compiled it, which the edit check compares edits with.
     var built: String { "\(root)/built" }
+    /// What edits compile and link against, and are compared with, copied while a fresh rebuild writes to it.
+    var keptBuild: KeptBuild {
+        KeptBuild(folder: "\(root)/kept-build", originals: [derivedData, built, compileCommand])
+    }
     var generations: String { "\(root)/gen" }
     var moduleCache: String { "\(root)/module-cache" }
     var loader: String { "\(root)/loader" }

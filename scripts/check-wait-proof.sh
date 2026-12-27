@@ -1,7 +1,8 @@
 #!/bin/sh
-# Checks the proofs of the `stoke wait` rules in docs/proofs/WaitExit.lean and of the watcher lock's rules in
-# docs/proofs/WatcherLock.lean, and that docs/proofs/wait-answers.txt is the table WaitExit.lean prints. `--write`
-# writes the table anew. The first run downloads Lean (690 MB) into .build/lean.
+# Checks the proofs of the `stoke wait` rules in docs/proofs/WaitExit.lean, of the watcher lock's rules in
+# docs/proofs/WatcherLock.lean and of the kept build's rules in docs/proofs/KeptBuild.lean, and that
+# docs/proofs/wait-answers.txt is the table WaitExit.lean prints. `--write` writes the table anew. The first run
+# downloads Lean (690 MB) into .build/lean.
 set -eu
 cd "$(dirname "$0")/.."
 proof=docs/proofs/WaitExit.lean
@@ -47,6 +48,8 @@ check_rules "$proof" exit_zero_only_while_the_app_runs an_ended_app_is_answered_
   a_failed_rebuild_changes_no_answer it_waits_only_for_a_version_still_to_answer
 check_rules docs/proofs/WatcherLock.lean a_past_watcher_is_never_named only_a_watcher_refuses_a_watcher \
   a_running_watcher_can_be_found
+check_rules docs/proofs/KeptBuild.lean an_edit_is_compiled_for_the_running_app a_relaunch_installs_the_sessions_build \
+  an_edit_loads_after_a_failed_rebuild
 
 printed=$(mktemp)
 trap 'rm -f "$printed"' EXIT
@@ -59,4 +62,4 @@ cmp "$printed" "$table" || {
   echo "check-wait-proof: $table is not what $proof prints; run $0 --write and fix what the unit tests then find" >&2
   exit 1
 }
-echo "check-wait-proof: the wait and watcher lock rules proved; $(wc -l <"$table" | tr -d ' ') lines in $table match"
+echo "check-wait-proof: the wait, watcher lock and kept build rules proved; $(wc -l <"$table" | tr -d ' ') lines in $table match"

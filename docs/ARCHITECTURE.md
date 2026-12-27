@@ -334,9 +334,27 @@ A new hot build also resets the built-copy baseline for the edit check.
 The limit is HotReloadKit's; tune it from measurement.
 
 The rebuild compiles every file on disk, so it can fail where the edits themselves loaded.
+It can also fail after Xcode replaced files that edits are compiled against.
+Built, with a stored property added in one file:
+
+- A script that the project runs after the link failed: the build folder held the new Swift module and executable, and the next edit was compiled for a type the running app does not have.
+- Another file's call did not link: the module was new and the executable gone, so no edit could link.
+- Another file did not compile: the module that edits read was still the running app's.
+
+So before the rebuild the watcher copies what edits are compiled against, linked to and compared with (the build folder, the copies as built and the compile command) to `kept-build` in `.stoke/<scheme>/`.
+On APFS the copy shares the files' storage.
+When the build fails the watcher puts the copy back, and when it works the watcher drops the copy once `state.json` describes the new build.
+
+**Rule: an edit is compiled only against the build the running app was made from.**
+While `kept-build` exists the build folder may hold parts of two builds, wherever stoke ended.
+`relaunch` then refuses with exit 1, and `start` builds again and drops the copy.
+If the copy cannot be put back, the watcher ends, so no edit loads until `start`.
+[`docs/proofs/KeptBuild.lean`](proofs/KeptBuild.lean) proves the rule for this design, and `KeptBuildTests` stops the Swift code at every step.
+A `start` whose build fails keeps no copy, so a `relaunch` after it can still install a mixed build.
+
 The watcher then writes `rebuild-failed` with the reason, and what holds next depends on how far the rebuild came:
 
-- The build failed, for example because another file does not compile: the app was not touched and keeps its old build with every edit loaded so far.
+- The build failed, for example because another file does not compile: the app was not touched and keeps its old build with every edit loaded so far, and the build folder holds that build again.
   Edits go on loading, and each load tries the rebuild again.
 - The build worked and the app did not come up, for example because the code on disk crashes at launch: no app runs the new build, so no edit can load.
   The watcher ends, and `start` begins again.
@@ -358,7 +376,7 @@ Commands. `start`, `wait`, `shot` and `stop` keep the behavior of the lab app's 
 | Command | Does |
 | --- | --- |
 | `start` | hot build, install, launch with the loader, watch; returns after the `ready` event |
-| `relaunch` | relaunch the app without a rebuild, empty `drop/`, generation back to 0 |
+| `relaunch` | relaunch the app without a rebuild, empty `drop/`, generation back to 0; exit 1 while a fresh rebuild runs or after one was stopped halfway (section 7) |
 | `wait <file.swift>` | block until the version of the file on disk has an answer, then exit with its code; `--timeout` sets how long, 120 s by default; `wait --event <name>` waits for the next event of that name; `--check` adds the layout checks to an exit 0 (section 9) |
 | `tree` | print the screen's text tree (section 9) |
 | `shot` | hide the pill, save a simulator screenshot, show the pill |

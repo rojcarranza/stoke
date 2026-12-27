@@ -8,8 +8,8 @@
 - `scripts/check.sh` runs swift-format, shellcheck (install it first) and the unit tests.
   Run `git config core.hooksPath .githooks` once per clone: the push hook then runs it before a push to origin.
   The hook does not run the end-to-end tests.
-- `scripts/check-wait-proof.sh` checks the proofs in `docs/proofs`, of what `stoke wait` answers and of the watcher's lock; its first run downloads Lean (690 MB) into `.build/lean`.
-  Run it after a change to `Sources/StokeCore/WaitDecision.swift`, `Sources/StokeCore/WatcherLock.swift` or `docs/proofs`.
+- `scripts/check-wait-proof.sh` checks the proofs in `docs/proofs`, of what `stoke wait` answers, of the watcher's lock and of the build kept during a fresh rebuild; its first run downloads Lean (690 MB) into `.build/lean`.
+  Run it after a change to `Sources/StokeCore/WaitDecision.swift`, `Sources/StokeCore/WatcherLock.swift`, `Sources/StokeCore/KeptBuild.swift` or `docs/proofs`.
 - `scripts/check-normal-builds.sh` shows that the test app's normal Debug and Release builds carry no hot pieces.
 
 ## Release
