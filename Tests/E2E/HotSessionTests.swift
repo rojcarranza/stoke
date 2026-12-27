@@ -213,6 +213,19 @@ final class HotSessionTests: SimulatorSessionCase {
         XCTAssertTrue(answer.output.contains("hint: run stoke start"), answer.output)
     }
 
+    /// Bug: after the app ended, `wait` answered unchanged with exit 0 for a file nobody edited since the hot build.
+    func testZZEndedAppAnswersStaleForAnUneditedFile() throws {
+        let unedited = Self.app.appendingPathComponent("StokeTestApp/CatalogView.swift").path
+        let running = wait(unedited)
+        XCTAssertEqual(running.status, 0, running.output)
+        let pid = try XCTUnwrap(readyPids().last)
+        XCTAssertEqual(kill(pid_t(pid), SIGKILL), 0)
+        try waitUntilEnded(pid)
+        let answer = wait(unedited)
+        XCTAssertEqual(answer.status, 3, answer.output)
+        XCTAssertTrue(answer.output.contains("stale: the app ended (pid \(pid))"), answer.output)
+    }
+
     // MARK: Helpers
 
     func replaceLine(containing marker: String, with line: String) throws {

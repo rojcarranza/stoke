@@ -375,6 +375,7 @@ Exit codes of `wait`:
 **Rule: an exit code never claims a reload that did not happen.**
 0 needs the loader's confirmation event for that generation, not just a finished compile.
 An unchanged answer prints that the app already runs this version, and claims no reload.
+Both hold only while the app that last reported `ready` still runs: once it has ended, `wait` never exits 0.
 
 **events.jsonl.**
 One JSON object per line, written by the loader and the CLI, with today's names and fields kept: `event`, `t`, `file`, `ms`, `reason` and `views`.
@@ -411,8 +412,10 @@ The CLI writes it into the built app as `stoke-source-id`, and the loader reads 
 - the watcher is not running and the file has no answer yet;
 - the file differs from the build, has no answer, and changed before the watcher last began reading the files.
   After `start` and the fresh rebuild the watcher loads every such file, so this happens after `relaunch`: the relaunched app runs the build, not the edits.
-- the app that reported `ready` has ended and the file has no answer, unless the fresh rebuild after the 50th load is under way.
+- the app that reported `ready` has ended, whether the file was reloaded, had nothing to load or has no answer yet.
   `wait` checks the `ready` event's process each time it reads the log, every 0.05 s, and prints `stale: the app ended (pid N)`.
+  A version that does not compile still answers 1 and one that needs a rebuild 2, since both hold without the app.
+  During the fresh rebuild after the 50th load, which ends the app on purpose, `wait` waits for the new app instead.
 
 **History.**
 Each working copy keeps `history.jsonl` in `.stoke/<scheme>/`, which `start` does not empty, so it outlives sessions.
@@ -555,7 +558,8 @@ Apps never copy them.
   - the edit check: one per allowed and one per refused kind the product requirements list, using the test app's files as fixtures
   - reading the compile command from a project in a folder whose name has a space
   - `wait` after a file goes back to text an earlier generation loaded
-  - `wait` when the app has ended, and when the fresh rebuild ended it on purpose
+  - `wait` when the app has ended, for a file with and without an answer or an edit, and when the fresh rebuild ended it on purpose
+  - `wait` on every case of the table its written spec prints (below)
   - `totals` on the history the test app's sessions wrote
   - the tree lines and layout checks, on what the loader read from the test app's layout screens (`Tests/StokeCoreTests/Readings`)
 - End to end in `Tests/E2E` (`STOKE_E2E=1 swift test --filter E2E`), on a simulator against the test app in `TestApp/`, as one session in order:
@@ -566,6 +570,12 @@ Apps never copy them.
   - `shot` leaves the pill out of the picture
   - the 50th load triggers the fresh rebuild and relaunch
   - after `relaunch`, an edit made before it answers 3
+  - after the app ended, a file nobody edited answers 3
+- A written spec of what `wait` answers, `docs/proofs/WaitExit.lean`, in Lean 4.
+  It proves two rules for every event log: `wait` never exits 0 once the app that last reported `ready` has ended; and unless a fresh rebuild is under way, `wait` then answers at once, with 1 or 2 when that is the file's answer and 3 otherwise.
+  The proof is about the spec, not the Swift code: the unit tests run the code on the table of cases the spec prints, `docs/proofs/wait-answers.txt`.
+  `scripts/check-wait-proof.sh` checks the proof and the table.
+  Run it after a change to `WaitDecision.swift` or to `docs/proofs`.
 - A build check, `scripts/check-normal-builds.sh`: normal Debug and Release builds of the test app carry none of the hot flags, the loader or the hook.
 - The screen tree end to end (`Tests/E2E/ScreenTreeTests.swift`), on the screens in `TestApp/StokeTestApp/LayoutScreens.swift`:
   - the tree lists the screen without the pill

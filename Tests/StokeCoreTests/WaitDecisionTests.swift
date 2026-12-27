@@ -72,6 +72,49 @@ final class WaitDecisionTests: XCTestCase {
         XCTAssertEqual(decideEnded(try Self.events(rebuilding)), .pending)
     }
 
+    /// Bug: `wait` answered unchanged with exit 0 for a file nobody edited since the hot build, though the app had
+    /// ended and nothing ran.
+    func testAnUneditedFileAfterTheAppEndedIsStale() throws {
+        let events = try Self.events(Self.endedSession)
+        XCTAssertEqual(
+            decideUnedited(events, appRunning: false),
+            .stale("the app ended (pid 77096), so nothing runs /Users/dev/StokeTestApp/StokeTestApp/ContentView.swift"))
+        XCTAssertEqual(
+            decideUnedited(events, appRunning: true),
+            .unchanged("/Users/dev/StokeTestApp/StokeTestApp/ContentView.swift has not changed since the hot build"))
+    }
+
+    /// The same bug for a file whose edit the app had answered before it ended: a comment-only edit answered
+    /// unchanged and a loaded one reloaded, both with exit 0, from the events a test app session wrote up to then.
+    func testAnAnsweredFileAfterTheAppEndedIsStale() throws {
+        let app = "/Users/dev/StokeTestApp/StokeTestApp"
+        let events = try Self.events(
+            #"""
+            {"event":"ready","generation":0,"pid":68919,"sourceId":"739e9ec9511fe6eb","t":1798359728.1474459}
+            {"event":"watching","generation":0,"t":1798359730.114746}
+            {"digest":"1547620d5c92787c22613959869839f745191ab23a6caf045573b2198a024a63","event":"compiling","file":"/Users/dev/StokeTestApp/StokeTestApp/ContentView.swift","generation":1,"t":1798359730.947425}
+            {"digest":"51170d8dae9f54f31ed108d47f5c3b85198a6e21bdd1f66c79ab2c9af6a2617d","event":"unchanged","file":"/Users/dev/StokeTestApp/StokeTestApp/CounterModel.swift","t":1798359737.058248}
+            {"digest":"1547620d5c92787c22613959869839f745191ab23a6caf045573b2198a024a63","event":"reloaded","file":"/Users/dev/StokeTestApp/StokeTestApp/ContentView.swift","generation":1,"ms":7,"t":1798359737.1489389,"views":["ContentView"]}
+            """#)
+        for (file, digest) in [
+            ("\(app)/CounterModel.swift", "51170d8dae9f54f31ed108d47f5c3b85198a6e21bdd1f66c79ab2c9af6a2617d"),
+            ("\(app)/ContentView.swift", "1547620d5c92787c22613959869839f745191ab23a6caf045573b2198a024a63"),
+        ] {
+            let answer = WaitDecision.decide(
+                events: events, file: file, digest: digest, builtDigest: nil, sourceId: "739e9ec9511fe6eb",
+                modified: 1_798_359_730.5, watcherRunning: true, appRunning: false)
+            XCTAssertEqual(answer, .stale("the app ended (pid 68919), so nothing runs \(file)"))
+        }
+    }
+
+    func decideUnedited(_ events: [Event], appRunning: Bool) -> WaitAnswer {
+        // The test app's ContentView.swift as committed.
+        let digest = "1b06e5ac3befcedc4aff85812f47a10f19ff8916c55cb8b8eaf3ba6bcc5d54b0"
+        return WaitDecision.decide(
+            events: events, file: Self.file, digest: digest, builtDigest: digest, sourceId: "ef002ef135ce6bad",
+            modified: 1_796_982_100, watcherRunning: true, appRunning: appRunning)
+    }
+
     func decideEnded(_ events: [Event]) -> WaitAnswer {
         WaitDecision.decide(
             events: events, file: "/Users/dev/StokeTestApp/StokeTestApp/PushedDetailScreen.swift",

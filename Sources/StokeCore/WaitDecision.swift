@@ -3,7 +3,7 @@ import Foundation
 
 /// What `wait` answers for one file, from the events since the app last reported ready.
 public enum WaitAnswer: Equatable, Sendable {
-    /// Exit 0: the loader loaded a bundle with this version of the file and the screen redrew.
+    /// Exit 0: the loader loaded a bundle with this version of the file, the screen redrew and the app still runs.
     case reloaded(Event)
     /// Exit 0: the app already runs this version of the file, so there was nothing to load.
     case unchanged(String)
@@ -11,7 +11,7 @@ public enum WaitAnswer: Equatable, Sendable {
     case compileError(Event)
     /// Exit 2: the edit check refused this version, or its bundle failed to load.
     case rebuild(Event)
-    /// Exit 3: the app does not run this session's build.
+    /// Exit 3: the app has ended, or runs something other than this session's build and the file on disk.
     case stale(String)
     /// No answer yet.
     case pending
@@ -42,6 +42,13 @@ public enum WaitDecision {
                 "the app runs an older build (source id \(ready.sourceId ?? "none")) than this session built (\(sourceId))"
             )
         }
+        let pid = ready.pid.map(String.init) ?? "unknown"
+        /// Exit 0 says the app runs this version now, so it holds only while that app runs. A fresh rebuild ends the
+        /// app on purpose, and the new one answers once it is ready.
+        func whileAppRuns(_ answer: WaitAnswer) -> WaitAnswer {
+            if appRunning { return answer }
+            return building ? .pending : .stale("the app ended (pid \(pid)), so nothing runs \(file)")
+        }
         // The watcher starts on one version of a file at a time, in the order they were saved, so the app ends up
         // running the version the watcher started on last. An earlier answer for the same text no longer holds once
         // a later version replaced it, as when a file goes back to text an earlier generation loaded.
@@ -49,12 +56,12 @@ public enum WaitDecision {
         if let index = fileEvents.lastIndex(where: startsVersion), fileEvents[index].digest == digest {
             let started = fileEvents[index]
             switch started.event {
-            case "unchanged": return .unchanged("the app already runs this version of \(file)")
+            case "unchanged": return whileAppRuns(.unchanged("the app already runs this version of \(file)"))
             case "rebuild": return .rebuild(started)
             default:
                 let outcome = fileEvents[(index + 1)...].first { $0.generation == started.generation }
                 switch outcome?.event {
-                case "reloaded": return .reloaded(outcome!)
+                case "reloaded": return whileAppRuns(.reloaded(outcome!))
                 case "failed": return .compileError(outcome!)
                 case "rebuild": return .rebuild(outcome!)
                 default: break
@@ -63,12 +70,11 @@ public enum WaitDecision {
         }
         if building { return .pending }
         if digest == builtDigest && !since.contains(where: { $0.file == file }) {
-            return .unchanged("\(file) has not changed since the hot build")
+            return whileAppRuns(.unchanged("\(file) has not changed since the hot build"))
         }
         // An app that ended answers nothing more, so waiting out the timeout would only hide that it ended.
         if !appRunning {
-            return .stale(
-                "the app ended (pid \(ready.pid.map(String.init) ?? "unknown")) before it answered for \(file)")
+            return .stale("the app ended (pid \(pid)) before it answered for \(file)")
         }
         if !watcherRunning {
             return .stale("the watcher is not running, so no edit loads; the app runs older code than \(file)")
