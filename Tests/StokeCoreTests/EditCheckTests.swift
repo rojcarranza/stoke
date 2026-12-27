@@ -82,7 +82,8 @@ final class EditCheckTests: XCTestCase {
             built
             .replacingOccurrences(of: "import SwiftUI\n", with: "import Charts\nimport SwiftUI\n")
             .replacingOccurrences(
-                of: "Text(counter.summary)", with: "Chart { BarMark(x: .value(\"Tap\", 1), y: .value(\"Taps\", taps)) }")
+                of: "Text(counter.summary)",
+                with: "Chart { BarMark(x: .value(\"Tap\", 1), y: .value(\"Taps\", taps)) }")
         let result = EditCheck.check(
             fileName: "ContentView.swift", built: built, edited: edited, types: try Self.appTypes())
         XCTAssertEqual(result, .allowed([body]))
