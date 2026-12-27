@@ -634,8 +634,8 @@ Apps never copy them.
 - A written spec of the watcher's lock, `docs/proofs/WatcherLock.lean`, in Lean 4.
   It proves two rules for any number of watchers and commands, in any order of their steps: a command never names a past watcher, and only another watcher makes a starting one fail.
   This proof is about the spec too: the unit tests run the code in the two orders that broke the rules.
-- A written spec of the build kept during a fresh rebuild (section 7), `docs/proofs/KeptBuild.lean`, in Lean 4.
-  It proves two rules for any number of rebuilds and failures, wherever stoke ends: an edit is compiled only against the build the running app was made from, and `relaunch` never installs a build other than the one the session describes.
+- A written spec of the build kept while `start` or a fresh rebuild builds (section 7), `docs/proofs/KeptBuild.lean`, in Lean 4.
+  It proves two rules for any number of rebuilds, starts and failures, wherever stoke ends: an edit is compiled only against the build the running app was made from, and `relaunch` never installs a build other than the one the session describes.
   This proof is about the spec too: `KeptBuildTests` stops the Swift code at every step.
 - `scripts/check-wait-proof.sh` checks the three proofs and the table.
   Run it after a change to `WaitDecision.swift`, `WatcherLock.swift`, `KeptBuild.swift` or `docs/proofs`.
@@ -678,7 +678,7 @@ Where each rule comes from: R1 PRD goal 3 and section 8 here; R2 PRD section 4; 
 
 Lean specs in `proofs/` already prove some of this, and `scripts/check-wait-proof.sh` checks them ([section 11](#11-testing)):
 [`proofs/WaitExit.lean`](proofs/WaitExit.lean) proves R10 and parts of R1, R3 and R9 for a spec of `wait`, and [`proofs/WatcherLock.lean`](proofs/WatcherLock.lean) proves R7 for a spec of the watcher's lock.
-[`proofs/KeptBuild.lean`](proofs/KeptBuild.lean) proves R11 for a spec of the copy kept during a fresh rebuild.
+[`proofs/KeptBuild.lean`](proofs/KeptBuild.lean) proves R11 for a spec of the copy kept while `start` or a fresh rebuild builds.
 `sh scripts/proofs.sh` runs none of them, so all six rules still wait for their proofs.
 
 ## 12. What stoke relies on, and what breaks

@@ -26,7 +26,7 @@ The pieces of the build itself are in the [product requirements, section 6](PRD.
 Pieces 2, 4, 10 and 11 start from [`proofs/WaitExit.lean`](proofs/WaitExit.lean), a Lean spec of `stoke wait` that already proves R10 and parts of R1, R3 and R9.
 Its table of cases ties the spec to the Swift code.
 Piece 8 starts from [`proofs/WatcherLock.lean`](proofs/WatcherLock.lean), which proves R7 for a Lean spec of the watcher's lock.
-Piece 12 starts from [`proofs/KeptBuild.lean`](proofs/KeptBuild.lean), which proves R11 for a Lean spec of the fresh rebuild's kept copy.
+Piece 12 starts from [`proofs/KeptBuild.lean`](proofs/KeptBuild.lean), which proves R11 for a Lean spec of the copy kept while `start` or a fresh rebuild builds.
 
 ## Order
 
