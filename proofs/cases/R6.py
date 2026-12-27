@@ -141,6 +141,15 @@ def a_state_file_that_refuses_the_new_build_keeps_the_old_one(loads):
     loads.runs("after a rebuild that worked", build=2)
 
 
+def a_pill_that_cannot_be_written_does_not_stop_the_relaunch(loads):
+    loads.load(49)
+    loads.next_source(2)
+    loads.hot.refuse("session/control.json")
+    loads.load(1)
+    loads.then("rebuild", "ready")
+    loads.runs("after a rebuild that worked", build=2)
+
+
 def replay(numbered):
     number, case = numbered
     loads = Loads(f"{folder}/app{number}", xcode)
@@ -160,6 +169,7 @@ with ScratchFolder() as folder:
         the_watcher_ends_when_the_new_app_does_not_launch, an_app_that_ended_is_relaunched_too,
         a_state_file_that_refuses_the_50th_load_puts_nothing_off,
         a_state_file_that_refuses_the_new_build_keeps_the_old_one,
+        a_pill_that_cannot_be_written_does_not_stop_the_relaunch,
     ]
     with ThreadPoolExecutor() as pool:
         failures = [failure for failure in pool.map(replay, enumerate(cases)) if failure]

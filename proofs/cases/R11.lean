@@ -5,6 +5,8 @@ import Rules.R11
 /-- What happens from the build's first write on, for each way a build ends. A fresh rebuild leaves `endsApps` out. -/
 def builds : List (String × List Event) := [
   ("works", [.writes, .works, .savesState, .dropsCopy, .endsApps, .launches]),
+  ("met", [.writes, .lateBegins, .works, .savesState, .dropsCopy, .endsApps, .launches]),
+  ("unwatched", [.writes, .works, .savesState, .dropsCopy, .endsApps, .leaves]),
   ("uninstalled", [.writes, .works, .savesState, .dropsCopy, .endsApps, .launchFails]),
   ("refused", [.writes, .works, .savesState, .dropsCopy, .endsApps, .launchFails]),
   ("crashes", [.writes, .works, .savesState, .dropsCopy, .endsApps, .appEnds 1, .appEnds 2, .launchFails]),
@@ -36,6 +38,7 @@ def step (s : State) (word : String) : Except String State := do
   | ["relaunch"] => if (next s .relaunch).isSome then follow s [.relaunch, .endsApps, .launches] else .ok s
   -- Without a watcher, nothing compiles it.
   | ["edit"] => .ok ((next s .edit).getD s)
+  | ["late-watcher"] => follow s [.lateBegins]
   | ["end-app"] => follow s [.appEnds 1, .appEnds 2]
   | ["end-stoke"] => follow s [.stokeEnds]
   | _ => .error s!"{word} is no step"

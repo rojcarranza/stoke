@@ -4,7 +4,8 @@
 \* the version the watcher took last, the last code that loaded whole, and whether each failure left the app running.
 \*
 \* Wait.tla takes from dlopen that a bundle loads whole or not at all. R4.broken.cfg shows what depends on that, and
-\* R4.py tries it on a bundle that lacks a symbol. A disk that refuses a write is not here.
+\* R4.py tries it on a bundle that lacks a symbol. The pill's file and state.json are not here: R4.py tries a disk that
+\* refuses to write them, which changes no answer.
 EXTENDS Wait
 
 VARIABLES
