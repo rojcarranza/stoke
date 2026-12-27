@@ -39,4 +39,4 @@ The engine ([section 6.1 of the product requirements](docs/PRD.md#61-engine)).
 
 ## Next
 
-The first app's switch to stoke.
+The second app pins stoke ([section 6.4 of the product requirements](docs/PRD.md#64-second-app-pins-stoke)).

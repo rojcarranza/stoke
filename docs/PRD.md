@@ -1,6 +1,8 @@
 # stoke product requirements
 
-Status: the engine (section 6.1) is built for release 0.1.0 and the screen tree (section 6.2) for 0.2.0; the first app's switch (section 6.3) is next.
+Status: approved 2026-12-27
+
+The engine (section 6.1) is built for release 0.1.0 and the screen tree (section 6.2) for 0.2.0, and the first app has switched to stoke (section 6.3); the second app (section 6.4) is next.
 This document says who stoke is for, what it must do and how to tell each piece is done.
 How it works is in the [architecture document](ARCHITECTURE.md).
 If the two disagree about behavior, fix both in the same change.
@@ -9,7 +11,7 @@ If the two disagree about behavior, fix both in the same change.
 
 Changing how an iOS screen looks means waiting for a rebuild, install and relaunch to see each try.
 In a lab run on a real SwiftUI app, that took 16.7 s.
-InjectionLite, the hot reload tool that app has today, showed a height edit in 2.7 s, but sent an added fade to the full rebuild.
+InjectionLite, the hot reload tool that app had then, showed a height edit in 2.7 s, but sent an added fade to the full rebuild.
 That app's agents also left it unused: none of the 37 agent sessions that built or tested the app after the tool arrived ran it.
 
 ## 2. Who it serves
@@ -147,7 +149,7 @@ What counts as a control, what each check leaves out and the limits are in [sect
 ### 6.3 First app switches to stoke
 
 The first app is the one the lab ran on.
-It has InjectionLite today.
+It had InjectionLite before the switch.
 
 - Its hot reload script is a thin launcher that fetches the exact release named in `.stoke.json` and refuses a binary whose checksum differs.
 - `.stoke.json` names the scheme, bundle id, module, compile condition and redraw notification.
@@ -175,7 +177,7 @@ If the engine answered 1 or 2 there, the engine is fixed first, and both apps pi
 Two weeks after the first app switches, read the agent sessions on that app, as was done for InjectionLite.
 Count the sessions that changed how a screen looks, and how many of them ran a hot session.
 
-- Today: 0 of 37 sessions that built or tested the app used the existing tool.
+- Before the switch: 0 of 37 sessions that built or tested the app used the tool it had.
 - Success: sessions that change a screen's look run a hot session as a matter of course, and a session that skips it says why.
 - If almost none use it, look again at whether stoke is worth keeping.
 

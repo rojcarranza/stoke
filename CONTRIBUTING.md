@@ -10,6 +10,8 @@
   The hook does not run the end-to-end tests.
 - `scripts/check-wait-proof.sh` checks the proofs in `docs/proofs`, of what `stoke wait` answers, of the watcher's lock and of the build kept during a new build; its first run downloads Lean (690 MB) into `.build/lean`.
   Run it after a change to `Sources/StokeCore/WaitDecision.swift`, `Sources/StokeCore/WatcherLock.swift`, `Sources/StokeCore/KeptBuild.swift` or `docs/proofs`.
+- `sh scripts/plan-first.sh guard origin/main` and `sh scripts/proofs.sh` are what the `plan-first` check runs on each pull request.
+  A change to code whose [rule](docs/ARCHITECTURE.md#111-rules-to-prove) has no proof yet is refused.
 - `scripts/check-normal-builds.sh` shows that the test app's normal Debug and Release builds carry no hot pieces.
 
 ## Release
