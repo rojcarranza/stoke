@@ -89,13 +89,13 @@ public enum WaitDecision {
         return .pending
     }
 
-    /// Why the fresh rebuild after the reload limit gave no new app, or nil when none failed since the app last
-    /// reported ready.
+    /// Why the last fresh rebuild that failed since the app last reported ready gave no new app, or nil when none did.
+    /// The next load tries it again, and while that rebuild is under way it has not failed.
     public static func failedRebuild(events: [Event], watcherRunning: Bool) -> String? {
         let since = events[((events.lastIndex { $0.event == "ready" } ?? -1) + 1)...]
-        guard let last = lastRebuildEvent(since), !rebuildUnderWay(since, watcherRunning: watcherRunning) else {
-            return nil
-        }
+        let rebuilds = since.filter(isAboutRebuild)
+        let over = rebuildUnderWay(since, watcherRunning: watcherRunning) ? rebuilds.dropLast() : rebuilds[...]
+        guard let last = over.last else { return nil }
         return last.event == "rebuild-failed"
             ? last.reason ?? "unknown reason" : "the watcher stopped before the rebuild finished"
     }
@@ -103,11 +103,11 @@ public enum WaitDecision {
     /// The watcher runs the fresh rebuild and writes `rebuild-failed` when it fails, so a rebuild is over once the
     /// watcher wrote that or stopped. One that worked ends in a new `ready`.
     static func rebuildUnderWay(_ events: some BidirectionalCollection<Event>, watcherRunning: Bool) -> Bool {
-        watcherRunning && lastRebuildEvent(events)?.event == "building"
+        watcherRunning && events.last(where: isAboutRebuild)?.event == "building"
     }
 
-    static func lastRebuildEvent(_ events: some BidirectionalCollection<Event>) -> Event? {
-        events.last { $0.event == "building" || $0.event == "rebuild-failed" }
+    static func isAboutRebuild(_ event: Event) -> Bool {
+        event.event == "building" || event.event == "rebuild-failed"
     }
 
     /// The watcher writes one of these when it starts on a version of a file. A refused edit's `rebuild` has no

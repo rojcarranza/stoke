@@ -29,7 +29,7 @@ LastNow ==
   IF log' = log THEN last
   ELSE IF log' = <<>> \/ wrote.event = "ready" THEN None
   ELSE IF Starts(wrote) THEN [text |-> wrote.text, gen |-> wrote.gen, fate |-> "none"]
-  ELSE IF AboutRebuild(wrote) \/ wrote.gen # last.gen THEN last
+  ELSE IF ~AboutFile(wrote) \/ wrote.gen # last.gen THEN last
   ELSE IF wrote.event = "failed" THEN Fated("compile error")
   ELSE IF wrote.event = "reloaded" THEN Fated("loaded")
   ELSE Fated("failed load")
@@ -52,7 +52,7 @@ SawNow ==
 
 \* The watcher gives a compile up when it goes on to the next version without a bundle, and the loader takes bundles when
 \* they go while no launch is under way. A failure is noted down in the log, or in what the loader still has to write.
-GivesUp == watcher.step = "compile" /\ watcher'.step = "idle" /\ drop' = drop
+GivesUp == watcher.step = "compile" /\ watcher'.step \in {"idle", "say"} /\ drop' = drop
 Takes == drop # <<>> /\ drop' = <<>> /\ watcher' = watcher /\ command' = command
 SparedNow ==
   /\ spared

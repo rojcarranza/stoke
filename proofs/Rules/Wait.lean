@@ -1,0 +1,314 @@
+/-!
+What `stoke wait` answers for one file, written from docs/ARCHITECTURE.md section 8. R9.lean and R10.lean prove their
+rules for it. Two more rules are proved here, which are parts of R1 and R3 for a log of any length:
+
+  - `stoke wait` never exits 0 once the app that last reported ready has ended.
+  - Once that app has ended and no fresh rebuild is under way, `stoke wait` answers at once: 1 or 2 when that is
+    the answer to this version of the file, and 3 otherwise.
+
+The proofs are about this description, not about the Swift code. Two things tie the two: `sh scripts/proofs.sh` runs
+the built `stoke` on the cases in proofs/cases, and WaitAnswerTableTests runs `WaitDecision.decide` on the table that
+proofs/cases/wait-answers.lean prints from this file. `scripts/check-wait-proof.sh` checks that table.
+-/
+
+/-- The versions of the file that matter: its text as built, and one edit of it. -/
+inductive Version | built | edited
+deriving DecidableEq
+
+/-- The lines of events.jsonl since `start` that `wait` for this file reads. A generation is a number, and so is the
+reason a failed rebuild gives. -/
+inductive Event
+  | ready (thisBuild : Bool)
+  | building
+  | rebuildFailed (reason : Nat)
+  | watching
+  | compiling (version : Version) (generation : Nat)
+  | unchanged (version : Version)
+  | refused (version : Version)
+  | reloaded (generation : Nat)
+  | failed (generation : Nat)
+  | loadFailed (generation : Nat)
+deriving DecidableEq
+
+inductive Answer | reloaded | unchanged | compileError | rebuild | stale | pending
+deriving DecidableEq
+
+def Answer.exit : Answer → Option Nat
+  | .reloaded | .unchanged => some 0
+  | .compileError => some 1
+  | .rebuild => some 2
+  | .stale => some 3
+  | .pending => none
+
+/-- What `wait` finds beside the log. -/
+structure Now where
+  onDisk : Version
+  appRuns : Bool
+  watcherRuns : Bool
+  /-- The file changed before the watcher last began reading the files. -/
+  changedBeforeWatching : Bool
+
+/-- The events after the last `ready`, and whether that `ready` named this session's build. -/
+def sinceReady : List Event → Option (Bool × List Event)
+  | [] => none
+  | e :: rest =>
+    match sinceReady rest, e with
+    | some found, _ => some found
+    | none, .ready thisBuild => some (thisBuild, rest)
+    | none, _ => none
+
+/-- The version the watcher starts on with this event. -/
+def Event.starts : Event → Option Version
+  | .compiling v _ | .unchanged v | .refused v => some v
+  | _ => none
+
+def Event.aboutTheFile : Event → Bool
+  | .ready _ | .building | .rebuildFailed _ | .watching => false
+  | _ => true
+
+def Event.aboutARebuild : Event → Bool
+  | .building | .rebuildFailed _ => true
+  | _ => false
+
+/-- Whether the last event about a fresh rebuild is its start. -/
+def rebuildStarted : List Event → Bool
+  | [] => false
+  | e :: rest => if rest.any Event.aboutARebuild then rebuildStarted rest else e = .building
+
+/-- The watcher runs the fresh rebuild and writes `rebuildFailed` when it fails, so a rebuild is over once the watcher
+wrote that or stopped. A rebuild that worked ends in a new `ready`. -/
+def rebuildUnderWay (now : Now) (events : List Event) : Bool :=
+  now.watcherRuns && rebuildStarted events
+
+/-- The event the watcher last started a version with, and the events after it. -/
+def lastStart : List Event → Option (Event × List Event)
+  | [] => none
+  | e :: rest =>
+    match lastStart rest with
+    | some found => some found
+    | none => if e.starts.isSome then some (e, rest) else none
+
+/-- What the loader or linker wrote for generation `g`. -/
+def outcome (g : Nat) : List Event → Option Answer
+  | [] => none
+  | .reloaded n :: rest => if n = g then some .reloaded else outcome g rest
+  | .failed n :: rest => if n = g then some .compileError else outcome g rest
+  | .loadFailed n :: rest => if n = g then some .rebuild else outcome g rest
+  | _ :: rest => outcome g rest
+
+/-- "When its digest is the file's digest, the answer is that event, or the outcome of its generation." -/
+def fileAnswer (onDisk : Version) (since : List Event) : Option Answer :=
+  match lastStart since with
+  | some (.compiling v g, rest) => if v = onDisk then outcome g rest else none
+  | some (.unchanged v, _) => if v = onDisk then some .unchanged else none
+  | some (.refused v, _) => if v = onDisk then some .rebuild else none
+  | _ => none
+
+/-- Exit 0 says the app runs this version now. Once that app ended, `wait` waits for a fresh rebuild that is under
+way and otherwise says the app ended. -/
+def standing (now : Now) (building : Bool) (a : Answer) : Answer :=
+  if a.exit = some 0 ∧ now.appRuns = false then (if building then .pending else .stale) else a
+
+def waitAnswer (log : List Event) (now : Now) : Answer :=
+  match sinceReady log with
+  | none => if rebuildUnderWay now log then .pending else .stale
+  | some (thisBuild, since) =>
+    let building := rebuildUnderWay now since
+    standing now building <|
+      if thisBuild = false ∧ building = false then .stale
+      else match fileAnswer now.onDisk since with
+        | some a => a
+        | none =>
+          if building then .pending
+          else if now.onDisk = .built ∧ since.any Event.aboutTheFile = false then .unchanged
+          else if now.appRuns = false then .stale
+          else if now.watcherRuns = false then .stale
+          else if .watching ∈ since ∧ now.changedBeforeWatching = true
+              ∧ since.any (·.starts = some now.onDisk) = false then .stale
+          else .pending
+
+/-- The events after the last `ready`, or all of them when there is none: the ones `wait` reads for a rebuild. -/
+def current (log : List Event) : List Event := ((sinceReady log).map (·.2)).getD log
+
+/-- Why a fresh rebuild gave no new app: the reason the watcher wrote, or that the watcher stopped before it ended. -/
+inductive Why | wrote (reason : Nat) | watcherStopped
+deriving DecidableEq
+
+/-- Why the last fresh rebuild that failed did, among events with no `ready`. The one under way has not failed, and a
+rebuild that another one follows with no word of its end was cut off with its watcher. -/
+def whyIn (now : Now) : List Event → Option Why
+  | [] => none
+  | e :: rest =>
+    match whyIn now rest with
+    | some why => some why
+    | none =>
+      match e with
+      | .rebuildFailed reason => some (.wrote reason)
+      | .building => if now.watcherRuns && !rest.any Event.aboutARebuild then none else some .watcherStopped
+      | _ => none
+
+/-- What one look of `wait` gives: the answer, and the reason it prints under it as `fresh rebuild failed:`. While the
+answer is `pending` nothing is printed and `wait` looks again, until its timeout ends it with exit 3. -/
+structure Reply where
+  answer : Answer
+  why : Option Why
+deriving DecidableEq
+
+/-- A file outside the hot build needs a rebuild, whatever the log says. -/
+def reply (log : List Event) (now : Now) (inTheHotBuild : Bool) : Reply where
+  answer := if inTheHotBuild then waitAnswer log now else .rebuild
+  why := whyIn now (current log)
+
+theorem standing_zero {now : Now} {building : Bool} {a : Answer}
+    (h : (standing now building a).exit = some 0) : now.appRuns = true := by
+  cases hr : now.appRuns <;> cases a <;> cases building <;> simp_all [standing, Answer.exit]
+
+theorem exit_zero_only_while_the_app_runs (log : List Event) (now : Now)
+    (h : (waitAnswer log now).exit = some 0) : now.appRuns = true := by
+  unfold waitAnswer at h
+  split at h
+  · split at h <;> simp [Answer.exit] at h
+  · exact standing_zero h
+
+theorem outcome_is_an_answer (g : Nat) (events : List Event) (a : Answer) (h : outcome g events = some a) :
+    a = .reloaded ∨ a = .compileError ∨ a = .rebuild := by
+  induction events with
+  | nil => simp [outcome] at h
+  | cons e rest ih =>
+    cases e <;> simp only [outcome] at h <;> (try split at h) <;> simp_all
+
+theorem fileAnswer_is_an_answer (v : Version) (since : List Event) (a : Answer) (h : fileAnswer v since = some a) :
+    a = .reloaded ∨ a = .unchanged ∨ a = .compileError ∨ a = .rebuild := by
+  unfold fileAnswer at h
+  split at h <;> (try split at h) <;> simp_all
+  rcases outcome_is_an_answer _ _ _ h with r | r | r <;> simp [r]
+
+theorem an_ended_app_is_answered_at_once (log : List Event) (now : Now) (thisBuild : Bool) (since : List Event)
+    (reported : sinceReady log = some (thisBuild, since)) (noRebuild : rebuildUnderWay now since = false)
+    (ended : now.appRuns = false) :
+    waitAnswer log now = .stale
+      ∨ ((waitAnswer log now = .compileError ∨ waitAnswer log now = .rebuild)
+          ∧ fileAnswer now.onDisk since = some (waitAnswer log now)) := by
+  cases thisBuild
+  · simp [waitAnswer, reported, noRebuild, standing, Answer.exit]
+  · cases hf : fileAnswer now.onDisk since with
+    | none =>
+      cases onDisk : now.onDisk <;> cases mentioned : since.any Event.aboutTheFile
+        <;> simp_all [waitAnswer, standing, Answer.exit]
+    | some a =>
+      rcases fileAnswer_is_an_answer _ _ _ hf with h | h | h | h
+        <;> simp [waitAnswer, reported, noRebuild, hf, ended, standing, h, Answer.exit]
+
+theorem sinceReady_end (before after : List Event) (none_after : ∀ e ∈ after, ∀ b, e ≠ .ready b) :
+    sinceReady (before ++ after) = (sinceReady before).map fun found => (found.1, found.2 ++ after) := by
+  have quiet : sinceReady after = none := by
+    induction after with
+    | nil => rfl
+    | cons e rest ih =>
+      have := ih fun other inside => none_after other (List.mem_cons_of_mem _ inside)
+      cases e <;> simp_all [sinceReady]
+  induction before with
+  | nil => simpa [sinceReady] using quiet
+  | cons e rest ih => cases hr : sinceReady rest <;> cases e <;> simp_all [sinceReady]
+
+theorem sinceReady_none {log : List Event} (h : sinceReady log = none) : ∀ e ∈ log, ∀ b, e ≠ .ready b := by
+  induction log with
+  | nil => simp
+  | cons e rest ih => cases hr : sinceReady rest <;> cases e <;> simp_all [sinceReady]
+
+theorem sinceReady_some {log since : List Event} {b : Bool} (h : sinceReady log = some (b, since)) :
+    (∃ before, log = before ++ since) ∧ ∀ e ∈ since, ∀ b, e ≠ .ready b := by
+  induction log with
+  | nil => simp [sinceReady] at h
+  | cons e rest ih =>
+    cases hr : sinceReady rest with
+    | some found =>
+      simp only [sinceReady, hr, Option.some.injEq] at h
+      subst h
+      obtain ⟨⟨before, split⟩, none⟩ := ih hr
+      exact ⟨⟨e :: before, by rw [List.cons_append, ← split]⟩, none⟩
+    | none =>
+      have quiet := sinceReady_none hr
+      cases e <;> simp [sinceReady, hr] at h
+      obtain ⟨_, rfl⟩ := h
+      exact ⟨⟨[_], rfl⟩, quiet⟩
+
+/-- The rules are not met by never answering 0: a file nobody edited answers 0 while the app runs. -/
+example : (waitAnswer [.ready true, .watching] ⟨.built, true, true, true⟩).exit = some 0 := by decide
+
+/-- Nor by waiting for ever: once a rebuild failed, a file nobody edited is answered again. -/
+example : waitAnswer [.ready true, .watching, .building] ⟨.built, true, true, true⟩ = .pending
+    ∧ waitAnswer [.ready true, .watching, .building, .rebuildFailed 0] ⟨.built, true, true, true⟩ = .unchanged := by
+  decide
+
+/-! The words for a log and for what `wait` finds beside it, in docs/proofs/wait-answers.txt and in the cases of R9 and
+R10, which proofs/cases/wait.py describes. No rule rests on them. -/
+
+def Version.word : Version → String | .built => "built" | .edited => "edited"
+
+def Event.word : Event → String
+  | .ready true => "ready"
+  | .ready false => "ready-other-build"
+  | .building => "building"
+  | .rebuildFailed _ => "rebuild-failed"
+  | .watching => "watching"
+  | .compiling v g => s!"compiling-{v.word}-{g}"
+  | .unchanged v => s!"unchanged-{v.word}"
+  | .refused v => s!"refused-{v.word}"
+  | .reloaded g => s!"reloaded-{g}"
+  | .failed g => s!"failed-{g}"
+  | .loadFailed g => s!"load-failed-{g}"
+
+def Version.read : String → Except String Version
+  | "built" => .ok .built
+  | "edited" => .ok .edited
+  | word => .error s!"{word} is no version"
+
+def readNumber (word : String) : Except String Nat := word.toNat?.elim (.error s!"{word} is no number") .ok
+
+/-- The reason of a failed rebuild is its place in the log, so that no two are the same. -/
+def Event.read (place : Nat) (word : String) : Except String Event :=
+  match word.splitOn "-" with
+  | ["ready"] => .ok (.ready true)
+  | ["ready", "other", "build"] => .ok (.ready false)
+  | ["building"] => .ok .building
+  | ["rebuild", "failed"] => .ok (.rebuildFailed place)
+  | ["watching"] => .ok .watching
+  | ["compiling", v, g] => return .compiling (← Version.read v) (← readNumber g)
+  | ["unchanged", v] => return .unchanged (← Version.read v)
+  | ["refused", v] => return .refused (← Version.read v)
+  | ["reloaded", g] => return .reloaded (← readNumber g)
+  | ["failed", g] => return .failed (← readNumber g)
+  | ["load", "failed", g] => return .loadFailed (← readNumber g)
+  | _ => .error s!"{word} is no event"
+
+def readLog (place : Nat) : List String → Except String (List Event)
+  | [] => .ok []
+  | word :: rest => return (← Event.read place word) :: (← readLog (place + 1) rest)
+
+def readEither (yes no word : String) : Except String Bool :=
+  if word = yes then .ok true else if word = no then .ok false else .error s!"{word} is neither {yes} nor {no}"
+
+def Reply.words (r : Reply) : String :=
+  (match r.answer with
+    | .reloaded => "exit 0, reloaded"
+    | .unchanged => "exit 0, unchanged"
+    | .compileError => "exit 1"
+    | .rebuild => "exit 2"
+    | .stale => "exit 3"
+    | .pending => "waits")
+  ++ match r.why with
+    | none => ""
+    | some (.wrote reason) => s!", fresh rebuild failed for reason {reason}"
+    | some .watcherStopped => ", fresh rebuild failed as the watcher stopped"
+
+/-- What the spec answers to one case. -/
+def answerCase (line : String) : Except String String := do
+  let [found, log] := line.splitOn " | " | .error "a case has two parts"
+  let [_, file, app, watcher, saved] := found.splitOn " " | .error "the first part has five words"
+  let now : Now := {
+    onDisk := ← if file = "outside" then .ok .edited else Version.read file
+    appRuns := ← readEither "app-runs" "app-ended" app
+    watcherRuns := ← readEither "watcher-runs" "watcher-stopped" watcher
+    changedBeforeWatching := ← readEither "saved-before" "saved-after" saved }
+  return (reply (← readLog 0 ((log.splitOn " ").filter (· ≠ ""))) now (file ≠ "outside")).words

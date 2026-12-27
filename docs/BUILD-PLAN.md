@@ -13,21 +13,21 @@ The pieces of the build itself are in the [product requirements, section 6](PRD.
 | [x] | 1 | The code as it was | - | none | `scripts/check.sh` | normal | it joined |
 | [x] | 2 | Prove R1 | 1 | R1 | `sh scripts/proofs.sh R1` | independent | the check passes |
 | [x] | 3 | Prove R2 | 1 | R2 | `sh scripts/proofs.sh R2` | independent | the check passes |
-| [ ] | 4 | Prove R3 | 1 | R3 | `sh scripts/proofs.sh R3` | independent | the check passes |
+| [x] | 4 | Prove R3 | 1 | R3 | `sh scripts/proofs.sh R3` | independent | the check passes |
 | [x] | 5 | Prove R4 | 1 | R4 | `sh scripts/proofs.sh R4` | independent | the check passes |
 | [ ] | 6 | Prove R5 | 1 | R5 | `sh scripts/proofs.sh R5` | independent | the check passes |
 | [x] | 7 | Prove R6 | 1 | R6 | `sh scripts/proofs.sh R6` | independent | the check passes |
 | [ ] | 8 | Prove R7 | 1 | R7 | `sh scripts/proofs.sh R7` | independent | the check passes |
 | [ ] | 9 | Prove R8 | 1 | R8 | `sh scripts/proofs.sh R8` | independent | the check passes |
-| [ ] | 10 | Prove R9 | 1 | R9 | `sh scripts/proofs.sh R9` | independent | the check passes |
-| [ ] | 11 | Prove R10 | 1 | R10 | `sh scripts/proofs.sh R10` | independent | the check passes |
+| [x] | 10 | Prove R9 | 1 | R9 | `sh scripts/proofs.sh R9` | independent | the check passes |
+| [x] | 11 | Prove R10 | 1 | R10 | `sh scripts/proofs.sh R10` | independent | the check passes |
 | [x] | 12 | Prove R11 | 1 | R11 | `sh scripts/proofs.sh R11` | independent | the check passes |
 
 Piece 2 is proved by [`proofs/tla/Wait.tla`](../proofs/tla/Wait.tla) and piece 3 by [`proofs/Rules/R2.lean`](../proofs/Rules/R2.lean).
+Piece 4 is proved by [`proofs/tla/R3.tla`](../proofs/tla/R3.tla), for the actors of `Wait.tla`.
 Piece 5 is proved by [`proofs/tla/Failed.tla`](../proofs/tla/Failed.tla), piece 7 by [`proofs/tla/Rebuild.tla`](../proofs/tla/Rebuild.tla) and piece 12 by [`proofs/Rules/R11.lean`](../proofs/Rules/R11.lean).
+Pieces 10 and 11 are proved by [`proofs/Rules/R9.lean`](../proofs/Rules/R9.lean) and [`proofs/Rules/R10.lean`](../proofs/Rules/R10.lean), for the spec of `stoke wait` in [`proofs/Rules/Wait.lean`](../proofs/Rules/Wait.lean).
 The architecture document names [three cases outside these proofs](ARCHITECTURE.md#111-rules-to-prove), such as a second simulator.
-Pieces 4, 10 and 11 start from [`proofs/WaitExit.lean`](proofs/WaitExit.lean), a Lean spec of `stoke wait` that already proves R10 and parts of R1, R3 and R9.
-Its table of cases ties the spec to the Swift code.
 Piece 8 starts from [`proofs/WatcherLock.lean`](proofs/WatcherLock.lean), which proves R7 for a Lean spec of the watcher's lock.
 
 ## Order
@@ -40,5 +40,6 @@ flowchart LR
 ```
 
 The `plan-first` check runs on macOS, because the cases of a proved rule run on stoke itself and `StokeCore` imports Apple's CryptoKit.
-Two files run the built `stoke` without a simulator, for the cases of any rule:
-[`proofs/cases/session.py`](../proofs/cases/session.py) runs its watcher and `stoke wait` in a session folder, and [`proofs/cases/hotapp.py`](../proofs/cases/hotapp.py) runs `start`, `relaunch` and the fresh rebuild too, with a small Mac program as the app.
+Three files run the built `stoke` without a simulator, for the cases of any rule:
+[`proofs/cases/session.py`](../proofs/cases/session.py) runs its watcher and `stoke wait` in a session folder.
+[`proofs/cases/developer.py`](../proofs/cases/developer.py) runs `start`, `relaunch` and the fresh rebuild too, with small scripts in place of Xcode and the simulator, and [`proofs/cases/hotapp.py`](../proofs/cases/hotapp.py) runs them on a small Mac program that is really compiled.
