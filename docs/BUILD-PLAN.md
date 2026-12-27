@@ -21,10 +21,12 @@ The pieces of the build itself are in the [product requirements, section 6](PRD.
 | [ ] | 9 | Prove R8 | 1 | R8 | `sh scripts/proofs.sh R8` | independent | the check passes |
 | [ ] | 10 | Prove R9 | 1 | R9 | `sh scripts/proofs.sh R9` | independent | the check passes |
 | [ ] | 11 | Prove R10 | 1 | R10 | `sh scripts/proofs.sh R10` | independent | the check passes |
+| [ ] | 12 | Prove R11 | 1 | R11 | `sh scripts/proofs.sh R11` | independent | the check passes |
 
 Pieces 2, 4, 10 and 11 start from [`proofs/WaitExit.lean`](proofs/WaitExit.lean), a Lean spec of `stoke wait` that already proves R10 and parts of R1, R3 and R9.
 Its table of cases ties the spec to the Swift code.
 Piece 8 starts from [`proofs/WatcherLock.lean`](proofs/WatcherLock.lean), which proves R7 for a Lean spec of the watcher's lock.
+Piece 12 starts from [`proofs/KeptBuild.lean`](proofs/KeptBuild.lean), which proves R11 for a Lean spec of the fresh rebuild's kept copy.
 
 ## Order
 
@@ -32,7 +34,7 @@ Every piece needs only piece 1, so they can be done in any order: the next is th
 
 ```mermaid
 flowchart LR
-    one["1: the code as it was"] --> rules["2 to 11: one proof each"]
+    one["1: the code as it was"] --> rules["2 to 12: one proof each"]
 ```
 
 The `plan-first` check runs on Linux.
