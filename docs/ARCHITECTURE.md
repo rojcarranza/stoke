@@ -397,6 +397,7 @@ Every command finds `.stoke.json` from `--settings`, `STOKE_SETTINGS` or the nea
 An app that an earlier `start` left on another simulator would go on loading edits compiled for the new app, and `wait` would take its answer for the new app's.
 So `start`, once its build worked, and `relaunch` end every app of the session before they launch, on whichever simulator it runs.
 They find these apps by the session folder in `STOKE_SESSION`, which each was launched with.
+They kill those apps, and exit 1 when one still runs 10 seconds later.
 The bundle id would also find the app of another working copy, and the process number in the last `ready` is gone after a `start` that emptied the log and then failed to build.
 A `start` that fails to build leaves the earlier app running.
 
