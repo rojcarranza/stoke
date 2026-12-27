@@ -19,7 +19,7 @@ struct ContentView: View {
                 }
             Rectangle()
                 .fill(counter.stripeColor)
-                .frame(height: 40)
+                .frame(height: StripeStyle().height)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 16) {
                 ForEach(0..<4) { index in
                     tile(index)

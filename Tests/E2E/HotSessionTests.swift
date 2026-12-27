@@ -231,7 +231,105 @@ final class HotSessionTests: SimulatorSessionCase {
         XCTAssertNotEqual(readyPids().last, pid, "the app was rebuilt and relaunched")
     }
 
-    /// The same bug when the files on disk build into an app that crashes at launch: the old app has ended by then, so
+    /// Bug: a fresh rebuild that failed after the link, here in a script the project runs last, had replaced the app's
+    /// Swift module and executable, so the next edit was compiled for a stored property the running app does not have
+    /// and `wait` still answered 0. After one that failed at the link, which takes the executable away, every edit was
+    /// refused. The size of `StripeStyle`, which the compiler writes into the edit that shows it, tells which build an
+    /// edit was compiled against. A compile error alone broke nothing here; the test keeps that so.
+    func testZBEditAfterAFailedRebuildUsesTheRunningAppsBuild() throws {
+        let style = Self.app.appendingPathComponent("StokeTestApp/StripeStyle.swift").path
+        let project = Self.app.appendingPathComponent("StokeTestApp.xcodeproj/project.pbxproj").path
+        func showSize(_ title: String) throws -> Int {
+            try replaceLine(
+                containing: "Text(\"Hot reload",
+                with: "                    Text(\"Hot reload \(title) \\(MemoryLayout<StripeStyle>.size)\")")
+            let answer = wait(Self.contentView)
+            XCTAssertEqual(answer.status, 0, answer.output)
+            return try styleSize(after: "Hot reload \(title)")
+        }
+        try makeTheNextLoadThe50th()
+        let failures = eventCount("rebuild-failed")
+        let pid = try XCTUnwrap(readyPids().last)
+        let property = "    var added = 0.0\n"
+        try edit(style, "struct StripeStyle {\n", "struct StripeStyle {\n" + property)
+        XCTAssertEqual(wait(style).status, 2)
+
+        // Every file compiles, the app links, and the project's last script fails, as a lint check would.
+        let phases = "/* Begin PBXSourcesBuildPhase section */\n"
+        let script = """
+            5D0A000000000000000000F1 /* Lint */ = {isa = PBXShellScriptBuildPhase; alwaysOutOfDate = 1; \
+            buildActionMask = 2147483647; files = (); inputPaths = (); outputPaths = (); \
+            runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh; shellScript = "exit 1"; };
+
+            """
+        let last = "5D0A00000000000000000009 /* Resources */,\n"
+        try edit(project, phases, phases + script)
+        try edit(project, last, last + "5D0A000000000000000000F1 /* Lint */,\n")
+        let size = try showSize("one")
+        try waitForEvent("rebuild-failed", after: failures, timeout: 120)
+        XCTAssertEqual(try showSize("two"), size, "compiled for the running app after a failed script")
+        try waitForEvent("rebuild-failed", after: failures + 1, timeout: 120)
+
+        // Every file compiles and the app does not link.
+        try edit(Self.model, #""\(count) taps"#, #""\(unlinkedColor()) \(count) taps"#)
+        XCTAssertEqual(wait(Self.model).status, 2)
+        try waitForEvent("rebuild-failed", after: failures + 2, timeout: 120)
+        XCTAssertEqual(try showSize("three"), size, "compiled for the running app after a failed link")
+        try waitForEvent("rebuild-failed", after: failures + 3, timeout: 120)
+
+        try edit(Self.model, #""\(unlinkedColor()) \(count) taps"#, #"1 + "\(count) taps"#)
+        XCTAssertEqual(wait(Self.model).status, 1)
+        XCTAssertEqual(try showSize("four"), size)
+        try waitForEvent("rebuild-failed", after: failures + 4, timeout: 120)
+        XCTAssertEqual(try showSize("five"), size, "compiled for the running app after a compile error")
+        try waitForEvent("rebuild-failed", after: failures + 5, timeout: 120)
+        XCTAssertEqual(readyPids().last, pid, "the app was not relaunched")
+
+        // Once the app builds, the next load rebuilds it with the added property, from the build put back.
+        try edit(project, script, "")
+        try edit(project, last + "5D0A000000000000000000F1 /* Lint */,\n", last)
+        let launches = eventCount("ready")
+        try edit(Self.model, #"1 + "\(count) taps"#, #""\(count) taps"#)
+        XCTAssertEqual(wait(Self.model).status, 0)
+        try waitForEvent("ready", after: launches, timeout: 300)
+        XCTAssertEqual(wait(Self.contentView).status, 0)
+        XCTAssertEqual(try styleSize(after: "Hot reload five"), size + 8, "the rebuilt app has the added property")
+
+        try edit(style, property, "")
+        XCTAssertEqual(Self.stoke(["start", "--device", Self.device]).status, 0)
+    }
+
+    /// The same bug through `relaunch`, which installed whatever a rebuild stopped halfway had left.
+    func testZCRelaunchRefusesAHalfRebuiltApp() throws {
+        let kept = Self.app.appendingPathComponent(".stoke/StokeTestApp/kept-build").path
+        try makeTheNextLoadThe50th()
+        try replaceLine(containing: "Text(\"Hot reload", with: "                    Text(\"Hot reload half\")")
+        XCTAssertEqual(wait(Self.contentView).status, 0)
+        let deadline = Date() + 60
+        while !FileManager.default.fileExists(atPath: kept) {
+            guard Date() < deadline else { return XCTFail("no rebuild began after 60 s") }
+            Thread.sleep(forTimeInterval: 0.02)
+        }
+        let during = Self.stoke(["relaunch"])
+        XCTAssertEqual(during.status, 1, during.output)
+        XCTAssertTrue(during.output.contains("a fresh rebuild is under way"), during.output)
+
+        XCTAssertEqual(Self.stoke(["stop"]).status, 0)
+        let after = Self.stoke(["relaunch"])
+        XCTAssertEqual(after.status, 1, after.output)
+        XCTAssertTrue(after.output.contains("stopped halfway: run stoke start"), after.output)
+
+        // `stop` ends the watcher and not the xcodebuild it ran, and two builds cannot share a build folder.
+        while Self.run("/usr/bin/pgrep", ["-f", "xcodebuild.*\(Self.app.lastPathComponent)"]).status == 0 {
+            guard Date() < deadline + 120 else { return XCTFail("the stopped rebuild still runs") }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        let started = Self.stoke(["start", "--device", Self.device])
+        XCTAssertEqual(started.status, 0, started.output)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: kept))
+    }
+
+    /// `wait` waited out its timeout too when the files on disk build into an app that crashes at launch: the old app has ended by then, so
     /// nothing runs, and a later edit cannot load either.
     func testZBuildThatCrashesAtLaunchIsAnsweredAtOnce() throws {
         let main = Self.app.appendingPathComponent("StokeTestApp/StokeTestApp.swift").path
@@ -320,16 +418,23 @@ final class HotSessionTests: SimulatorSessionCase {
     }
 
     /// Waits until the log holds more than `count` events of this name.
-    func waitForEvent(_ name: String, after count: Int) throws {
-        let deadline = Date() + 30
+    func waitForEvent(_ name: String, after count: Int, timeout: Double = 30) throws {
+        let deadline = Date() + timeout
         while eventCount(name) <= count {
             guard Date() < deadline else {
                 throw NSError(
                     domain: "HotSessionTests", code: 3,
-                    userInfo: [NSLocalizedDescriptionKey: "no \(name) event after 30 s"])
+                    userInfo: [NSLocalizedDescriptionKey: "no \(name) event after \(timeout) s"])
             }
             Thread.sleep(forTimeInterval: 0.05)
         }
+    }
+
+    /// The size of `StripeStyle` that the main screen's title shows after `title`.
+    func styleSize(after title: String) throws -> Int {
+        let tree = Self.stoke(["tree"])
+        let found = try XCTUnwrap(tree.output.range(of: "\(title) \\d+", options: .regularExpression), tree.output)
+        return try XCTUnwrap(Int(tree.output[found].dropFirst(title.count + 1)))
     }
 
     func replaceLine(containing marker: String, with line: String) throws {

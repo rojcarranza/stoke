@@ -12,6 +12,10 @@ Release notes for each version are also on the [releases page](https://github.co
 - A `stoke` command that looks for the watcher while one starts no longer makes that watcher fail with "another watcher already runs".
 - When the fresh rebuild after the 50th load fails, `stoke wait` answers at once and prints why.
   It used to wait out its timeout and exit 3 with no reason.
+- An edit after a failed fresh rebuild is compiled against the build the running app has.
+  When the rebuild failed in a script after the link, the edit used to be compiled against the new build, and could answer exit 0 for code that did not fit the app.
+  When it failed at the link, every later edit was refused.
+- `stoke relaunch` exits 1 while a fresh rebuild runs, or after one was stopped halfway, instead of installing a half-built app.
 - `stoke start` and `stoke relaunch` say at once when the app ends at launch, instead of after 60 s.
 
 ## 0.2.1

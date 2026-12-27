@@ -14,6 +14,8 @@ enum Commands {
         let state = try HotBuild.build(context, device: device, appArguments: appArguments)
         let warmUp = try GenerationBuilder(context: context, state: state).warmUp()
         try state.save(context.paths)
+        // A fresh rebuild stopped halfway leaves its copy, which `relaunch` refuses until this build replaced both.
+        try context.paths.keptBuild.discard()
         let ready = try HotBuild.launch(context, state: state)
         warmUp.waitUntilExit()
         try startWatcher(context, fromDisk: false)
@@ -25,14 +27,26 @@ enum Commands {
 
     /// `relaunch`: the same build, launched again: no bundle is loaded, and the generation starts at 0.
     static func relaunch(_ context: Context) throws -> Int32 {
-        var state = try SessionState.load(context.paths)
+        // Before the watcher is stopped, so a rebuild under way goes on, and after, as one can begin in between.
+        try refuseHalfRebuilt(context)
         stopWatcher(context)
+        try refuseHalfRebuilt(context)
+        var state = try SessionState.load(context.paths)
         state.generation = 0
         try state.save(context.paths)
         let ready = try HotBuild.launch(context, state: state)
         try startWatcher(context, fromDisk: true)
         print("ready: \(context.settings.bundleId) pid \(ready.pid ?? 0), generation 0")
         return 0
+    }
+
+    /// The build folder may hold parts of two builds then, so an app installed from it could differ from the session.
+    static func refuseHalfRebuilt(_ context: Context) throws {
+        guard context.paths.keptBuild.exists else { return }
+        throw StokeError(
+            WatcherLock.holder(context.paths.watcherLock) == nil
+                ? "a fresh rebuild was stopped halfway: run stoke start"
+                : "a fresh rebuild is under way, which relaunches the app itself")
     }
 
     static func startWatcher(_ context: Context, fromDisk: Bool) throws {

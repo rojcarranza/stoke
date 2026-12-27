@@ -144,16 +144,34 @@ final class Watcher {
         // Let the loader answer this generation first, so `wait` for it gets its own answer.
         _ = context.waitForEvent("reloaded", after: ready, timeout: 10) { ($0.generation ?? 0) >= generation }
         log.append(Event("building", reason: "\(generation) loads reached the reload limit of \(context.reloadLimit)"))
+        let kept = context.paths.keptBuild
         let fresh: SessionState
+        do {
+            try kept.keep()
+        } catch {
+            log.append(Event("rebuild-failed", reason: "cannot keep a copy of the app's build: \(error)"))
+            return
+        }
         do {
             fresh = try HotBuild.build(context, device: state.device, appArguments: state.appArguments)
         } catch {
+            do {
+                try kept.restore()
+            } catch let restoreError {
+                // No edit can be compiled for the running app any more, so this watcher ends, as below.
+                log.append(
+                    Event("rebuild-failed", reason: "\(error)\nthe app's build was not put back: \(restoreError)"))
+                say("the app's build was not put back, so this watcher ends: \(restoreError)")
+                exit(1)
+            }
             // The app still runs the build in `state`, so edits go on loading, and each load tries the rebuild again.
             log.append(Event("rebuild-failed", reason: "\(error)"))
             return
         }
         do {
+            // The state first: until it describes the new build, the copy must say that the two may differ.
             try fresh.save(context.paths)
+            try kept.discard()
             _ = try HotBuild.launch(context, state: fresh)
         } catch {
             // The new build took the old one's place on disk and no app runs it, so no edit can load until the next
