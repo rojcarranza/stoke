@@ -117,6 +117,30 @@ def an_app_that_ended_is_relaunched_too(loads):
     loads.runs("after a rebuild that worked", build=2)
 
 
+def a_state_file_that_refuses_the_50th_load_puts_nothing_off(loads):
+    loads.load(49)
+    # The watcher answers this after it wrote 49 to state.json.
+    loads.next_source(2)
+    loads.hot.refuse("state.json")
+    loads.hot.next_build("freed")
+    loads.load(1)
+    loads.then("rebuild", "ready")
+    loads.runs("after a rebuild that worked", build=2)
+
+
+def a_state_file_that_refuses_the_new_build_keeps_the_old_one(loads):
+    loads.load(49)
+    loads.next_source(2)
+    loads.hot.refuse("state.json")
+    loads.load(1)
+    loads.then("rebuild", "failed")
+    loads.runs("after a rebuild that could not be saved", build=1, app=loads.app)
+    loads.hot.unlock()
+    loads.load(1)
+    loads.then("rebuild", "ready")
+    loads.runs("after a rebuild that worked", build=2)
+
+
 def replay(numbered):
     number, case = numbered
     loads = Loads(f"{folder}/app{number}", xcode)
@@ -134,6 +158,8 @@ with ScratchFolder() as folder:
     cases = [
         a_failed_rebuild_is_tried_again, a_relaunch_begins_the_count_again,
         the_watcher_ends_when_the_new_app_does_not_launch, an_app_that_ended_is_relaunched_too,
+        a_state_file_that_refuses_the_50th_load_puts_nothing_off,
+        a_state_file_that_refuses_the_new_build_keeps_the_old_one,
     ]
     with ThreadPoolExecutor() as pool:
         failures = [failure for failure in pool.map(replay, enumerate(cases)) if failure]

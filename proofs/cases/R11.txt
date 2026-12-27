@@ -47,3 +47,8 @@ start:works start:crashes:elsewhere relaunch edit start:works edit
 start:works start:works:elsewhere rebuild:works edit start:works edit
 start:works start:works:elsewhere rebuild:refused relaunch edit
 start:works end-stoke start:works:elsewhere edit
+start:unwatched late-watcher edit relaunch edit
+start:unwatched start:killed-half late-watcher edit start:works edit
+start:unwatched start:killed-late late-watcher edit start:works edit
+start:unwatched edit start:met edit
+start:works edit start:unwatched start:link late-watcher edit relaunch edit
