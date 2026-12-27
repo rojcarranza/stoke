@@ -87,11 +87,12 @@ enum Commands {
                 throw StokeError("cannot read \(path)")
             }
             let events = context.log.read()
+            let ready = events.last { $0.event == "ready" }
             let modified = modificationTime(path)
             let answer = WaitDecision.decide(
                 events: events, file: path, digest: sha256Hex(data), builtDigest: state.builtDigests[path],
                 sourceId: state.sourceId, modified: modified,
-                watcherRunning: WatcherLock.holder(context.paths) != nil, appRunning: appRunning(events))
+                watcherRunning: WatcherLock.holder(context.paths) != nil, appRunning: ready.map(appRuns) ?? true)
             switch answer {
             case .reloaded(let event):
                 let views = (event.views ?? []).joined(separator: ", ")
@@ -124,13 +125,6 @@ enum Commands {
                 sleepSeconds(0.05)
             }
         }
-    }
-
-    /// Whether the app that last reported ready still runs; a ready event with no pid counts as running.
-    static func appRunning(_ events: [Event]) -> Bool {
-        guard let pid = events.last(where: { $0.event == "ready" })?.pid else { return true }
-        // EPERM: the process exists but runs as another user.
-        return kill(pid_t(pid), 0) == 0 || errno == EPERM
     }
 
     /// `totals`: adds up this working copy's history of starts and wait answers.

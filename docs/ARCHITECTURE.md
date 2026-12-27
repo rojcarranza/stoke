@@ -414,6 +414,7 @@ The CLI writes it into the built app as `stoke-source-id`, and the loader reads 
   After `start` and the fresh rebuild the watcher loads every such file, so this happens after `relaunch`: the relaunched app runs the build, not the edits.
 - the app that reported `ready` has ended, whether the file was reloaded, had nothing to load or has no answer yet.
   `wait` checks the `ready` event's process each time it reads the log, every 0.05 s, and prints `stale: the app ended (pid N)`.
+  An app that ended counts as ended before the simulator has collected its process, and so does one whose process number a later program took over.
   A version that does not compile still answers 1 and one that needs a rebuild 2, since both hold without the app.
   During the fresh rebuild after the 50th load, which ends the app on purpose, `wait` waits for the new app instead.
 
@@ -560,6 +561,7 @@ Apps never copy them.
   - `wait` after a file goes back to text an earlier generation loaded
   - `wait` when the app has ended, for a file with and without an answer or an edit, and when the fresh rebuild ended it on purpose
   - `wait` on every case of the table its written spec prints (below)
+  - whether the app runs, for one that ended a moment ago and for a later program with its process number
   - `totals` on the history the test app's sessions wrote
   - the tree lines and layout checks, on what the loader read from the test app's layout screens (`Tests/StokeCoreTests/Readings`)
 - End to end in `Tests/E2E` (`STOKE_E2E=1 swift test --filter E2E`), on a simulator against the test app in `TestApp/`, as one session in order:
