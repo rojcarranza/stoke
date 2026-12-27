@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   plan-first:
-    runs-on: ubuntu-latest
+    runs-on: macos-26
     timeout-minutes: 60
     env:
       BASE: origin/${{ github.base_ref }}
