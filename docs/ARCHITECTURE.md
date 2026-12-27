@@ -182,7 +182,7 @@ Built:
 | CLI to app bundle | `stoke-source-id` file, written into the built app after the hot build and before install | the build's source id, which the loader reads from the installed app |
 | loader to CLI | `events.jsonl` | `ready` (with the source id read from the installed app), `pill-hidden`, `reloaded`, `rebuild` for a failed load, and `tree` |
 | loader to CLI | `tree.json` | the elements read for the last request |
-| CLI to `events.jsonl` | same file | `building`, `watching`, `compiling`, `failed` (compile error), `rebuild` (edit check refusal or failed link), `unchanged` and `stopped`, written by the CLI |
+| CLI to `events.jsonl` | same file | `building`, `rebuild-failed`, `watching`, `compiling`, `failed` (compile error), `rebuild` (edit check refusal or failed link), `unchanged` and `stopped`, written by the CLI |
 
 `start` and `relaunch` empty `drop/` before launching, so a relaunched loader never loads a bundle built against an older executable.
 
@@ -333,6 +333,15 @@ After 50 loads the CLI rebuilds and relaunches.
 A new hot build also resets the built-copy baseline for the edit check.
 The limit is HotReloadKit's; tune it from measurement.
 
+The rebuild compiles every file on disk, so it can fail where the edits themselves loaded.
+The watcher then writes `rebuild-failed` with the reason, and what holds next depends on how far the rebuild came:
+
+- The build failed, for example because another file does not compile: the app was not touched and keeps its old build with every edit loaded so far.
+  Edits go on loading, and each load tries the rebuild again.
+- The build worked and the app did not come up, for example because the code on disk crashes at launch: no app runs the new build, so no edit can load.
+  The watcher ends, and `start` begins again.
+  An app that ends at launch is noticed at once; one that runs and never reports `ready` is given 60 s.
+
 **Compile errors.** swiftc output is parsed into `path:line:column: error: message`, written as a `failed` event with an `errors` field, and answered as exit 1. The app keeps running the previous generation.
 Built: answered 0.34 to 0.43 s after the save (median 0.37 s).
 
@@ -380,6 +389,12 @@ Exit codes of `wait`:
 An unchanged answer prints that the app already runs this version, and claims no reload.
 Both hold only while the app that last reported `ready` still runs: once it has ended, `wait` never exits 0.
 
+**Rule: `wait` never waits for a fresh rebuild that has failed.**
+Once the rebuild after the 50th load failed, or the watcher that ran it stopped, `wait` answers as if it had never been tried.
+While the old app runs, that is 0 for a file version it runs, and an edit still loads.
+When the app has ended or the watcher is gone, it is 3 as the stale check below says.
+Under every such answer `wait` prints `fresh rebuild failed:` with the reason, such as the compile errors, until an app reports `ready` again.
+
 **events.jsonl.**
 One JSON object per line, written by the loader and the CLI, with today's names and fields kept: `event`, `t`, `file`, `ms`, `reason` and `views`.
 New fields: `generation`, `sourceId`, `pid` on `ready`, `seq` on `pill-hidden` and `tree`, `errors` on `failed`, and `digest`, the SHA-256 of the file version an event is about.
@@ -395,6 +410,7 @@ New fields: `generation`, `sourceId`, `pid` on `ready`, `seq` on `pill-hidden` a
 | `rebuild` | CLI or loader | the edit check refused the edit, the bundle did not link, or it did not load |
 | `unchanged` | CLI | only comments or layout changed, so there is nothing to load |
 | `building` | CLI | the fresh rebuild after the 50th load started |
+| `rebuild-failed` | CLI | that rebuild did not build, or its app did not come up; `reason` says why |
 | `pill-hidden` | loader | the pill is off screen, two frames later, for `shot` |
 | `tree` | loader | `tree.json` holds the screen's elements for request `seq`; a `reason` says why it could not be read |
 | `stopped` | CLI | `stop` ran |
@@ -420,6 +436,7 @@ The CLI writes it into the built app as `stoke-source-id`, and the loader reads 
   An app that ended counts as ended before the simulator has collected its process, and so does one whose process number a later program took over.
   A version that does not compile still answers 1 and one that needs a rebuild 2, since both hold without the app.
   During the fresh rebuild after the 50th load, which ends the app on purpose, `wait` waits for the new app instead.
+  That rebuild is over once it failed or its watcher stopped, and these answers then hold again.
 
 **History.**
 Each working copy keeps `history.jsonl` in `.stoke/<scheme>/`, which `start` does not empty, so it outlives sessions.
@@ -563,6 +580,7 @@ Apps never copy them.
   - reading the compile command from a project in a folder whose name has a space
   - `wait` after a file goes back to text an earlier generation loaded
   - `wait` when the app has ended, for a file with and without an answer or an edit, and when the fresh rebuild ended it on purpose
+  - `wait` when the fresh rebuild did not build, when its app ended at launch and when its watcher stopped
   - `wait` on every case of the table its written spec prints (below)
   - whether the app runs, for one that ended a moment ago and for a later program with its process number
   - the watcher's lock: a look halfway through a watcher's start, a watcher's start halfway through a look, and a second watcher
@@ -575,10 +593,17 @@ Apps never copy them.
   - a compile error answers 1 with the edited file's path and line
   - `shot` leaves the pill out of the picture
   - the 50th load triggers the fresh rebuild and relaunch
+  - when another file does not compile at the 50th load, a file nobody edited answers 0 and names the failure, and the next load rebuilds once every file compiles
+  - when the rebuilt app crashes at launch, `wait` answers 3 and names the failure, also for a later edit
   - after `relaunch`, an edit made before it answers 3
   - after the app ended, a file nobody edited answers 3
 - A written spec of what `wait` answers, `docs/proofs/WaitExit.lean`, in Lean 4.
-  It proves two rules for every event log: `wait` never exits 0 once the app that last reported `ready` has ended; and unless a fresh rebuild is under way, `wait` then answers at once, with 1 or 2 when that is the file's answer and 3 otherwise.
+  It proves four rules for every event log:
+  - `wait` never exits 0 once the app that last reported `ready` has ended
+  - unless a fresh rebuild is under way, `wait` then answers at once, with 1 or 2 when that is the file's answer and 3 otherwise
+  - once a fresh rebuild has failed, or the watcher that ran it has stopped, `wait` answers as if that rebuild had never been tried
+  - with no fresh rebuild under way, `wait` keeps waiting only while the app and the watcher run and this version of the file has no answer yet
+
   The proof is about the spec, not the Swift code: the unit tests run the code on the table of cases the spec prints, `docs/proofs/wait-answers.txt`.
 - A written spec of the watcher's lock, `docs/proofs/WatcherLock.lean`, in Lean 4.
   It proves two rules for any number of watchers and commands, in any order of their steps: a command never names a past watcher, and only another watcher makes a starting one fail.

@@ -31,23 +31,26 @@ public enum WaitDecision {
         watcherRunning: Bool, appRunning: Bool
     ) -> WaitAnswer {
         guard let readyIndex = events.lastIndex(where: { $0.event == "ready" }) else {
-            return events.contains { $0.event == "building" } ? .pending : .stale("the app never reported ready")
+            return rebuildUnderWay(events, watcherRunning: watcherRunning)
+                ? .pending : .stale("the app never reported ready")
         }
         let ready = events[readyIndex]
         let since = events[(readyIndex + 1)...]
         // A fresh rebuild after the reload limit: the new build answers once it is ready.
-        let building = since.contains { $0.event == "building" }
+        let building = rebuildUnderWay(since, watcherRunning: watcherRunning)
+        let pid = ready.pid.map(String.init) ?? "unknown"
+        let ended = "the app ended (pid \(pid)), so nothing runs \(file)"
         if ready.sourceId != sourceId && !building {
             return .stale(
-                "the app runs an older build (source id \(ready.sourceId ?? "none")) than this session built (\(sourceId))"
-            )
+                appRunning
+                    ? "the app runs an older build (source id \(ready.sourceId ?? "none")) than this session built "
+                        + "(\(sourceId))" : ended)
         }
-        let pid = ready.pid.map(String.init) ?? "unknown"
         /// Exit 0 says the app runs this version now, so it holds only while that app runs. A fresh rebuild ends the
         /// app on purpose, and the new one answers once it is ready.
         func whileAppRuns(_ answer: WaitAnswer) -> WaitAnswer {
             if appRunning { return answer }
-            return building ? .pending : .stale("the app ended (pid \(pid)), so nothing runs \(file)")
+            return building ? .pending : .stale(ended)
         }
         // The watcher starts on one version of a file at a time, in the order they were saved, so the app ends up
         // running the version the watcher started on last. An earlier answer for the same text no longer holds once
@@ -84,6 +87,27 @@ public enum WaitDecision {
             return .stale("\(file) changed before the app launched, so the app runs an older version of it")
         }
         return .pending
+    }
+
+    /// Why the fresh rebuild after the reload limit gave no new app, or nil when none failed since the app last
+    /// reported ready.
+    public static func failedRebuild(events: [Event], watcherRunning: Bool) -> String? {
+        let since = events[((events.lastIndex { $0.event == "ready" } ?? -1) + 1)...]
+        guard let last = lastRebuildEvent(since), !rebuildUnderWay(since, watcherRunning: watcherRunning) else {
+            return nil
+        }
+        return last.event == "rebuild-failed"
+            ? last.reason ?? "unknown reason" : "the watcher stopped before the rebuild finished"
+    }
+
+    /// The watcher runs the fresh rebuild and writes `rebuild-failed` when it fails, so a rebuild is over once the
+    /// watcher wrote that or stopped. One that worked ends in a new `ready`.
+    static func rebuildUnderWay(_ events: some BidirectionalCollection<Event>, watcherRunning: Bool) -> Bool {
+        watcherRunning && lastRebuildEvent(events)?.event == "building"
+    }
+
+    static func lastRebuildEvent(_ events: some BidirectionalCollection<Event>) -> Event? {
+        events.last { $0.event == "building" || $0.event == "rebuild-failed" }
     }
 
     /// The watcher writes one of these when it starts on a version of a file. A refused edit's `rebuild` has no

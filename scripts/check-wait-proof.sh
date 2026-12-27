@@ -43,7 +43,8 @@ check_rules() {
     fi
   done
 }
-check_rules "$proof" exit_zero_only_while_the_app_runs an_ended_app_is_answered_at_once
+check_rules "$proof" exit_zero_only_while_the_app_runs an_ended_app_is_answered_at_once \
+  a_failed_rebuild_changes_no_answer it_waits_only_for_a_version_still_to_answer
 check_rules docs/proofs/WatcherLock.lean a_past_watcher_is_never_named only_a_watcher_refuses_a_watcher \
   a_running_watcher_can_be_found
 

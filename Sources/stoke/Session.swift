@@ -134,16 +134,21 @@ struct Context {
     /// Loads before a fresh rebuild and relaunch: Swift cannot unload code, so each generation's bundle stays in memory.
     var reloadLimit: Int { 50 }
 
-    /// Waits for the first event named `name` after line `after` that `matches` accepts.
+    /// Waits for the first event named `name` after line `after` that `matches` accepts, for as long as its writer
+    /// runs.
     func waitForEvent(
-        _ name: String, after: Int, timeout: Double, matches: (Event) -> Bool = { _ in true }
+        _ name: String, after: Int, timeout: Double, matches: (Event) -> Bool = { _ in true },
+        writerRuns: () -> Bool = { true }
     ) -> Event? {
         let deadline = now() + timeout
         while now() < deadline {
+            // Asked before the log is read, so an event written just before the writer ended is still found.
+            let more = writerRuns()
             let events = log.read()
             if events.count > after, let found = events[after...].first(where: { $0.event == name && matches($0) }) {
                 return found
             }
+            if !more { return nil }
             sleepSeconds(0.05)
         }
         return nil

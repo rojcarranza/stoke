@@ -73,55 +73,62 @@ enum Commands {
         )
         .standardizedFileURL.resolvingSymlinksInPath().path
         let deadline = now() + timeout
-        func answered(_ exit: Int32, _ entry: HistoryEntry? = nil) -> Int32 {
+        var failedRebuild: String?
+        func answered(
+            _ exit: Int32, _ answer: String, hint: String? = nil, entry: HistoryEntry? = nil
+        ) -> Int32 {
+            print(answer)
+            if let failedRebuild { print("fresh rebuild failed: \(failedRebuild)") }
+            if let hint = hint ?? failedRebuild.map({ _ in "fix what stopped it, then run stoke start" }) {
+                print("hint: \(hint)")
+            }
             appendJSONLine(entry ?? .wait(exit: exit), to: context.paths.history)
+            if check && exit == 0 { printLayoutFindings(context) }
             return exit
         }
         while true {
             let state = try SessionState.load(context.paths)
             guard state.builtDigests[path] != nil else {
-                print("rebuild needed: \(path) is not part of the hot build")
-                return answered(2)
+                return answered(2, "rebuild needed: \(path) is not part of the hot build")
             }
             guard let data = FileManager.default.contents(atPath: path) else {
                 throw StokeError("cannot read \(path)")
             }
+            // Asked before the log is read: a watcher that has ended wrote all its events by then, such as why the
+            // fresh rebuild failed.
+            let watcherRunning = WatcherLock.holder(context.paths.watcherLock) != nil
             let events = context.log.read()
+            failedRebuild = WaitDecision.failedRebuild(events: events, watcherRunning: watcherRunning)
             let ready = events.last { $0.event == "ready" }
             let modified = modificationTime(path)
             let answer = WaitDecision.decide(
                 events: events, file: path, digest: sha256Hex(data), builtDigest: state.builtDigests[path],
                 sourceId: state.sourceId, modified: modified,
-                watcherRunning: WatcherLock.holder(context.paths.watcherLock) != nil,
-                appRunning: ready.map(appRuns) ?? true)
+                watcherRunning: watcherRunning, appRunning: ready.map(appRuns) ?? true)
             switch answer {
             case .reloaded(let event):
                 let views = (event.views ?? []).joined(separator: ", ")
-                print(
-                    "reloaded: \(path) as generation \(event.generation ?? 0) (\(views)), loaded in \(event.ms ?? 0) ms"
-                )
-                if check { printLayoutFindings(context) }
-                return answered(0, .reload(event, saved: modified))
+                return answered(
+                    0,
+                    "reloaded: \(path) as generation \(event.generation ?? 0) (\(views)), loaded in \(event.ms ?? 0) ms",
+                    entry: .reload(event, saved: modified))
             case .unchanged(let why):
-                print("unchanged: \(why)")
-                if check { printLayoutFindings(context) }
-                return answered(0)
+                return answered(0, "unchanged: \(why)")
             case .compileError(let event):
-                print((event.errors ?? []).joined(separator: "\n"))
-                return answered(1)
+                return answered(1, (event.errors ?? []).joined(separator: "\n"))
             case .rebuild(let event):
-                print("rebuild needed: \(event.reason ?? "unknown reason")")
-                print("hint: run stoke start to rebuild with this change")
-                return answered(2)
+                return answered(
+                    2, "rebuild needed: \(event.reason ?? "unknown reason")",
+                    hint: "run stoke start to rebuild with this change")
             case .stale(let why):
-                print("stale: \(why)")
-                print("hint: run stoke start to rebuild and launch the app with the files on disk")
-                return answered(3)
+                return answered(
+                    3, "stale: \(why)",
+                    hint: "run stoke start to rebuild and launch the app with the files on disk")
             case .pending:
                 if now() > deadline {
-                    print("no answer: nothing came back for \(path) within \(Int(timeout)) s")
-                    print("hint: read \(context.paths.events) and \(context.paths.watcherLog), or run stoke start")
-                    return answered(3)
+                    return answered(
+                        3, "no answer: nothing came back for \(path) within \(Int(timeout)) s",
+                        hint: "read \(context.paths.events) and \(context.paths.watcherLog), or run stoke start")
                 }
                 sleepSeconds(0.05)
             }

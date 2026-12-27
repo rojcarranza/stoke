@@ -187,10 +187,19 @@ enum HotBuild {
                 "SIMCTL_CHILD_STOKE_REDRAW_NOTIFICATION": context.settings.redrawNotification,
             ])
         guard launched.status == 0 else { throw StokeError("simctl launch failed:\n\(launched.output)") }
+        let launchedAt = now()
+        // simctl prints `<bundle id>: <pid>`.
+        let label = "\(context.settings.bundleId): "
+        let pid = launched.output.split(separator: "\n").last { $0.hasPrefix(label) }
+            .flatMap { Int($0.dropFirst(label.count)) }
+        func runs() -> Bool { pid.map { appRuns(pid: $0, startedBy: launchedAt) } ?? true }
         guard
             let ready = context.waitForEvent(
-                "ready", after: before, timeout: 60, matches: { $0.sourceId == state.sourceId })
+                "ready", after: before, timeout: 60, matches: { $0.sourceId == state.sourceId }, writerRuns: runs)
         else {
+            guard runs() else {
+                throw StokeError("the app ended at launch (pid \(pid ?? 0)), before the loader reported ready")
+            }
             throw StokeError(
                 "the app launched but the loader never reported ready; is the app's scene active? See \(paths.events)")
         }

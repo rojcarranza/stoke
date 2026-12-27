@@ -3,8 +3,9 @@ import XCTest
 
 @testable import StokeCore
 
-/// Ties `WaitDecision.decide` to its written spec, docs/proofs/WaitExit.lean, which proves that `wait` never exits 0
-/// once the app has ended: the code gives the spec's answer for every case in the table the spec prints.
+/// Ties `WaitDecision.decide` to its written spec, docs/proofs/WaitExit.lean, which proves the rules of what `wait`
+/// answers once the app has ended or a fresh rebuild has failed: the code gives the spec's answer for every case in
+/// the table the spec prints.
 final class WaitAnswerTableTests: XCTestCase {
     static let file = "/Users/dev/StokeTestApp/StokeTestApp/ContentView.swift"
     static let thisBuild = "54fc6047b0d326b0"
@@ -73,6 +74,7 @@ final class WaitAnswerTableTests: XCTestCase {
                 event = Event("ready", generation: 0, sourceId: word == "ready" ? thisBuild : "ef002ef135ce6bad")
                 event.pid = 11500
             case "building": event = Event("building", reason: "50 loads reached the reload limit of 50")
+            case "rebuild-failed": event = Event("rebuild-failed", reason: "the hot build failed")
             case "watching": event = Event("watching", generation: 0)
             case "unchanged-built", "unchanged-edited":
                 event = Event("unchanged", file: file, digest: digests[parts[1]])

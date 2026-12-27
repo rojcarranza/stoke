@@ -3,7 +3,7 @@ import StokeCore
 
 /// The background process `start` leaves running: it notices each saved file, checks the edit, compiles and links
 /// a generation, and drops it for the loader. It writes `compiling`, `failed`, `rebuild` (a refused edit or a link
-/// failure), `unchanged`, `watching` and `building` events; the loader writes the rest.
+/// failure), `unchanged`, `watching`, `building` and `rebuild-failed` events; the loader writes the rest.
 final class Watcher {
     let context: Context
     var state: SessionState
@@ -121,7 +121,7 @@ final class Watcher {
             replaced[path] = members
             state.generation = generation
             try state.save(context.paths)
-            if generation >= context.reloadLimit { try freshRebuild(after: generation) }
+            if generation >= context.reloadLimit { freshRebuild(after: generation) }
         }
     }
 
@@ -139,15 +139,30 @@ final class Watcher {
     }
 
     /// Swift cannot unload code, so after the reload limit the app is rebuilt and relaunched with a clean slate.
-    func freshRebuild(after generation: Int) throws {
+    func freshRebuild(after generation: Int) {
         let ready = log.read().lastIndex { $0.event == "ready" } ?? 0
         // Let the loader answer this generation first, so `wait` for it gets its own answer.
         _ = context.waitForEvent("reloaded", after: ready, timeout: 10) { ($0.generation ?? 0) >= generation }
         log.append(Event("building", reason: "\(generation) loads reached the reload limit of \(context.reloadLimit)"))
-        let fresh = try HotBuild.build(context, device: state.device, appArguments: state.appArguments)
-        try fresh.save(context.paths)
+        let fresh: SessionState
+        do {
+            fresh = try HotBuild.build(context, device: state.device, appArguments: state.appArguments)
+        } catch {
+            // The app still runs the build in `state`, so edits go on loading, and each load tries the rebuild again.
+            log.append(Event("rebuild-failed", reason: "\(error)"))
+            return
+        }
+        do {
+            try fresh.save(context.paths)
+            _ = try HotBuild.launch(context, state: fresh)
+        } catch {
+            // The new build took the old one's place on disk and no app runs it, so no edit can load until the next
+            // start or relaunch. Once this watcher has ended, `wait` answers that instead of waiting for a load.
+            log.append(Event("rebuild-failed", reason: "\(error)"))
+            say("the fresh rebuild failed, so this watcher ends: \(error)")
+            exit(1)
+        }
         state = fresh
-        _ = try HotBuild.launch(context, state: state)
         replaced = [:]
         types = buildIndex()
         for source in sources {

@@ -117,6 +117,7 @@ The hot build, loader, command-line tool and edit check.
   - a compile error answers 1 with `path:line:column: error: message`, and the app keeps running the last good code
   - an app running older code than the files on disk answers 3
   - the 50th load triggers a fresh rebuild and relaunch
+  - when that rebuild fails, `wait` says so at once with the reason, and answers 0 only for a file version the app still runs
 - The edit check has one unit test for each kind of edit it allows or refuses in section 4.
 - Cases the lab did not try each have a result written down: a large view file (over 400 lines), model code outside views, an iPad simulator, and an app that targets iOS 17.
   Each either works or answers exit 2 or 1.
