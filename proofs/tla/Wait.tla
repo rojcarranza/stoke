@@ -17,7 +17,7 @@
 EXTENDS Naturals, Sequences
 
 CONSTANTS
-  Saves,      \* how often the file is saved: the size of this check, with the next two
+  Saves,      \* how often the file is saved or tried again: the size of this check, with the next two
   FreshRebuilds, \* how often the load limit, 50 in stoke, sets off a rebuild
   Commands,   \* how often `start` or `relaunch` runs
   AskLoader,  \* TRUE is the design: 0 needs the loader's `reloaded`. FALSE takes a finished compile for a reload
@@ -206,6 +206,16 @@ CompileFails ==
   /\ \E event \in {"failed", "rebuild"} : log' = Append(log, Line(event, watcher.text, watcher.gen + 1))
   /\ UNCHANGED <<touched, drop>> /\ WatcherAlone
 
+\* The cause may lie in another file. Once an edit of that file compiles, the watcher says that it takes this text up
+\* again, and forgets that it has seen it: 3 is no text. It counts as a save here, which bounds this check.
+TriesAgain ==
+  /\ watcher.step = "idle" /\ saves < Saves /\ saves' = saves + 1
+  /\ LET start == Last(log, Starts) IN
+       start > 0 /\ log[start].text = watcher.handled /\ Outcome(log, start) = "failed"
+  /\ watcher' = [watcher EXCEPT !.handled = 3]
+  /\ log' = Append(log, Line("compiling", watcher.handled, watcher.gen + 1))
+  /\ UNCHANGED <<disk, rebuilds, touched, state, folder, app, drop, told, command, commands, look>>
+
 Drops ==
   /\ watcher.step = "compile"
   /\ drop' = Append(drop, [gen |-> watcher.gen + 1, text |-> watcher.text])
@@ -358,7 +368,7 @@ AsksApp ==
 ----------------------------------------------------------------------------
 Next ==
   \/ Save \/ Reports \/ Load \/ Tell \/ AppEnds
-  \/ BeginsReading \/ Reads \/ SaysWatching \/ Refuses \/ Accepts \/ CompileFails \/ Drops
+  \/ BeginsReading \/ Reads \/ SaysWatching \/ Refuses \/ Accepts \/ CompileFails \/ TriesAgain \/ Drops
   \/ Rebuilds \/ RebuildFails \/ BuildsAgain \/ RebuildWorks \/ Empties \/ Relaunches \/ LaunchFails \/ SeesReady
   \/ WatcherEnds
   \/ Start \/ StartEmptiesLog \/ StartFails \/ StartBuilds \/ Relaunch \/ CommandEmpties \/ CommandLaunches

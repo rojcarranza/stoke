@@ -3,8 +3,8 @@ and the app goes on running the last good code. docs/PRD.md section 4 and docs/A
 
 Every order of two saves, out of the seven kinds of edit below, runs on the shipped stoke with a small Mac program as
 the app. All the while another file on disk lacks a member that this file uses, as in the middle of a wider edit. The
-app still has that member, so it never counts against the edited file. Last, with a file gone from disk too, an import
-breaks an edit of another file that the app already runs."""
+app still has that member, so it never counts against the edited file. Last, with a file gone from disk too, two files
+that both run edits break each other, in either order, and each loads once the other no longer stands in its way."""
 
 import os
 
@@ -21,12 +21,12 @@ def card(text, *added):
         "    var unit: Unit? { nil }\n    var badge: String { Badge().title }\n}\n")
 
 
-def picks(label):
-    """A module that gives String a `pick` of its own. Two of them are equally good for a call with no argument, and
-    Swift lets every file of an app use the one that any file imports. The client compiles the function itself, since
-    this module has no library to link."""
-    return (f"extension String {{\n    @_alwaysEmitIntoClient public func pick({label}: Int = 1) -> String {{ self }}\n"
-            "}\n")
+def adds(function, label):
+    """The text of a module that gives String this function. Two of them are equally good for a call with no argument,
+    and Swift lets every file of an app use the one that any file imports. The client compiles the function itself,
+    since the module has no library to link."""
+    return (f"extension String {{\n    @_alwaysEmitIntoClient public func {function}({label}: Int = 1) -> String "
+            "{ self }\n}\n")
 
 
 # The file as saved, the exit code of `wait`, what it says, and the title that the app then shows, if a new one.
@@ -41,16 +41,18 @@ EDITS = [
 ]
 # 0 1 0 2 ... 0 6 1 2 1 3 ... 5 6 0: each edit once after each other one.
 ORDER = [edit for i in range(len(EDITS)) for j in range(i + 1, len(EDITS)) for edit in (i, j)] + [0]
-TAG = "import Picks\n" + shows("Tag", '\\("tag".pick())')
-TAG_BREAKS = "Tag.swift:4:18: error: ambiguous use of 'pick'"
+TAG = "import Lifts\n" + shows("Tag", "as built")
+TAG_CALLS = TAG.replace("as built", '\\("tag".lift())')
+TAG_BREAKS = "Tag.swift:4:18: error: ambiguous use of 'lift'"
 
 with ScratchFolder() as folder:
     os.makedirs(f"{folder}/xcode")
     os.makedirs(f"{folder}/app")
     xcode = Xcode(f"{folder}/xcode", modules={
-        "Units": "public class Unit {}\n", "Picks": picks("first"), "MorePicks": picks("second")})
+        "Units": "public class Unit {}\n", "Picks": adds("pick", "first"), "MorePicks": adds("pick", "second"),
+        "Lifts": adds("lift", "first"), "MoreLifts": adds("lift", "second")})
     hot = HotApp(f"{folder}/app", xcode, {
-        "Card.swift": EDITS[0][0], "Tag.swift": shows("Tag", "as built"),
+        "Card.swift": EDITS[0][0], "Tag.swift": TAG,
         "Untouched.swift": 'import Picks\nlet untouched = "x".pick()\n'})
     try:
         code, said = hot.start()
@@ -60,9 +62,8 @@ with ScratchFolder() as folder:
         hot.write("Badge.swift", "struct Badge {}\n")
         title = "as built"
 
-        def save(what, name, text, exits, says, now_shows=None):
+        def check(what, name, exits, says, now_shows=None):
             global title
-            hot.write(name, text)
             code, said = hot.stoke("wait", hot.path(name))
             title = now_shows or title
             shown = hot.shown()
@@ -71,12 +72,21 @@ with ScratchFolder() as folder:
                     f"{what}: expected exit {exits} with \"{says}\" and the app {pid} showing {title!r}, got exit "
                     f"{code}: {said}and {shown}")
 
+        def save(what, name, text, *answer):
+            hot.write(name, text)
+            check(what, name, *answer)
+
         for before, edit in zip([None, *ORDER], ORDER):
             save(f"edit {edit} after edit {before}", "Card.swift", *EDITS[edit])
         os.remove(hot.path("Untouched.swift"))
-        save("an import in a second file", "Tag.swift", TAG, 0, "reloaded")
-        for text in ["breaks an edited file", "still breaks it"]:
-            save(f"an import that {text}", "Card.swift", card(text, "MorePicks"), 1, TAG_BREAKS)
+        save("an edit that does not compile", "Card.swift", *EDITS[5])
+        save("a call in a second file", "Tag.swift", TAG_CALLS, 0, "reloaded")
+        save("an import that breaks the second file", "Card.swift", card("lifts", "MoreLifts"), 1, TAG_BREAKS)
+        save("the second file mended", "Tag.swift", TAG_CALLS.replace("lift()", "lift(first: 2)"), 0, "reloaded")
+        check("the import, not saved again", "Card.swift", 0, "reloaded", "lifts")
+        save("the call that breaks, after the import", "Tag.swift", TAG_CALLS, 1, TAG_BREAKS)
+        save("the import gone", "Card.swift", card("as built"), 0, "reloaded", "as built")
+        check("the call, not saved again", "Tag.swift", 0, "reloaded")
     finally:
         hot.close()
-print(f"ok: in {len(ORDER) + 3} saves, an edit that adds an import loads only when the whole app compiles")
+print(f"ok: in {len(ORDER) + 6} saves, an edit that adds an import loads only when the whole app compiles")

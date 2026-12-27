@@ -322,8 +322,8 @@ A unique module name per generation avoids symbol collisions between generations
 
 **Whole-app compile.**
 Swift lets one file use the members that another file's import adds.
-So an added import can break a file nobody edited, for example by making a call there ambiguous.
-An edit that changes the imports its file runs with is therefore compiled a second time, beside the first: the whole app, as one module.
+So an added import can break a file nobody edited, for example by making a call there ambiguous, or a later edit of another file.
+While the app has an import that the build lacks, or an edit adds one, each edit is therefore compiled a second time, beside the first: the whole app, as one module.
 
 ```
 swiftc <the module's flags from the hot build> -emit-sil -whole-module-optimization -module-name <app> \
@@ -333,7 +333,8 @@ swiftc <the module's flags from the hot build> -emit-sil -whole-module-optimizat
 The overlay gives the compiler each file as the app runs it, at the file's own path: the edited text of this file, the text last loaded of a file edited earlier, and the copy as built of every other one.
 So an error names the real path and line, and an unfinished edit in another file does not count against this one.
 When it fails, the edit answers exit 1 with its errors, also those in other files, and nothing loads.
-Later edits of the file skip this step while its imports stay the same.
+The cause may be in another file, so once an edit of another file compiles, the watcher tries this one again without a new save.
+It writes `compiling` for this one before it hands that other edit to the loader, so whoever has `wait`'s answer for the other file no longer gets the old error for this one.
 
 One case is left out: an added import can change what unchanged code means and still compile, for example by bringing a closer overload.
 The unchanged code keeps running as built until the next build.
@@ -469,7 +470,7 @@ New fields: `generation`, `sourceId`, `pid` on `ready`, `seq` on `pill-hidden` a
 | --- | --- | --- |
 | `ready` | loader | the app's first scene is active and the loader watches `drop/` |
 | `watching` | CLI | the watcher has handled every file that differed from the build and watches for saves; `t` is when it began reading the files |
-| `compiling` | CLI | an allowed edit starts compiling as generation N, or the edit check found a syntax error and `failed` follows |
+| `compiling` | CLI | an allowed edit starts compiling as generation N, or is about to be tried again (section 7), or the edit check found a syntax error and `failed` follows |
 | `reloaded` | loader | generation N loaded and two frames were drawn since the `load` notification |
 | `failed` | CLI | the edit did not compile; `errors` holds the lines |
 | `rebuild` | CLI or loader | the edit check refused the edit, the bundle did not link, or it did not load |
@@ -481,7 +482,7 @@ New fields: `generation`, `sourceId`, `pid` on `ready`, `seq` on `pill-hidden` a
 | `stopped` | CLI | `stop` ran |
 
 `wait` answers the version of the file on disk now, never an earlier one.
-The watcher handles the versions of a file in the order they were saved, and writes `compiling`, `unchanged` or a refusal's `rebuild` when it starts on one.
+The watcher handles the versions of a file in the order they were saved, and writes `compiling`, `unchanged` or a refusal's `rebuild` when it starts on one, or starts on it again.
 `wait` takes the newest of those for the file.
 When its digest is the file's digest, the answer is that event, or the outcome of its generation once the loader or linker writes it; otherwise the watcher has not reached this version yet.
 An older answer for the same text does not count: when a file goes back to text an earlier generation loaded, the app runs a later one until the watcher loads that text again.
@@ -691,7 +692,7 @@ Apps never copy them.
   It opens each bundle with the loader's own function, cut from `StokeLoader.m`; the rest of the loader, such as the two frames before a load, runs only in the end-to-end tests.
   For R3, R7, R9 and R10 small scripts take the place of Xcode and the simulator (`proofs/cases/developer.py`): they build, install and launch, and fail when told to.
   - R1: `proofs/tla/Wait.tla` is a written spec of a person who saves a file, the watcher, the loader, the app, `start`, `relaunch` and `wait`, each acting at any moment.
-    TLC tries every order of up to three saves, one fresh rebuild and one `start` or `relaunch`, with the app, the watcher, a compile, a load, a build and a launch failing anywhere.
+    TLC tries every order of up to three saves or new tries of the same version, one fresh rebuild and one `start` or `relaunch`, with the app, the watcher, a compile, a load, a build and a launch failing anywhere.
     `proofs/cases/R1.py` replays the orders that broke a weakened spec on `stoke`, with a small Mac program as the app, and plays the loader itself.
     The spec has one app, since a session has no more (section 8, proved under R11), and `proofs/cases/simulators.py` replays a `start` on another simulator.
     `wait` reads the log before it asks whether the app runs, so the rule holds for the code the app ran when `wait` read the log.
@@ -710,6 +711,7 @@ Apps never copy them.
     `proofs/cases/R4.py` replays edits that do not compile, link or load, among others a missing last brace, which the edit check answers itself, and two bundles that the loader takes at once, and asks the app what it runs.
     `proofs/cases/imports.py` does the same for added imports, in every order of two out of seven kinds of edit: one loads only when the whole app compiles with it.
     All the while another file on disk lacks a member that the edited one uses, and that never counts against it.
+    Then two edited files break each other, in either order, and each loads once the other no longer stands in its way.
     `wait` answers so from the moment the failure is in the log: when the app ended before that, it answers 3.
     It also answers 3 when the app runs another build than the session's (section 8).
     The spec leaves out the pill's file and `state.json`: `R4.py` tries a disk that refuses to write them, and every answer stays the same.

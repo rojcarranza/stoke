@@ -12,6 +12,7 @@ Release notes for each version are also on the [releases page](https://github.co
   They used to be loaded.
 - `stoke wait` answers exit 1, with the compiler's error, when an added import breaks code that the edit did not touch, in the same file or another one, such as a name that two modules now have.
   It used to load the changed body and answer exit 0, although the app no longer compiled.
+  Once an edit of the other file mends that, the first one loads without another save.
 - `stoke wait` answers exit 2 when only a file's imports changed, or when an import was removed or changed.
   It used to answer exit 0, also for a file that no longer compiled.
 - `stoke wait` exits 3 once the app has ended, also for a file nobody edited or one it had already answered, instead of 0.

@@ -55,9 +55,9 @@ struct GenerationBuilder {
             compile.swiftc, wholeAppArguments(overlay: "\(base)-overlay.json"), logPath: "\(base)-app.log")
     }
 
-    /// - Parameter wholeApp: the text of each file that is not as built, when the edit changes which modules its file
-    ///   imports. An import can break code that the edit left alone, in this file and in any other one, and none of
-    ///   that is in the replacement. So then the whole app has to compile too.
+    /// - Parameter wholeApp: the text of each file that is not as built, when one of them has an import that the build
+    ///   lacks. Such an import counts for the code of every file, and the replacement is compiled without the others'
+    ///   imports and without the code that stays as built. So then the whole app has to compile too.
     func build(generation: Int, source: String, wholeApp: [String: String]?) throws -> Outcome {
         let folder = context.paths.generations
         let base = "\(folder)/gen-\(generation)"

@@ -16,6 +16,9 @@ final class Watcher {
     var replaced: [String: Set<ChangedMember>] = [:]
     /// The text of each file that was edited since launch, as last handed to the loader.
     var running: [String: String] = [:]
+    /// The digest of each file whose last edit did not compile when the whole app was compiled with it. The next edit
+    /// of another file may change that.
+    var blocked: [String: String] = [:]
     var types: TypeIndex
 
     init(context: Context, state: SessionState) {
@@ -94,8 +97,9 @@ final class Watcher {
     }
 
     func handle(_ path: String, text: String, digest: String) throws {
+        blocked[path] = nil
         let name = (path as NSString).lastPathComponent
-        let built = try? String(contentsOfFile: context.paths.builtCopy(of: path), encoding: .utf8)
+        let built = builtText(of: path)
         let changed: [ChangedMember]
         switch EditCheck.check(fileName: name, built: built, edited: text, types: types) {
         case .refused(let refusal):
@@ -124,18 +128,24 @@ final class Watcher {
             edited: text, path: path, module: context.settings.module,
             members: Array(members).sorted { "\($0)" < "\($1)" })
         let builder = GenerationBuilder(context: context, state: state)
-        let sameImports =
-            (running[path] ?? built).map { SourceFile(text: $0, fileName: name).imports }
-            == SourceFile(text: text, fileName: name).imports
-        let wholeApp = sameImports ? nil : running.merging([path: text]) { _, new in new }
-        switch try builder.build(generation: generation, source: output.source, wholeApp: wholeApp) {
+        let edited = running.merging([path: text]) { _, new in new }
+        let importAdded = edited.contains { file, text in imports(in: text) != builtText(of: file).map(imports) }
+        switch try builder.build(
+            generation: generation, source: output.source, wholeApp: importAdded ? edited : nil)
+        {
         case .compileError(let errors):
             fail(path, digest: digest, generation: generation, errors: errors)
+            if importAdded { blocked[path] = digest }
         case .linkError(let message):
             log.append(
                 Event("rebuild", file: path, digest: digest, generation: generation, reason: "link failed: \(message)"))
             showPill("rebuild", message: "link failed")
         case .linked(let bundle):
+            // Before the drop: once `wait` has the answer for this file, it must not find an old error for the others.
+            for (file, digest) in blocked {
+                log.append(Event("compiling", file: file, digest: digest, generation: generation + 1))
+                handled[file] = nil
+            }
             try drop(bundle: bundle, generation: generation, file: path, digest: digest, views: output.types)
             replaced[path] = members
             running[path] = text
@@ -164,6 +174,12 @@ final class Watcher {
             say("the pill does not show \(state): \(error)")
         }
     }
+
+    func builtText(of path: String) -> String? {
+        try? String(contentsOfFile: context.paths.builtCopy(of: path), encoding: .utf8)
+    }
+
+    func imports(in text: String) -> [Import] { SourceFile(text: text, fileName: "").imports }
 
     /// The sidecar goes first and the bundle is renamed into place whole, so the loader never sees half a file.
     func drop(bundle: String, generation: Int, file: String, digest: String, views: [String]) throws {
@@ -223,6 +239,7 @@ final class Watcher {
         state = fresh
         replaced = [:]
         running = [:]
+        blocked = [:]
         types = buildIndex()
         for source in sources {
             handled[source] = state.builtDigests[source]
