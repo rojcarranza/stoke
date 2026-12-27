@@ -245,7 +245,7 @@ On save it parses both the built copy and the edited file with SwiftSyntax and c
 | Edit | Answer |
 | --- | --- |
 | Body of a function or computed property on a non-generic top-level type, `private` ones included | allowed, replaced |
-| Import added, with a changed body in the same file | allowed: the compiler then checks the whole file with it ([section 7](#7-compile-and-link)) |
+| Import added, with a changed body in the same file | allowed: the compiler then checks the whole app with it ([section 7](#7-compile-and-link)) |
 | Only import lines changed, or an import removed or changed | exit 2, names the import |
 | Stored property added, removed or changed | exit 2, names the declaration |
 | Member added or removed | exit 2 |
@@ -283,7 +283,7 @@ The rows that are not listed there (protocols, undeclared extensions, `App` and 
 A generation compiles only the changed bodies, with the edited file's imports.
 A declaration that stays as built is not compiled again, so nothing would notice that it needs an import that is gone, and an edit to imports alone would not be compiled at all.
 Both answer exit 2.
-An added import can also break a declaration that stays as built, for example by making a name in it ambiguous.
+An added import can also break a declaration that stays as built, in this file or another, for example by making a name in it ambiguous.
 The check cannot tell that from the text, so the compile step does.
 
 ## 7. Compile and link
@@ -320,25 +320,23 @@ swiftc <the module's flags from the hot build> -emit-object -parse-as-library \
 
 A unique module name per generation avoids symbol collisions between generations.
 
-**Whole-file compile.**
-An edit whose imports are not those of the build is compiled a second time, beside the first: the whole edited file, as part of the app's own module.
+**Whole-app compile.**
+Swift lets one file use the members that another file's import adds.
+So an added import can break a file nobody edited, for example by making a call there ambiguous.
+An edit that changes the imports its file runs with is therefore compiled a second time, beside the first: the whole app, as one module.
 
 ```
-swiftc <the module's flags from the hot build> -emit-sil -module-name <app> \
-       -vfsoverlay gen-<N>-overlay.json MyView.swift -o /dev/null -Xfrontend <each other file>
+swiftc <the module's flags from the hot build> -emit-sil -whole-module-optimization -module-name <app> \
+       -vfsoverlay gen-<N>-overlay.json -o /dev/null <every file>
 ```
 
-The overlay gives the compiler the edited text of this file and the copy as built of every other one, each at its own path.
+The overlay gives the compiler each file as the app runs it, at the file's own path: the edited text of this file, the text last loaded of a file edited earlier, and the copy as built of every other one.
 So an error names the real path and line, and an unfinished edit in another file does not count against this one.
-When it fails, the edit answers exit 1 with its errors and nothing loads.
-Every later edit of the file takes this step too, until a build holds the import.
+When it fails, the edit answers exit 1 with its errors, also those in other files, and nothing loads.
+Later edits of the file skip this step while its imports stay the same.
 
-It compiles the edited file alone, which leaves two cases out:
-
-- Swift lets one file use the members that another file's import adds, so an added import can make a call in a file nobody edited ambiguous.
-  That edit loads, and the next full build fails.
-- An added import can change what unchanged code means and still compile, for example by bringing a closer overload.
-  The unchanged code keeps running as built until the next build.
+One case is left out: an added import can change what unchanged code means and still compile, for example by bringing a closer overload.
+The unchanged code keeps running as built until the next build.
 
 **Link.**
 
@@ -664,7 +662,7 @@ Apps never copy them.
   - a stored-property edit answers 2 and names the property
   - a bundle with a symbol the app lacks answers 2 with the load error, and the screen keeps the last good code
   - a compile error, and a missing last brace, each answer 1 with the edited file's path and line
-  - an added import that breaks unchanged code of its file answers 1 and the screen keeps the last good code; one that a changed body needs answers 0
+  - an added import that breaks unchanged code answers 1 and the screen keeps the last good code; one that a changed body needs answers 0
   - `shot` leaves the pill out of the picture
   - the 50th load triggers the fresh rebuild and relaunch
   - when another file does not compile at the 50th load, a file nobody edited answers 0 and names the failure, and the next load rebuilds once every file compiles
@@ -710,7 +708,7 @@ Apps never copy them.
     A failure leaves the app running and is noted down, the app always runs that code, and `wait` answers 1 for a version that does not compile and 2 for one that does not link or load.
     The spec takes from `dlopen` that a bundle loads whole or not at all.
     `proofs/cases/R4.py` replays edits that do not compile, link or load, among others a missing last brace, which the edit check answers itself, and two bundles that the loader takes at once, and asks the app what it runs.
-    `proofs/cases/imports.py` does the same for added imports, in every order of two out of six kinds of edit: one loads only when the whole file compiles with it.
+    `proofs/cases/imports.py` does the same for added imports, in every order of two out of seven kinds of edit: one loads only when the whole app compiles with it.
     All the while another file on disk lacks a member that the edited one uses, and that never counts against it.
     `wait` answers so from the moment the failure is in the log: when the app ended before that, it answers 3.
     It also answers 3 when the app runs another build than the session's (section 8).
@@ -796,7 +794,7 @@ The failure column is inference from how Swift and the tools behave; no change w
 | `-enable-implicit-dynamic` | making all functions replaceable | Swift rejects `@_dynamicReplacement` of a declaration not marked dynamic; compile error, exit 1 |
 | `-enable-private-imports` | letting `@_private(sourceFile:) import` compile | every replacement fails to compile; exit 1 |
 | `SWIFT_ENABLE_OPAQUE_TYPE_ERASURE` | `some View` replacement | added modifiers fail to bind |
-| `swiftc -vfsoverlay`, a flag its help hides | compiling a whole edited file beside the others as built | an edit that adds an import answers exit 1; other edits load |
+| `swiftc -vfsoverlay`, a flag its help hides | compiling the whole app with an edit that is not in the build | an edit that adds an import answers exit 1; other edits load |
 | `ENABLE_DEBUG_DYLIB=NO` | one executable | symbols live elsewhere; bundles fail to bind |
 | `SIMCTL_CHILD_DYLD_INSERT_LIBRARIES` | loader insertion | no loader, `start` fails |
 | the `builtin-SwiftDriver` line in `xcodebuild` output | the module's compile command | no line found, `start` fails |
