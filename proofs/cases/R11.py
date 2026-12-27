@@ -63,6 +63,9 @@ class Case:
     def edit(self):
         digest = self.save()
         self.hot.stoke("wait", self.hot.path("Card.swift"))
+        # `start` begins the log anew, so once a `start` has failed `wait` answers at once: no app reported ready.
+        if self.hot.watcher and self.hot.app:
+            self.hot.until("the edit to have an answer", lambda: self.edited_for(digest))
         return self.edited_for(digest)
 
     def nears_the_limit(self):
