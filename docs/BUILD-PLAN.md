@@ -11,8 +11,8 @@ The pieces of the build itself are in the [product requirements, section 6](PRD.
 | Done | # | Piece | Needs | Rules | Check | Review | Done when |
 |---|---|---|---|---|---|---|---|
 | [x] | 1 | The code as it was | - | none | `scripts/check.sh` | normal | it joined |
-| [ ] | 2 | Prove R1 | 1 | R1 | `sh scripts/proofs.sh R1` | independent | the check passes |
-| [ ] | 3 | Prove R2 | 1 | R2 | `sh scripts/proofs.sh R2` | independent | the check passes |
+| [x] | 2 | Prove R1 | 1 | R1 | `sh scripts/proofs.sh R1` | independent | the check passes |
+| [x] | 3 | Prove R2 | 1 | R2 | `sh scripts/proofs.sh R2` | independent | the check passes |
 | [ ] | 4 | Prove R3 | 1 | R3 | `sh scripts/proofs.sh R3` | independent | the check passes |
 | [ ] | 5 | Prove R4 | 1 | R4 | `sh scripts/proofs.sh R4` | independent | the check passes |
 | [ ] | 6 | Prove R5 | 1 | R5 | `sh scripts/proofs.sh R5` | independent | the check passes |
@@ -23,7 +23,8 @@ The pieces of the build itself are in the [product requirements, section 6](PRD.
 | [ ] | 11 | Prove R10 | 1 | R10 | `sh scripts/proofs.sh R10` | independent | the check passes |
 | [ ] | 12 | Prove R11 | 1 | R11 | `sh scripts/proofs.sh R11` | independent | the check passes |
 
-Pieces 2, 4, 10 and 11 start from [`proofs/WaitExit.lean`](proofs/WaitExit.lean), a Lean spec of `stoke wait` that already proves R10 and parts of R1, R3 and R9.
+Piece 2 is proved by [`proofs/tla/Wait.tla`](../proofs/tla/Wait.tla) and piece 3 by [`proofs/Rules/R2.lean`](../proofs/Rules/R2.lean).
+Pieces 4, 10 and 11 start from [`proofs/WaitExit.lean`](proofs/WaitExit.lean), a Lean spec of `stoke wait` that already proves R10 and parts of R1, R3 and R9.
 Its table of cases ties the spec to the Swift code.
 Piece 8 starts from [`proofs/WatcherLock.lean`](proofs/WatcherLock.lean), which proves R7 for a Lean spec of the watcher's lock.
 Piece 12 starts from [`proofs/KeptBuild.lean`](proofs/KeptBuild.lean), which proves R11 for a Lean spec of the copy kept while `start` or a fresh rebuild builds.
@@ -37,5 +38,5 @@ flowchart LR
     one["1: the code as it was"] --> rules["2 to 12: one proof each"]
 ```
 
-The `plan-first` check runs on Linux.
-A proof whose cases run stoke's own Swift needs a macOS runner first, because `StokeCore` imports Apple's CryptoKit; change the check for that in a pull request of its own.
+The `plan-first` check runs on macOS, because the cases of a proved rule run on stoke itself and `StokeCore` imports Apple's CryptoKit.
+[`proofs/cases/session.py`](../proofs/cases/session.py) runs the built `stoke` without a simulator, for the cases of any rule.

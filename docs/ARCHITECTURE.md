@@ -248,10 +248,12 @@ On save it parses both the built copy and the edited file with SwiftSyntax and c
 | Only import lines changed, or an import removed or changed | exit 2, names the import |
 | Stored property added, removed or changed | exit 2, names the declaration |
 | Member added or removed | exit 2 |
-| Signature changed (name, parameters, return type) | exit 2 |
+| Signature changed (name, parameters, return type, or a property's accessors and whether they throw or wait) | exit 2 |
+| Stored properties, enum cases or `#if` blocks in another order | exit 2 |
+| A syntax error outside the changed bodies, such as a missing last brace | exit 2, names the error: only the changed bodies are compiled, so no compiler would report it |
 | A changed `override` | exit 2: a replacement of an override is not reached through the superclass |
 | New type, enum case, nested type | exit 2 |
-| Generic type or generic function | exit 2 |
+| Generic type or generic function, also one with a `some` parameter | exit 2 |
 | Protocol, or extension of a protocol or of a type the build does not declare | exit 2 |
 | Body of an `App` or `Scene` type | exit 2: it runs once at launch, so a replacement would never show |
 | A changed declaration with an attribute other than result builders, `@MainActor`, `@available` and a few like them | exit 2: the attribute may be a macro or an entry point a replaced body does not reach |
@@ -266,7 +268,8 @@ It may refuse an edit that would have worked.
 It must never allow one that cannot be replaced correctly, because the failure mode of a wrong allow is a reload that looks done and is not.
 
 Only top-level types and their extensions are compared member by member, so a nested type's members, generic outer type or not, are refused as a changed nested type.
-Comments and layout never count as an edit: the check compares token texts.
+Comments never count as an edit, and layout only where it changes the code: `a - b` is one value, and `a` with `-b` on the next line is two.
+So the check compares the parsed code, not its text.
 Each row that the product requirements list ([section 4](PRD.md#4-what-it-reloads)) has a unit test in `Tests/StokeCoreTests/EditCheckTests.swift`.
 The rows that are not listed there (protocols, undeclared extensions, `App` and `Scene` bodies, attributes and overrides) are this design's own caution and have no test yet.
 
@@ -637,7 +640,16 @@ Apps never copy them.
 - A written spec of the build kept while `start` or a fresh rebuild builds (section 7), `docs/proofs/KeptBuild.lean`, in Lean 4.
   It proves two rules for any number of rebuilds, starts and failures, wherever stoke ends: an edit is compiled only against the build the running app was made from, and `relaunch` never installs a build other than the one the session describes.
   This proof is about the spec too: `KeptBuildTests` stops the Swift code at every step.
-- `scripts/check-wait-proof.sh` checks the three proofs and the table.
+- The proofs of the rules in section 11.1, run by `sh scripts/proofs.sh`.
+  Each has a second half that runs the built `stoke`, its watcher and `stoke wait` in a session folder, without a simulator:
+  - R1: `proofs/tla/Wait.tla` is a written spec of a person who saves a file, the watcher, the loader, the app, `start`, `relaunch` and `wait`, each acting at any moment.
+    TLC tries every order of up to three saves, one fresh rebuild and one `start` or `relaunch`, with the app, the watcher, a compile, a load, a build and a launch failing anywhere.
+    `proofs/cases/R1.py` replays the orders that broke a weakened spec on `stoke`, with a small Mac program as the app, and plays the loader itself.
+    `wait` reads the log before it asks whether the app runs, so the rule holds for the code the app ran when `wait` read the log.
+  - R2: `proofs/Rules/R2.lean` proves the rule for a written spec of the edit check, for every file and edit.
+    `proofs/cases/R2.txt` lists edits, and the spec and `stoke` must answer each one alike.
+    The refusals this rule does not name, such as `App` bodies, overrides and attributes, are not in the spec.
+- `scripts/check-wait-proof.sh` checks the three proofs in `docs/proofs` and the table.
   Run it after a change to `WaitDecision.swift`, `WatcherLock.swift`, `KeptBuild.swift` or `docs/proofs`.
 - A build check, `scripts/check-normal-builds.sh`: normal Debug and Release builds of the test app carry none of the hot flags, the loader or the hook.
 - The screen tree end to end (`Tests/E2E/ScreenTreeTests.swift`), on the screens in `TestApp/StokeTestApp/LayoutScreens.swift`:
@@ -676,10 +688,12 @@ A change to that code waits for the rule's proof, until a piece in the [build pl
 
 Where each rule comes from: R1 PRD goal 3 and section 8 here; R2 PRD section 4; R3 PRD section 6.1 and section 8 here; R4 PRD sections 4 and 6.1; R5 section 4 here; R6 PRD section 6.1 and section 7 here; R7 section 8 here; R8 PRD section 6.2 and section 9 here; R9 PRD section 6.1 and section 8 here; R10 section 11 here; R11 PRD section 6.1 and section 7 here.
 
-Lean specs in `proofs/` already prove some of this, and `scripts/check-wait-proof.sh` checks them ([section 11](#11-testing)):
-[`proofs/WaitExit.lean`](proofs/WaitExit.lean) proves R10 and parts of R1, R3 and R9 for a spec of `wait`, and [`proofs/WatcherLock.lean`](proofs/WatcherLock.lean) proves R7 for a spec of the watcher's lock.
+R1 and R2 are proved in [`proofs/`](../proofs) ([section 11](#11-testing)).
+
+Lean specs in `docs/proofs/` already prove some of the other rules, and `scripts/check-wait-proof.sh` checks them ([section 11](#11-testing)):
+[`proofs/WaitExit.lean`](proofs/WaitExit.lean) proves R10 and parts of R3 and R9 for a spec of `wait`, and [`proofs/WatcherLock.lean`](proofs/WatcherLock.lean) proves R7 for a spec of the watcher's lock.
 [`proofs/KeptBuild.lean`](proofs/KeptBuild.lean) proves R11 for a spec of the copy kept while `start` or a fresh rebuild builds.
-`sh scripts/proofs.sh` runs none of them, so all six rules still wait for their proofs.
+`sh scripts/proofs.sh` runs none of them, so R3, R7, R9, R10 and R11 still wait for their proofs.
 
 ## 12. What stoke relies on, and what breaks
 

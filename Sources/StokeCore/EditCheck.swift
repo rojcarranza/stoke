@@ -1,3 +1,6 @@
+import SwiftParser
+import SwiftSyntax
+
 /// Decides, before any compile, whether an edited file can be swapped into the running app.
 ///
 /// It compares the file as the hot build compiled it with the file as edited, declaration by declaration. Only the
@@ -13,23 +16,33 @@ public enum EditCheck {
         }
         let before = SourceFile(text: built, fileName: fileName)
         let after = SourceFile(text: edited, fileName: fileName)
+        let beforeTree = TopLevel(built)
+        let afterTree = TopLevel(edited)
 
-        if before.otherTopLevel != after.otherTopLevel {
-            let changed = zip(before.otherTopLevel, after.otherTopLevel).first { $0 != $1 }?.1
+        let sameItems = zip(beforeTree.others, afterTree.others).map { sameCode($0, $1) }
+        if before.otherTopLevel != after.otherTopLevel || sameItems.contains(false) {
+            let changed = zip(zip(before.otherTopLevel, after.otherTopLevel), sameItems)
+                .first { $0.0 != $0.1 || !$1 }?.0.1
             let name = changed?.name ?? after.otherTopLevel.last?.name ?? before.otherTopLevel.last?.name ?? fileName
             return .refused(Refusal(declaration: name, reason: "top-level code changed"))
         }
 
-        let beforeTypes = Dictionary(before.types.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
-        let afterKeys = Set(after.types.map(\.key))
-        if let removed = before.types.first(where: { !afterKeys.contains($0.key) }) {
+        // Two types of one name do not compile, but this check comes before the compiler, so they are told apart here.
+        var beforeTypes = Dictionary(grouping: zip(before.types, beforeTree.types), by: \.0.key)
+        let afterCounts = Dictionary(grouping: after.types, by: \.key).mapValues(\.count)
+        if let removed = before.types.first(where: { afterCounts[$0.key, default: 0] < beforeTypes[$0.key]!.count }) {
             return .refused(Refusal(declaration: removed.name, reason: "\(removed.kind.rawValue) removed"))
         }
 
         var changes: [ChangedMember] = []
-        for type in after.types {
-            guard let old = beforeTypes[type.key] else {
+        var changedBodies: [Range<AbsolutePosition>] = []
+        for (type, node) in zip(after.types, afterTree.types) {
+            guard let (old, oldNode) = beforeTypes[type.key]?.first else {
                 return .refused(Refusal(declaration: type.name, reason: "new \(type.kind.rawValue)"))
+            }
+            beforeTypes[type.key]?.removeFirst()
+            if !sameCode(oldNode, node, leavingOut: (Syntax(oldNode.memberBlock), Syntax(node.memberBlock))) {
+                return .refused(Refusal(declaration: type.name, reason: "type declaration changed"))
             }
             switch compare(old, type) {
             case .refused(let refusal):
@@ -40,12 +53,49 @@ public enum EditCheck {
                     return .refused(refusal)
                 }
                 changes += members.map { ChangedMember(typeKey: type.key, memberKey: $0.key) }
+                changedBodies += members.compactMap { $0.bodyNode.map { $0.position..<$0.endPosition } }
             }
         }
         if let refusal = importRefusal(from: before.imports, to: after.imports, bodyChanged: !changes.isEmpty) {
             return .refused(refusal)
         }
+        if let error = syntaxError(in: afterTree.file, outside: changedBodies, notIn: beforeTree.file) {
+            return .refused(
+                Refusal(declaration: fileName, reason: "syntax error outside the changed bodies: \(error)"))
+        }
         return .allowed(changes)
+    }
+
+    /// The first syntax error of the edited file that no compile would report: only the changed bodies are compiled.
+    /// The hot build compiled the file as built, so what the parser calls an error there is none to the compiler.
+    private static func syntaxError(
+        in edited: SourceFileSyntax, outside bodies: [Range<AbsolutePosition>], notIn built: SourceFileSyntax
+    ) -> String? {
+        var known = syntaxErrors(in: Syntax(built), outside: [])
+        for error in syntaxErrors(in: Syntax(edited), outside: bodies) {
+            guard let index = known.firstIndex(of: error) else { return error }
+            known.remove(at: index)
+        }
+        return nil
+    }
+
+    private static func syntaxErrors(in node: Syntax, outside bodies: [Range<AbsolutePosition>]) -> [String] {
+        if node.is(CodeBlockSyntax.self) || node.is(AccessorBlockSyntax.self),
+            bodies.contains(node.position..<node.endPosition)
+        {
+            return []
+        }
+        if node.is(UnexpectedNodesSyntax.self) { return ["unexpected \(tokenText(node))"] }
+        guard let token = node.as(TokenSyntax.self) else {
+            return node.children(viewMode: .all).flatMap { syntaxErrors(in: $0, outside: bodies) }
+        }
+        if token.presence == .missing { return ["missing \(token.text.isEmpty ? "code" : token.text)"] }
+        // The parser skips characters Swift does not know, and keeps them beside the token that follows or precedes.
+        for piece in Array(token.leadingTrivia) + Array(token.trailingTrivia) {
+            if case .unexpectedText(let text) = piece { return ["unexpected \(text.debugDescription)"] }
+        }
+        guard let diagnostic = token.tokenDiagnostic, diagnostic.severity == .error else { return [] }
+        return ["\(diagnostic.kind)"]
     }
 
     /// A generation compiles only the changed members, with the edited file's imports. A member that stays as built is
@@ -75,7 +125,9 @@ public enum EditCheck {
         // Stored properties set the memory layout and the memberwise initializer, so even their order counts.
         let oldStored = old.members.filter { $0.kind == .storedProperty }
         let newStored = new.members.filter { $0.kind == .storedProperty }
-        if oldStored.map(\.header) != newStored.map(\.header) {
+        let sameStored =
+            oldStored.count == newStored.count && zip(oldStored, newStored).allSatisfy { sameCode($0.decl, $1.decl) }
+        if !sameStored {
             let oldNames = Set(oldStored.map(\.displayName))
             let newNames = Set(newStored.map(\.displayName))
             if let added = newStored.first(where: { !oldNames.contains($0.displayName) }) {
@@ -84,7 +136,7 @@ public enum EditCheck {
             if let removed = oldStored.first(where: { !newNames.contains($0.displayName) }) {
                 return .refused(storedRefusal(new, removed, "removed"))
             }
-            let changed = zip(oldStored, newStored).first { $0.header != $1.header }?.1 ?? newStored[0]
+            let changed = zip(oldStored, newStored).first { !sameCode($0.decl, $1.decl) }?.1 ?? newStored[0]
             return .refused(storedRefusal(new, changed, "changed"))
         }
 
@@ -100,10 +152,13 @@ public enum EditCheck {
             guard let previous = oldMembers[member.key] else {
                 return .refused(Refusal(declaration: declaration, reason: "\(member.kind.noun) added"))
             }
-            if previous.header == member.header && previous.body == member.body { continue }
+            if sameCode(previous.decl, member.decl) { continue }
             switch member.kind {
             case .function, .computedProperty:
-                if previous.header != member.header {
+                let bodies = previous.bodyNode.flatMap { old in member.bodyNode.map { (old, $0) } }
+                if !sameCode(previous.decl, member.decl, leavingOut: bodies)
+                    || previous.accessorSignatures != member.accessorSignatures
+                {
                     return .refused(Refusal(declaration: declaration, reason: "signature changed"))
                 }
                 changed.append(member)
@@ -122,6 +177,11 @@ public enum EditCheck {
             case .storedProperty, .other:
                 return .refused(Refusal(declaration: declaration, reason: "declaration changed"))
             }
+        }
+        if old.members.filter(\.orderCounts).map(\.key) != new.members.filter(\.orderCounts).map(\.key) {
+            return .refused(
+                Refusal(
+                    declaration: new.name, reason: "order of stored properties, enum cases or #if blocks changed"))
         }
         return .allowed(changed)
     }
@@ -154,7 +214,7 @@ public enum EditCheck {
         }
         for member in members {
             let declaration = "\(name).\(member.displayName)"
-            if member.isGeneric {
+            if member.isGeneric || member.hasSomeParameter {
                 return Refusal(declaration: declaration, reason: "generic function")
             }
             if member.modifiers.contains("override") {
@@ -174,6 +234,73 @@ public enum EditCheck {
         "TableRowBuilder", "ChartContentBuilder", "MainActor", "discardableResult", "available", "Sendable",
         "preconcurrency",
     ]
+}
+
+/// A file's top-level declarations, in the order that `SourceFile` lists their contents.
+private struct TopLevel {
+    let file: SourceFileSyntax
+    var types: [any DeclGroupSyntax] = []
+    var others: [Syntax] = []
+
+    init(_ text: String) {
+        file = Parser.parse(source: text)
+        for item in file.statements.map({ Syntax($0.item) }) where !item.is(ImportDeclSyntax.self) {
+            if let type = item.asProtocol((any DeclGroupSyntax).self) {
+                types.append(type)
+            } else {
+                others.append(item)
+            }
+        }
+    }
+}
+
+/// Whether the compiler reads the same code in both, comments and layout aside. The tokens' texts do not tell: they
+/// are the same for `a - b`, and for `a` followed by `-b` on the next line.
+private func sameCode(
+    _ a: some SyntaxProtocol, _ b: some SyntaxProtocol, leavingOut parts: (Syntax, Syntax)? = nil
+) -> Bool {
+    if let parts, a.id == parts.0.id, b.id == parts.1.id { return true }
+    if let first = a.as(TokenSyntax.self), let second = b.as(TokenSyntax.self) {
+        return first.tokenKind == second.tokenKind
+    }
+    guard a.kind == b.kind else { return false }
+    let (left, right) = (a.children(viewMode: .sourceAccurate), b.children(viewMode: .sourceAccurate))
+    return left.count == right.count && zip(left, right).allSatisfy { sameCode($0, $1, leavingOut: parts) }
+}
+
+extension Member {
+    /// What a replacement may change: a function's code block or a computed property's accessors.
+    fileprivate var bodyNode: Syntax? {
+        switch kind {
+        case .function: decl.as(FunctionDeclSyntax.self)?.body.map { Syntax($0) }
+        case .computedProperty: decl.as(VariableDeclSyntax.self)?.bindings.first?.accessorBlock.map { Syntax($0) }
+        default: nil
+        }
+    }
+
+    /// What a computed property's accessors promise their callers: which there are, and whether they throw or wait.
+    fileprivate var accessorSignatures: [String] {
+        guard kind == .computedProperty, let block = bodyNode?.as(AccessorBlockSyntax.self) else { return [] }
+        guard case .accessors(let accessors) = block.accessors else { return ["get"] }
+        return accessors.map { accessor in
+            var promise = accessor
+            promise.parameters = nil
+            promise.body = nil
+            return tokenText(promise)
+        }.sorted()
+    }
+
+    /// `func framed(_ label: some View)` is generic, though it names no type parameter.
+    fileprivate var hasSomeParameter: Bool {
+        guard let parameters = decl.as(FunctionDeclSyntax.self)?.signature.parameterClause else { return false }
+        return parameters.tokens(viewMode: .sourceAccurate).contains { $0.tokenKind == .keyword(.some) }
+    }
+
+    /// Stored properties set the memory layout and enum cases their raw values, and an `#if` block or a macro may
+    /// hold either.
+    fileprivate var orderCounts: Bool {
+        kind == .storedProperty || kind == .enumCase || kind == .conditionalBlock || kind == .other
+    }
 }
 
 extension Member.Kind {
