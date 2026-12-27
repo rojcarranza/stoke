@@ -8,11 +8,11 @@
 - `scripts/check.sh` runs swift-format, shellcheck (install it first) and the unit tests.
   Run `git config core.hooksPath .githooks` once per clone: the push hook then runs it before a push to origin.
   The hook does not run the end-to-end tests.
-- `scripts/check-wait-proof.sh` checks the proofs in `docs/proofs`, of the watcher's lock and of the build kept during a new build, and the table of what `stoke wait` answers that the unit tests run on; its first run downloads Lean (690 MB) into `.build/lean`.
-  Run it after a change to `Sources/StokeCore/WaitDecision.swift`, `Sources/StokeCore/WatcherLock.swift`, `Sources/StokeCore/KeptBuild.swift`, `docs/proofs` or `proofs/Rules/Wait.lean`.
+- `scripts/check-wait-proof.sh` checks the proof in `docs/proofs`, of the build kept during a new build, and the table of what `stoke wait` answers that the unit tests run on; its first run downloads Lean (690 MB) into `.build/lean`.
+  Run it after a change to `Sources/StokeCore/WaitDecision.swift`, `Sources/StokeCore/KeptBuild.swift`, `docs/proofs` or `proofs/Rules/Wait.lean`.
 - `sh scripts/plan-first.sh guard origin/main` and `sh scripts/proofs.sh` are what the `plan-first` check runs on each pull request.
   `sh scripts/proofs.sh R1 R2` checks single rules; it needs Java 11 or newer, and its first run downloads Lean and the TLA+ tools.
-  Run it after a change to the edit check, the watcher, the fresh rebuild, `start`, `relaunch` or `stoke wait`, or to `proofs`.
+  Run it after a change to the edit check, the watcher and its lock, the fresh rebuild, the screen reader, the layout checks, `start`, `relaunch`, `stop` or `stoke wait`, or to `proofs`.
   A change to code whose [rule](docs/ARCHITECTURE.md#111-rules-to-prove) has no proof yet is refused.
 - `scripts/check-normal-builds.sh` shows that the test app's normal Debug and Release builds carry no hot pieces.
 

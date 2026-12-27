@@ -29,6 +29,10 @@ Release notes for each version are also on the [releases page](https://github.co
   It used to install whatever the failed build had left.
   After a `stoke start` stopped during its build it exits 1.
 - `stoke start` and `stoke relaunch` say at once when the app ends at launch, instead of after 60 s.
+- `stoke tree` and `stoke wait --check` no longer read the screen while the app loads another edit.
+  The app takes its screen down for that, so `--check` could find an empty screen and print no fault.
+- `stoke tree` and `stoke wait --check` read what lies under a modal view that has faded out to an alpha of 0.
+  They used to leave it out, so its faults were not reported.
 
 ## 0.2.1
 

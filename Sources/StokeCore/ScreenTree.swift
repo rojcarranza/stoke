@@ -36,6 +36,24 @@ public func readingOrder(_ elements: [ScreenElement]) -> [ScreenElement] {
     elements.sorted { ($0.y, $0.x) < ($1.y, $1.x) }
 }
 
+/// The numbers of the bundles among the files of the drop folder.
+public func droppedGenerations(_ names: [String]) -> Set<Int> {
+    Set(
+        names.filter { $0.hasPrefix("gen-") && $0.hasSuffix(".bundle") }
+            .compactMap { Int($0.dropFirst("gen-".count).dropLast(".bundle".count)) })
+}
+
+/// Whether the loader may have been loading an edit when it answered request `seq` for the screen: a dropped bundle had
+/// no answer in the log yet. The app takes its screen down for a load, so what was read then is not what it shows.
+public func wasLoading(whenAnswering seq: Int, dropped: Set<Int>, events: [Event]) -> Bool {
+    let launched = events.lastIndex { $0.event == "ready" } ?? -1
+    guard let answer = events.lastIndex(where: { $0.event == "tree" && $0.seq == seq }), answer > launched else {
+        return true
+    }
+    let loaded = events[(launched + 1)..<answer].filter { $0.event == "reloaded" || $0.event == "rebuild" }
+    return !dropped.isSubset(of: loaded.compactMap(\.generation))
+}
+
 /// Points to one decimal, with no `.0`: a frame 43.7 points high must not read as 44.
 private func points(_ value: Double) -> String {
     let rounded = (value * 10).rounded() / 10
