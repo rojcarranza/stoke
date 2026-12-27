@@ -25,6 +25,7 @@ The pieces of the build itself are in the [product requirements, section 6](PRD.
 
 Piece 2 is proved by [`proofs/tla/Wait.tla`](../proofs/tla/Wait.tla) and piece 3 by [`proofs/Rules/R2.lean`](../proofs/Rules/R2.lean).
 Piece 5 is proved by [`proofs/tla/Failed.tla`](../proofs/tla/Failed.tla), piece 7 by [`proofs/tla/Rebuild.tla`](../proofs/tla/Rebuild.tla) and piece 12 by [`proofs/Rules/R11.lean`](../proofs/Rules/R11.lean).
+The architecture document names [three cases outside these proofs](ARCHITECTURE.md#111-rules-to-prove), such as a second simulator.
 Pieces 4, 10 and 11 start from [`proofs/WaitExit.lean`](proofs/WaitExit.lean), a Lean spec of `stoke wait` that already proves R10 and parts of R1, R3 and R9.
 Its table of cases ties the spec to the Swift code.
 Piece 8 starts from [`proofs/WatcherLock.lean`](proofs/WatcherLock.lean), which proves R7 for a Lean spec of the watcher's lock.
@@ -40,4 +41,4 @@ flowchart LR
 
 The `plan-first` check runs on macOS, because the cases of a proved rule run on stoke itself and `StokeCore` imports Apple's CryptoKit.
 Two files run the built `stoke` without a simulator, for the cases of any rule:
-[`proofs/cases/session.py`](../proofs/cases/session.py) runs its watcher and `stoke wait` in a session folder, and [`proofs/cases/hotapp.py`](../proofs/cases/hotapp.py) runs every command and the fresh rebuild, with a small Mac program as the app.
+[`proofs/cases/session.py`](../proofs/cases/session.py) runs its watcher and `stoke wait` in a session folder, and [`proofs/cases/hotapp.py`](../proofs/cases/hotapp.py) runs `start`, `relaunch` and the fresh rebuild too, with a small Mac program as the app.

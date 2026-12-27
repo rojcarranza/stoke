@@ -644,8 +644,8 @@ Apps never copy them.
 - The proofs of the rules in section 11.1, run by `sh scripts/proofs.sh`.
   Each has a second half that runs the built `stoke` without a simulator.
   For R4, R6 and R11 that is `start`, `relaunch`, `wait`, the watcher and the fresh rebuild, with the real compiler and linker (`proofs/cases/hotapp.py`).
-  Stand-ins take the place of `xcodebuild`, of `simctl` and of the simulator's app: a small Mac program that opens each bundle with `dlopen` as the loader does.
-  The loader's own code runs only in the end-to-end tests.
+  Stand-ins take the place of `xcodebuild`, of `simctl` and of the simulator's app, which is a small Mac program here.
+  It opens each bundle with the loader's own function, cut from `StokeLoader.m`; the rest of the loader, such as the two frames before a load, runs only in the end-to-end tests.
   - R1: `proofs/tla/Wait.tla` is a written spec of a person who saves a file, the watcher, the loader, the app, `start`, `relaunch` and `wait`, each acting at any moment.
     TLC tries every order of up to three saves, one fresh rebuild and one `start` or `relaunch`, with the app, the watcher, a compile, a load, a build and a launch failing anywhere.
     `proofs/cases/R1.py` replays the orders that broke a weakened spec on `stoke`, with a small Mac program as the app, and plays the loader itself.
@@ -654,7 +654,8 @@ Apps never copy them.
     `proofs/cases/R2.txt` lists edits, and the spec and `stoke` must answer each one alike.
     The refusals this rule does not name, such as `App` bodies, overrides and attributes, are not in the spec.
   - R4: `proofs/tla/Failed.tla` watches the actors of `Wait.tla`, in every order R1 tries, and keeps the last code that loaded whole.
-    The app always runs that code, and `wait` answers 1 for a version that does not compile and 2 for one that does not link or load.
+    A failure leaves the app running and is noted down, the app always runs that code, and `wait` answers 1 for a version that does not compile and 2 for one that does not link or load.
+    The spec takes from `dlopen` that a bundle loads whole or not at all.
     `proofs/cases/R4.py` replays edits that do not compile, link or load, among others two bundles that the loader takes at once, and asks the app what it runs.
     `wait` answers so from the moment the failure is in the log: when the app ended before that, it answers 3.
     It also answers 3 when the app runs another build than the session's (section 8).
@@ -664,9 +665,9 @@ Apps never copy them.
     `proofs/cases/R6.py` loads 50 edits and more: the rebuild fails and then works, `relaunch` begins the count again, the simulator refuses the new app, and the app ended before the 50th load.
     Every edit there gets the same object file in place of the compiler's, since only the number of loads counts.
   - R11: `proofs/Rules/R11.lean` proves the rule for a written spec of the watcher, `start`, `relaunch` and the kept copy (section 7), for any number of edits, rebuilds, starts and failures, wherever `stoke` ends.
-    `proofs/cases/R11.txt` lists such orders, with every way a build, a restore or a launch fails, and the spec and `stoke` must answer each one alike: the build the app runs after each step, and the build each edit was compiled for.
+    `proofs/cases/R11.txt` lists such orders, and the spec and `stoke` must answer each one alike: the build the app runs after each step, and the build each edit was compiled for.
+    In them a build does not compile or link, fails after the link or in `stoke` itself, or is stopped before, during or after it writes; a restore fails; and the simulator does not install or start the app, or the app ends as it starts.
     The proof takes as given that no `xcodebuild` or `swiftc` goes on writing after the `stoke` that ran it ended, that `start` and `relaunch` do not run at the same time, and that nobody else changes the build folder.
-    It also takes one simulator as given, and there `stoke` does not keep the rule yet: a `start` on another simulator leaves the first app running, and that app loads the edits compiled for the new build too.
 - `scripts/check-wait-proof.sh` checks the three proofs in `docs/proofs` and the table.
   Run it after a change to `WaitDecision.swift`, `WatcherLock.swift`, `KeptBuild.swift` or `docs/proofs`.
 - A build check, `scripts/check-normal-builds.sh`: normal Debug and Release builds of the test app carry none of the hot flags, the loader or the hook.
@@ -707,6 +708,15 @@ A change to that code waits for the rule's proof, until a piece in the [build pl
 Where each rule comes from: R1 PRD goal 3 and section 8 here; R2 PRD section 4; R3 PRD section 6.1 and section 8 here; R4 PRD sections 4 and 6.1; R5 section 4 here; R6 PRD section 6.1 and section 7 here; R7 section 8 here; R8 PRD section 6.2 and section 9 here; R9 PRD section 6.1 and section 8 here; R10 section 11 here; R11 PRD section 6.1 and section 7 here.
 
 R1, R2, R4, R6 and R11 are proved in [`proofs/`](../proofs) ([section 11](#11-testing)).
+
+Three cases are outside these proofs, and there `stoke` does not keep the rules yet:
+
+- A second simulator (R1, R4, R11): a `start` on another simulator leaves the first app running.
+  That app loads the edits compiled for the new build too, and `wait` takes whichever app answers first.
+- A watcher that begins late (R11): when a `start` is stopped before its watcher holds the lock, the next `start` does not see that watcher.
+  If it begins during the next build, or after that build was stopped halfway, it compiles edits against what the build folder holds then.
+- A disk that refuses a write (R4, R6): when the pill's file cannot be written after a compile error, `wait` answers 2 instead of 1.
+  When `state.json` cannot be written at the 50th load, the rebuild waits for the next load.
 
 Lean specs in `docs/proofs/` already prove some of the other rules, and `scripts/check-wait-proof.sh` checks them ([section 11](#11-testing)):
 [`proofs/WaitExit.lean`](proofs/WaitExit.lean) proves R10 and parts of R3 and R9 for a spec of `wait`, and [`proofs/WatcherLock.lean`](proofs/WatcherLock.lean) proves R7 for a spec of the watcher's lock.
