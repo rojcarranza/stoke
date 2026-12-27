@@ -6,7 +6,7 @@ import SwiftSyntax
 ///
 /// Text is compared as token texts joined by spaces, so whitespace and comments never count as an edit.
 public struct SourceFile {
-    public let imports: [String]
+    public let imports: [Import]
     public let types: [TypeDeclaration]
     /// Top-level declarations and code that are neither imports nor types, in order.
     public let otherTopLevel: [TopLevelItem]
@@ -15,13 +15,13 @@ public struct SourceFile {
     public init(text: String, fileName: String) {
         let tree = Parser.parse(source: text)
         converter = SourceLocationConverter(fileName: fileName, tree: tree)
-        var imports: [String] = []
+        var imports: [Import] = []
         var types: [TypeDeclaration] = []
         var others: [TopLevelItem] = []
         var extensionCounts: [String: Int] = [:]
         for item in tree.statements {
             if let importDecl = item.item.as(ImportDeclSyntax.self) {
-                imports.append(importDecl.trimmedDescription)
+                imports.append(Import(importDecl))
             } else if let decl = item.item.as(DeclSyntax.self), var type = TypeDeclaration(decl) {
                 if type.kind == .extension {
                     extensionCounts[type.name, default: 0] += 1
@@ -41,6 +41,23 @@ public struct SourceFile {
         let location = converter.location(for: position)
         return (location.line, location.column)
     }
+}
+
+/// An import, equal to another when the compiler reads the two the same.
+public struct Import: Equatable {
+    /// The line as written, for files that copy it. `tokens` cannot be copied: it reads `@ testable import App`.
+    public let text: String
+    /// How refusals name it: `SwiftUI`, `UIKit.UIView`.
+    let name: String
+    private let tokens: String
+
+    init(_ decl: ImportDeclSyntax) {
+        text = decl.trimmedDescription
+        name = decl.path.trimmedDescription
+        tokens = tokenText(decl)
+    }
+
+    public static func == (a: Import, b: Import) -> Bool { a.tokens == b.tokens }
 }
 
 /// A top-level item that is not an import or a type: a global, a top-level `#if`, or top-level code.

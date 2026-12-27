@@ -63,7 +63,7 @@ struct GenerationBuilder {
         var imports: Set<String> = []
         for source in compile.sources where source.hasSuffix(".swift") {
             guard let text = try? String(contentsOfFile: source, encoding: .utf8) else { continue }
-            imports.formUnion(SourceFile(text: text, fileName: source).imports)
+            imports.formUnion(SourceFile(text: text, fileName: source).imports.map(\.text))
         }
         let first = compile.sources.first { $0.hasSuffix(".swift") } ?? ""
         var lines = [
