@@ -43,6 +43,7 @@ Release notes for each version are also on the [releases page](https://github.co
   It used to exit 2 with "stoke failed".
 - The fresh rebuild after the 50th load no longer waits for the next load when `state.json` cannot be written at that moment.
   When the new build cannot be saved either, the app keeps the old build and edits go on loading.
+- An app launches also when the status pill's file cannot be written.
 
 ## 0.2.1
 

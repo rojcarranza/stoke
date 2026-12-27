@@ -711,7 +711,7 @@ Apps never copy them.
     A load is a bundle handed to the loader, and one that did not open counts too.
     The disk may refuse to write the count to `state.json` at the 49th to 51st load.
     The rebuild follows the 50th load, and each later one while a rebuild fails, before the watcher takes another save.
-    `proofs/cases/R6.py` loads 50 edits and more: the rebuild fails and then works, `relaunch` begins the count again, the simulator refuses the new app, the app ended before the 50th load, and the disk refuses `state.json` at the 50th load or until the build is done.
+    `proofs/cases/R6.py` loads 50 edits and more: the rebuild fails and then works, `relaunch` begins the count again, the simulator refuses the new app, the app ended before the 50th load, and the disk refuses `state.json` at the 50th load or until the build is done, or the pill's file.
     Every edit there gets the same object file in place of the compiler's, since only the number of loads counts.
   - R7: `proofs/Rules/R7.lean` proves the rule for a written spec of the watcher's lock, for any number of watchers and commands, whose file calls come in any order and which may end at any of them.
     `proofs/cases/R7.txt` lists who goes next, and `proofs/cases/steps.c`, loaded into the built `stoke`, stops its watcher, `start`, `stop`, `relaunch` and `wait` before each file call on the two locks.
@@ -772,10 +772,7 @@ Where each rule comes from: R1 PRD goal 3 and section 8 here; R2 PRD section 4; 
 
 R1 to R4 and R6 to R11 are proved in [`proofs/`](../proofs) ([section 11](#11-testing)).
 
-One case is outside these proofs, and there `stoke` does not keep the rules yet:
-
-- A pill's file that cannot be written while an app launches (R6): `start`, `relaunch` and the fresh rebuild reset the pill first, so that launch fails.
-  After the 50th load the watcher then ends without a new app, and `wait` prints why.
+What a proof takes as given or leaves out is at the top of its spec.
 
 ## 12. What stoke relies on, and what breaks
 

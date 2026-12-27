@@ -27,7 +27,6 @@ Piece 2 is proved by [`proofs/tla/Wait.tla`](../proofs/tla/Wait.tla) and piece 3
 Piece 4 is proved by [`proofs/tla/R3.tla`](../proofs/tla/R3.tla), for the actors of `Wait.tla`.
 Piece 5 is proved by [`proofs/tla/Failed.tla`](../proofs/tla/Failed.tla), piece 7 by [`proofs/tla/Rebuild.tla`](../proofs/tla/Rebuild.tla), piece 8 by [`proofs/Rules/R7.lean`](../proofs/Rules/R7.lean), piece 9 by [`proofs/Rules/R8.lean`](../proofs/Rules/R8.lean) and piece 12 by [`proofs/Rules/R11.lean`](../proofs/Rules/R11.lean).
 Pieces 10 and 11 are proved by [`proofs/Rules/R9.lean`](../proofs/Rules/R9.lean) and [`proofs/Rules/R10.lean`](../proofs/Rules/R10.lean), for the spec of `stoke wait` in [`proofs/Rules/Wait.lean`](../proofs/Rules/Wait.lean).
-The architecture document names [one case outside these proofs](ARCHITECTURE.md#111-rules-to-prove), a pill's file that cannot be written during a launch.
 
 ## Order
 
