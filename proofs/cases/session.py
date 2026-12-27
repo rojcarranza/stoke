@@ -17,6 +17,13 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def save(path, text):
+    """Renames the text into place whole: the watcher may look at any moment, and would refuse half a file."""
+    with open(f"{path}.new", "w") as file:
+        file.write(text)
+    os.replace(f"{path}.new", path)
+
+
 class Session:
     """`built` maps each file of the hot build to its text. `compile` holds what differs from a compiler that refuses
     everything. `generation` is the newest one that the app loaded. `environment` is stoke's, or None for this one."""
@@ -55,8 +62,7 @@ class Session:
 
     def write(self, name, text):
         path = f"{self.folder}/{name}"
-        with open(path, "w") as file:
-            file.write(text)
+        save(path, text)
         return path
 
     def event(self, event, **fields):

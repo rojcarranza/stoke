@@ -20,6 +20,8 @@ import subprocess
 import sys
 import time
 
+from session import save
+
 STOKE = os.environ["STOKE"]
 NAME = "Replay"
 # What xcodebuild does: the first five are builds that fail, the next three end stoke itself while the build runs.
@@ -200,8 +202,7 @@ class HotApp:
         return f"{self.folder}/{name}"
 
     def write(self, name, text):
-        with open(self.path(name), "w") as file:
-            file.write(text)
+        save(self.path(name), text)
 
     def stoke(self, *words):
         """Runs a command of stoke: its exit code and what it prints."""

@@ -100,8 +100,7 @@ class Phone:
     def show(self, how, screen):
         screen = {"windows": views(screen.replace("(", " ( ").replace(")", " ) ").split(), "")}
         screen[how] = True
-        self.session.write("screen.new", json.dumps(screen))
-        os.rename(f"{self.session.folder}/screen.new", f"{self.session.folder}/screen.json")
+        self.session.write("screen.json", json.dumps(screen))
         # A blocked path is a folder, and one that is not empty cannot be replaced.
         if how == "unwritable":
             if os.path.exists(self.tree):
