@@ -64,9 +64,10 @@ The first edit is fast because `start` compiles a warm-up file while the app lau
 | A generic type or generic function, or top-level code | exit 2 |
 | Stored properties or enum cases in another order | exit 2 |
 | A file that was not part of the hot build | exit 2 |
-| Code that does not compile, also unchanged code that an added import breaks | exit 1: `path:line:column: error: message`; exit 2 when the syntax error is outside the changed bodies |
+| Code that does not compile, also unchanged code that an added import breaks | exit 1: `path:line:column: error: message` |
 | A change that compiles but fails to load | exit 2, with the load error |
 
+A file of the hot build with a syntax error answers exit 1 whatever else changed in it, since what a broken file declares cannot be told.
 Every exit 2 says why: a refused edit names the declaration or file and the reason, and a failed load gives the load error.
 When stoke is unsure whether an edit can be replaced correctly, it answers exit 2.
 

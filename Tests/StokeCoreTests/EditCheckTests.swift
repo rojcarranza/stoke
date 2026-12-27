@@ -290,28 +290,124 @@ final class EditCheckTests: XCTestCase {
             types: TypeIndex(files: [("Card.swift", built)]))
     }
 
-    /// Bug: a file that does not compile because of text outside every body was answered as already running, or its
-    /// changed body was loaded. R1 in docs/ARCHITECTURE.md section 11.1: exit 0 means the app runs this file.
-    func testSyntaxErrorOutsideTheChangedBodiesIsRefused() throws {
+    /// docs/PRD.md section 4: code that does not compile answers 1, with its line and column. Bug: no compile reads a
+    /// file outside its changed bodies, so a syntax error there was answered as already running, and later with exit 2
+    /// and no line. R1 in docs/ARCHITECTURE.md section 11.1: exit 0 means the app runs this file.
+    func testSyntaxErrorOutsideTheChangedBodiesNamesItsPlace() throws {
         let built = try Self.appFile("CounterModel.swift")
-        let end = try XCTUnwrap(built.range(of: "}", options: .backwards))
-        let edits = [
-            "no last brace": built.replacingCharacters(in: end, with: ""),
-            "an open comment": built + "/* the rest\n",
-            "a control character": built + "\u{1}\n",
-            "conflict markers": "<<<<<<< HEAD\n=======\n>>>>>>> main\n" + built,
+        let types = try Self.appTypes()
+        let lastBrace = try XCTUnwrap(built.range(of: "}", options: .backwards))
+        let edits: [(edited: String, errors: [String])] = [
+            (built.replacingCharacters(in: lastBrace, with: ""), ["20:6: error: expected '}' to end class"]),
+            (built + "/* the rest\n", ["22:1: error: unterminated '/*' comment"]),
+            (built + "\u{1}\n", ["22:1: error: invalid character in source file"]),
+            (
+                "<<<<<<< HEAD\n=======\n>>>>>>> main\n" + built,
+                ["1:1: error: source control conflict marker in source file"]
+            ),
         ]
-        for (name, edited) in edits {
+        for (edited, errors) in edits {
             for text in [edited, edited.replacingOccurrences(of: "taps so far", with: "taps")] {
                 let result = EditCheck.check(
-                    fileName: "CounterModel.swift", built: built, edited: text, types: try Self.appTypes())
-                guard case .refused(let refusal) = result else {
-                    XCTFail("\(name): \(result)")
-                    continue
-                }
-                XCTAssertTrue(refusal.reason.hasPrefix("syntax error outside"), "\(name): \(refusal)")
+                    fileName: "CounterModel.swift", built: built, edited: text, types: types)
+                XCTAssertEqual(lines(result), errors.map { "/app/File.swift:\($0)" })
             }
         }
+    }
+
+    /// Bug: without the closing brace of one function, the next one reads as a function inside it, so the check
+    /// answered that a member was removed.
+    func testSyntaxErrorComesBeforeWhatItMakesOfTheDeclarations() throws {
+        XCTAssertEqual(
+            lines(
+                try checkContentView(replacing: "\n    }\n\n    private func tile", with: "\n\n    private func tile")),
+            ["/app/File.swift:51:2: error: expected '}' to end struct"])
+        XCTAssertEqual(
+            lines(try checkContentView(replacing: "taps = 0", with: "taps =")),
+            ["/app/File.swift:7:30: error: expected expression in variable"])
+    }
+
+    /// R1 in docs/ARCHITECTURE.md section 11.1. Bug: swift-syntax accepts these two layouts and swiftc does not, so an
+    /// edit that only joined two lines was answered as already running.
+    func testJoinedLinesThatOnlyTheCompilerRefusesAreSyntaxErrors() throws {
+        let app = try Self.appFile("StokeTestApp.swift")
+        let postfix = "RootView(counter: counter)\n                #if"
+        XCTAssertEqual(
+            lines(check(app, replacing: postfix, with: "RootView(counter: counter) #if")),
+            ["/app/File.swift:9:40: error: consecutive statements on a line must be separated by a newline"])
+        XCTAssertEqual(check(app, replacing: postfix, with: "RootView(counter: counter) /*\n*/ #if"), .allowed([]))
+
+        let card = "struct Card {\n    #warning(\"plain\")\n}\n"
+        XCTAssertEqual(
+            lines(check(card, replacing: "\n}", with: " }")),
+            ["/app/File.swift:2:23: error: extra tokens following #warning directive"])
+        XCTAssertEqual(check(card, replacing: "\n}", with: " // still\n}"), .allowed([]))
+    }
+
+    /// docs/PRD.md section 4, for the model's file with each sign cut and with each line joined to the next: a file
+    /// that swiftc cannot parse answers 1, from the check or from the compile of the bodies it allows, and one that
+    /// swiftc can parse is never called broken.
+    func testEveryFileThatDoesNotParseAnswersACompileError() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("stoke-parse-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let built = try Self.appFile("CounterModel.swift")
+        let types = TypeIndex(files: [("CounterModel.swift", built)])
+        var answers: [(what: String, edited: String, compiled: String?)] = []
+        for index in built.indices where !built[index].isLetter && !built[index].isNumber && built[index] != " " {
+            let cut = built[index] == "\n" ? " " : ""
+            let edited = built.replacingCharacters(in: index...index, with: cut)
+            let line = built[..<index].filter { $0 == "\n" }.count + 1
+            var compiled: String?
+            switch EditCheck.check(fileName: "CounterModel.swift", built: built, edited: edited, types: types) {
+            case .doesNotParse: break
+            case .refused, .allowed([]): compiled = ""
+            case .allowed(let members):
+                compiled =
+                    ReplacementWriter.write(
+                        edited: edited, path: "/app/CounterModel.swift", module: "App", members: members
+                    ).source
+            }
+            answers.append(("line \(line) without its \(built[index].debugDescription)", edited, compiled))
+        }
+        let files = answers.map(\.edited) + answers.map { $0.compiled ?? "" }
+        let broken = try Self.unparsable(files, in: folder)
+        XCTAssertGreaterThan(broken.filter { $0 < answers.count }.count, 20, "signs whose loss breaks the file")
+        for (number, answer) in answers.enumerated() {
+            let saysOne = answer.compiled == nil || broken.contains(answers.count + number)
+            XCTAssertEqual(saysOne, broken.contains(number), answer.what)
+        }
+    }
+
+    /// Which of the texts swiftc cannot parse.
+    static func unparsable(_ texts: [String], in folder: URL) throws -> Set<Int> {
+        let names = texts.indices.map { "text\($0).swift" }
+        for (name, text) in zip(names, texts) {
+            // Without this, an error in a generation's file names the edited file.
+            let own = text.split(separator: "\n", omittingEmptySubsequences: false).filter {
+                !$0.hasPrefix("#sourceLocation")
+            }
+            try own.joined(separator: "\n").write(
+                to: folder.appendingPathComponent(name), atomically: false, encoding: .utf8)
+        }
+        let swiftc = Process()
+        swiftc.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
+        swiftc.arguments = ["swiftc", "-frontend", "-parse"] + names
+        swiftc.currentDirectoryURL = folder
+        let output = Pipe()
+        swiftc.standardError = output
+        try swiftc.run()
+        let said = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        swiftc.waitUntilExit()
+        // Code that only main.swift may hold does parse; the check refuses it as changed top-level code.
+        let errors = compilerErrors(in: said).filter { !$0.contains("not allowed at the top level") }
+        return Set(names.indices.filter { index in errors.contains { $0.contains("\(names[index]):") } })
+    }
+
+    /// The lines that `wait` prints for a file with syntax errors, or nil when the check answered something else.
+    func lines(_ result: EditCheckResult) -> [String]? {
+        guard case .doesNotParse(let errors) = result else { return nil }
+        return errors.map { $0.line(in: "/app/File.swift") }
     }
 
     /// docs/PRD.md section 4: code that does not compile answers 1, with the compiler's own words. So a syntax error
@@ -346,8 +442,8 @@ final class EditCheckTests: XCTestCase {
             check(built, replacing: "spare - 1", with: "spare\n-1"), refusal("let least", "top-level code changed"))
         XCTAssertEqual(
             check(
-                built.replacingOccurrences(of: "let step = 1", with: "let step = Int.max - 1"),
-                replacing: "Int.max - 1", with: "Int.max\n    -1"),
+                built.replacingOccurrences(of: "let step = 1", with: "let step = { let two = 3 - 1; return two }()"),
+                replacing: "3 - 1", with: "3\n    -1"),
             refusal("Card.step", "stored property changed"))
         XCTAssertEqual(check(built, replacing: "total - step", with: "total\n            - step"), .allowed([]))
     }

@@ -199,7 +199,8 @@ Accepts ==
           /\ watcher' = [watcher EXCEPT !.step = "compile"]
   /\ UNCHANGED <<touched, drop>> /\ WatcherAlone
 
-\* swiftc or the linker fails. The generation's number is used again.
+\* swiftc or the linker fails, or the edit check found a syntax error, which writes the same two events. The
+\* generation's number is used again.
 CompileFails ==
   /\ watcher.step = "compile" /\ watcher' = [watcher EXCEPT !.step = Afterwards]
   /\ \E event \in {"failed", "rebuild"} : log' = Append(log, Line(event, watcher.text, watcher.gen + 1))

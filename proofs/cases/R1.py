@@ -94,7 +94,7 @@ with ScratchFolder() as folder:
         check("the loader confirmed the text as built", 0, "reloaded")
 
         session.write("App.swift", APP + "/* a comment with no end\n")
-        check("a file that does not compile outside its bodies", 2, "syntax error")
+        check("a file that does not compile outside its bodies", 1, f"{path}:14:1: error: ")
         session.write("App.swift", APP)
         session.until("the text as built again", lambda: os.path.exists(f"{session.drop}/gen-5.bundle"))
         loader("reloaded", built, 5)

@@ -1,4 +1,5 @@
 import SwiftParser
+import SwiftParserDiagnostics
 import SwiftSyntax
 
 /// Decides, before any compile, whether an edited file can be swapped into the running app.
@@ -18,7 +19,22 @@ public enum EditCheck {
         let after = SourceFile(text: edited, fileName: fileName)
         let beforeTree = TopLevel(built)
         let afterTree = TopLevel(edited)
+        var compiled: [Range<AbsolutePosition>] = []
+        let result = compare(
+            before, beforeTree, after, afterTree, fileName: fileName, types: types, compiled: &compiled)
+        // What the parser makes of a broken file says nothing about its declarations: without the closing brace of
+        // one function, the next one reads as removed. So a syntax error comes before a refusal, which compiles
+        // nothing.
+        if case .refused = result { compiled = [] }
+        let errors = syntaxErrors(in: after, afterTree.file, outside: compiled, notIn: beforeTree.file)
+        return errors.isEmpty ? result : .doesNotParse(errors)
+    }
 
+    /// - Parameter compiled: takes the changed bodies, the part of the file that each compile of an allowed edit reads.
+    private static func compare(
+        _ before: SourceFile, _ beforeTree: TopLevel, _ after: SourceFile, _ afterTree: TopLevel, fileName: String,
+        types: TypeIndex, compiled: inout [Range<AbsolutePosition>]
+    ) -> EditCheckResult {
         let sameItems = zip(beforeTree.others, afterTree.others).map { sameCode($0, $1) }
         if before.otherTopLevel != after.otherTopLevel || sameItems.contains(false) {
             let changed = zip(zip(before.otherTopLevel, after.otherTopLevel), sameItems)
@@ -35,7 +51,6 @@ public enum EditCheck {
         }
 
         var changes: [ChangedMember] = []
-        var changedBodies: [Range<AbsolutePosition>] = []
         for (type, node) in zip(after.types, afterTree.types) {
             guard let (old, oldNode) = beforeTypes[type.key]?.first else {
                 return .refused(Refusal(declaration: type.name, reason: "new \(type.kind.rawValue)"))
@@ -53,49 +68,89 @@ public enum EditCheck {
                     return .refused(refusal)
                 }
                 changes += members.map { ChangedMember(typeKey: type.key, memberKey: $0.key) }
-                changedBodies += members.compactMap { $0.bodyNode.map { $0.position..<$0.endPosition } }
+                compiled += members.compactMap { $0.bodyNode.map { $0.position..<$0.endPosition } }
             }
         }
         if let refusal = importRefusal(from: before.imports, to: after.imports, bodyChanged: !changes.isEmpty) {
             return .refused(refusal)
         }
-        if let error = syntaxError(in: afterTree.file, outside: changedBodies, notIn: beforeTree.file) {
-            return .refused(
-                Refusal(declaration: fileName, reason: "syntax error outside the changed bodies: \(error)"))
-        }
         return .allowed(changes)
     }
 
-    /// The first syntax error of the edited file that no compile would report: only the changed bodies are compiled.
+    /// Every syntax error of the edited file, or none while a compile of `bodies` alone would report each.
     /// The hot build compiled the file as built, so what the parser calls an error there is none to the compiler.
-    private static func syntaxError(
-        in edited: SourceFileSyntax, outside bodies: [Range<AbsolutePosition>], notIn built: SourceFileSyntax
-    ) -> String? {
-        var known = syntaxErrors(in: Syntax(built), outside: [])
-        for error in syntaxErrors(in: Syntax(edited), outside: bodies) {
-            guard let index = known.firstIndex(of: error) else { return error }
-            known.remove(at: index)
+    private static func syntaxErrors(
+        in edited: SourceFile, _ tree: SourceFileSyntax, outside bodies: [Range<AbsolutePosition>],
+        notIn built: SourceFileSyntax
+    ) -> [SyntaxError] {
+        let found = added(to: flaws(in: Syntax(built), outside: []), in: flaws(in: Syntax(tree), outside: bodies))
+        if found.isEmpty { return [] }
+        // The parser's library has words close to the compiler's. Should it ever have none, the file is broken still.
+        let worded = added(to: diagnostics(of: built), in: diagnostics(of: tree))
+        return (worded.isEmpty ? found : worded).map { flaw in
+            let (line, column) = edited.line(of: flaw.position)
+            return SyntaxError(line: line, column: column, message: flaw.text)
         }
-        return nil
     }
 
-    private static func syntaxErrors(in node: Syntax, outside bodies: [Range<AbsolutePosition>]) -> [String] {
+    private typealias Flaw = (position: AbsolutePosition, text: String)
+
+    private static func added(to known: [Flaw], in flaws: [Flaw]) -> [Flaw] {
+        var known = known.map(\.text)
+        return flaws.filter { flaw in
+            guard let index = known.firstIndex(of: flaw.text) else { return true }
+            known.remove(at: index)
+            return false
+        }
+    }
+
+    private static func diagnostics(of tree: SourceFileSyntax) -> [Flaw] {
+        ParseDiagnosticsGenerator.diagnostics(for: tree).filter { $0.diagMessage.severity == .error }
+            .map { ($0.position, $0.message) }
+    }
+
+    private static func flaws(in node: Syntax, outside bodies: [Range<AbsolutePosition>]) -> [Flaw] {
         if node.is(CodeBlockSyntax.self) || node.is(AccessorBlockSyntax.self),
             bodies.contains(node.position..<node.endPosition)
         {
             return []
         }
-        if node.is(UnexpectedNodesSyntax.self) { return ["unexpected \(tokenText(node))"] }
+        let start = node.positionAfterSkippingLeadingTrivia
+        if node.is(UnexpectedNodesSyntax.self) { return [(start, "unexpected \(tokenText(node))")] }
+        if let flaw = lineFlaw(of: node) { return [flaw] }
         guard let token = node.as(TokenSyntax.self) else {
-            return node.children(viewMode: .all).flatMap { syntaxErrors(in: $0, outside: bodies) }
+            return node.children(viewMode: .all).flatMap { flaws(in: $0, outside: bodies) }
         }
-        if token.presence == .missing { return ["missing \(token.text.isEmpty ? "code" : token.text)"] }
+        if token.presence == .missing { return [(start, "missing \(token.text.isEmpty ? "code" : token.text)")] }
         // The parser skips characters Swift does not know, and keeps them beside the token that follows or precedes.
         for piece in Array(token.leadingTrivia) + Array(token.trailingTrivia) {
-            if case .unexpectedText(let text) = piece { return ["unexpected \(text.debugDescription)"] }
+            if case .unexpectedText(let text) = piece { return [(start, "unexpected \(text.debugDescription)")] }
         }
         guard let diagnostic = token.tokenDiagnostic, diagnostic.severity == .error else { return [] }
-        return ["\(diagnostic.kind)"]
+        return [(start, "\(diagnostic.kind)")]
+    }
+
+    /// The two rules of the compiler about lines that its parser in Swift does not check, in the compiler's words.
+    private static func lineFlaw(of node: Syntax) -> Flaw? {
+        let name =
+            node.as(MacroExpansionDeclSyntax.self)?.macroName ?? node.as(MacroExpansionExprSyntax.self)?.macroName
+        let misplaced: TokenSyntax?
+        let text: String
+        if let name, ["warning", "error"].contains(name.text) {
+            misplaced = node.nextToken(viewMode: .sourceAccurate)
+            text = "extra tokens following #\(name.text) directive"
+        } else if let postfix = node.as(PostfixIfConfigExprSyntax.self), postfix.base != nil {
+            misplaced = postfix.config.firstToken(viewMode: .sourceAccurate)
+            text = "consecutive statements on a line must be separated by a newline"
+        } else {
+            return nil
+        }
+        guard let misplaced, misplaced.tokenKind != .endOfFile,
+            let previous = misplaced.previousToken(viewMode: .sourceAccurate)
+        else { return nil }
+        let between = previous.trailingTrivia.description + misplaced.leadingTrivia.description
+        if between.utf8.contains(where: { $0 == UInt8(ascii: "\n") || $0 == UInt8(ascii: "\r") }) { return nil }
+        return (misplaced.positionAfterSkippingLeadingTrivia, text)
     }
 
     /// A generation compiles only the changed members, with the edited file's imports. A member that stays as built is
@@ -318,6 +373,18 @@ public enum EditCheckResult: Equatable {
     /// The edit can be loaded: these members changed. An empty list means only comments or layout changed.
     case allowed([ChangedMember])
     case refused(Refusal)
+    /// The file has syntax errors, never none, that no compile of its changed bodies would report.
+    case doesNotParse([SyntaxError])
+}
+
+/// Where Swift's parser finds the edited file broken, counted as the compiler does: from 1, and columns in UTF-8 bytes.
+public struct SyntaxError: Equatable, Sendable {
+    public let line: Int
+    public let column: Int
+    public let message: String
+
+    /// The error as swiftc prints it.
+    public func line(in path: String) -> String { "\(path):\(line):\(column): error: \(message)" }
 }
 
 public struct ChangedMember: Hashable, Codable, Sendable {
