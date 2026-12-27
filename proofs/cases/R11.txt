@@ -1,0 +1,38 @@
+start:works edit relaunch edit end-stoke edit relaunch edit
+start:works edit start:compile edit relaunch edit start:works edit
+start:works rebuild:compile relaunch edit start:works edit
+start:works edit start:link edit relaunch edit start:works edit
+start:works rebuild:link relaunch edit start:works edit
+start:works edit start:script edit relaunch edit start:works edit
+start:works rebuild:script relaunch edit start:works edit
+start:works edit start:unrecorded edit relaunch edit start:works edit
+start:works rebuild:unrecorded relaunch edit start:works edit
+start:works edit start:unrestored edit relaunch edit start:works edit
+start:works rebuild:unrestored relaunch edit start:works edit
+start:works edit start:killed-early edit relaunch edit start:works edit
+start:works rebuild:killed-early relaunch edit start:works edit
+start:works edit start:killed-half edit relaunch edit start:works edit
+start:works rebuild:killed-half relaunch edit start:works edit
+start:works edit start:killed-late edit relaunch edit start:works edit
+start:works rebuild:killed-late relaunch edit start:works edit
+start:works edit start:uninstalled edit relaunch edit start:works edit
+start:works rebuild:uninstalled relaunch edit start:works edit
+start:works edit start:refused edit relaunch edit start:works edit
+start:works rebuild:refused relaunch edit start:works edit
+start:works edit start:crashes edit relaunch edit start:works edit
+start:works rebuild:crashes relaunch edit start:works edit
+start:works rebuild:works edit rebuild:works edit
+start:works rebuild:compile rebuild:link rebuild:script rebuild:works edit
+start:works rebuild:link rebuild:killed-half start:script relaunch start:works edit
+start:works rebuild:script rebuild:unrestored start:compile relaunch start:works edit
+start:works rebuild:refused start:link relaunch edit
+start:works start:killed-half start:link relaunch start:works edit
+start:works start:killed-late start:compile relaunch start:killed-early relaunch start:works edit
+start:works start:refused start:script relaunch edit
+start:works end-stoke start:link relaunch edit
+start:works end-app rebuild:works edit
+start:works end-app rebuild:script relaunch edit
+start:compile relaunch start:link relaunch start:unrecorded relaunch start:works edit
+start:killed-half relaunch start:script relaunch start:works edit
+start:killed-late start:killed-early relaunch start:works start:script relaunch edit
+start:crashes relaunch edit
