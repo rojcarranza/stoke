@@ -97,7 +97,7 @@ visible() { # file, for the refusal
     fence != "" {
       # An arrow in a diagram ends a comment too.
       if (hidden && index($0, "-->")) refuse(hidden, "a comment that ends inside a code block")
-      next
+      print ""; next
     }
     {
       line = $0; out = ""
@@ -127,22 +127,30 @@ visible() { # file, for the refusal
     }'
 }
 
-# table <file> <heading words> <column>...: the named columns of the table under that heading.
+# table <file> <heading words> <column>...: the named columns of each table in the sections with those words.
+# A section runs to the next heading of its level or higher, so its sub-headings are part of it.
 table() {
   file=$1; heading=$2; shift 2
   names=$(printf '%s|' "$@")
-  visible "$file" | awk -v heading="$heading" -v names="$names" '
+  visible "$file" | awk -v file="$file" -v heading="$heading" -v names="$names" '
     function trim(s) { gsub(/^[ \t`*]+/, "", s); gsub(/[ \t`*]+$/, "", s); return s }
     # A star in a path is part of it: "src/app*" without it is another path.
     function path(s) { gsub(/`/, "", s); gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
     substr($0, 1, 1) == "\001" { print "!" substr($0, 2); exit }
-    /^#+[ \t]/ { if (head) exit; on = index(tolower($0), heading) > 0; next }
+    /^#+[ \t]/ {
+      match($0, /^#+/); level = RLENGTH; head = rows = 0
+      named = index(tolower($0), heading) > 0
+      if (level == 1) title = named
+      if (named && (on < 2 || level <= on)) on = level
+      else if (!named && level <= on) on = title
+      next
+    }
     !on { next }
     # A row needs no | around it. GitHub draws each line under a row as one more row, up to an empty line
     # or the start of a list, a quote, HTML or a line across the page.
     !/^[ \t]*\|/ {
       bare = $0; gsub(/\\\||`[^`]*`/, "", bare)
-      if (bare !~ /\|/ && (!rows || /^[ \t]*$/ || /^[ \t]*([-+*][ \t]|[0-9]+[.)][ \t]|[<>]|[-_*][-_* \t]*$)/)) { rows = 0; next }
+      if (bare !~ /\|/ && (!rows || /^[ \t]*$/ || /^[ \t]*([-+*][ \t]|[0-9]+[.)][ \t]|[<>]|[-_*][-_* \t]*$)/)) { rows = 0; if (other) head = other = 0; next }
     }
     {
       rows = 1
@@ -150,13 +158,19 @@ table() {
       sub(/^[ \t]*\|/, "", line); sub(/\|[ \t]*$/, "", line)
       count = split(line, cell, "|")
       if (!head) {
-        head = 1; want = split(names, name, "|") - 1
+        head = 1; want = split(names, name, "|") - 1; lacks = ""
         for (w = 1; w <= want; w++) {
+          place[w] = 0
           for (i = 1; i <= count; i++) if (tolower(trim(cell[i])) == name[w]) place[w] = i
-          if (!place[w]) { print "!the table under \"" heading "\" starts with \"" $0 "\" and has no column named \"" name[w] "\""; exit }
+          if (!place[w] && lacks == "") lacks = name[w]
         }
+        # A first-level heading may hold the words by chance, as the name of the project. Further down in its
+        # section, a table without the columns is another table. One that lacks only Covers is not.
+        other = lacks != "" && lacks != "covers" && on == 1 && !named
+        if (lacks != "" && !other) { print "!" file " line " NR " starts a table under \"" heading "\" that has no column named \"" lacks "\": " $0; exit }
         next
       }
+      if (other) next
       if (line ~ /^[-:| \t]+$/) next
       row = ""
       for (w = 1; w <= want; w++) { c = name[w] == "covers" ? path(cell[place[w]]) : trim(cell[place[w]]); gsub("\001", "|", c); row = row (w > 1 ? "\t" : "") c }
@@ -179,12 +193,13 @@ rules_at() {
 }
 
 # Each rule with the code it is about: the rule, then its paths with commas between them, or none.
+# It asks for the columns of rules_at too, and for Covers last, so both take the same tables for rules.
 covers_at() {
   design=$(design_at "$1")
-  read_at "$1" "$design" | table "$design" "rules to prove" "rule" "covers" | awk -F '\t' '
+  read_at "$1" "$design" | table "$design" "rules to prove" "rule" "tool" "in plain words" "covers" | awk -F '\t' '
     /^!/ { print; exit }
     {
-      paths = $2; gsub(/[ \t]*,[ \t]*/, ",", paths); gsub(/,,+/, ",", paths); gsub(/^,|,$/, "", paths)
+      paths = $4; gsub(/[ \t]*,[ \t]*/, ",", paths); gsub(/,,+/, ",", paths); gsub(/^,|,$/, "", paths)
       if (paths == "" || paths == "-") { print "!rule " $1 " names no path under Covers; write none while it has no code"; exit }
       # Git reads a leading colon as an instruction, such as "every file but this one".
       if (("," paths) ~ /,:/) { print "!rule " $1 " has a path that starts with a colon under Covers"; exit }
