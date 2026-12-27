@@ -231,35 +231,22 @@ class HotApp:
 
     def start_unwatched(self):
         """`stoke start`, killed after it began its watcher and before that watcher holds the lock."""
+        # stoke runs its own file again as the watcher, so this one gets a file that simctl can put another in place of.
+        shutil.copy(STOKE, self.path("stoke"))
         self.next_launch("unwatched")
         start = subprocess.Popen(
-            [STOKE, "start", "--device", self.folder, "--settings", self.path(".stoke.json")], stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            [self.path("stoke"), "start", "--device", self.folder, "--settings", self.path(".stoke.json")],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             env={**os.environ, "DEVELOPER_DIR": self.xcode.developer})
-
-        def watcher_reads():
-            # Refused until the watcher has the pipe open for reading.
-            try:
-                self.late = os.open(self.path(".stoke.json"), os.O_WRONLY | os.O_NONBLOCK)
-            except OSError:
-                return False
-            return True
-
-        self.until("the app", lambda: os.path.exists(self.path("settings")))
-        self.until("the watcher to read its settings", watcher_reads)
-        self.late_watcher = int(run("pgrep", "-P", str(start.pid)))
+        self.until("the watcher", lambda: self.number(self.path("late.pid")))
         start.kill()
         start.wait()
-        os.rename(self.path("settings"), self.path(".stoke.json"))
 
     def late_watcher_begins(self):
-        """The watcher of `start_unwatched` gets its settings. Returns once it watches or has ended."""
-        watching = self.count("watching")
-        with open(self.path(".stoke.json"), "rb") as settings:
-            os.write(self.late, settings.read())
-        os.close(self.late)
-        self.until("the late watcher to watch or end", lambda: not runs(self.late_watcher) or (
-            self.count("watching") > watching))
+        """The watcher of `start_unwatched` goes on. Returns once it watches or has ended."""
+        watching, late = self.count("watching"), self.number(self.path("late.pid"))
+        self.write("begin", "")
+        self.until("the late watcher to watch or end", lambda: not runs(late) or self.count("watching") > watching)
 
     def next_build(self, ends):
         """What xcodebuild does the next time stoke runs it. The build after that works."""
@@ -268,7 +255,7 @@ class HotApp:
 
     def next_launch(self, ends, elsewhere=False):
         """`uninstalled`: simctl does not install the app. `refused`: it does not start it. `crashes`: the app ends as it
-        starts. `unwatched`: the app starts, and the watcher that stoke begins next waits for its settings."""
+        starts. `unwatched`: the app starts, and the watcher that stoke begins next waits for the file `begin`."""
         assert ends in ["uninstalled", "refused", "crashes", "unwatched"], ends
         self.write("elsewhere/next-launch" if elsewhere else "next-launch", ends)
 
@@ -476,9 +463,13 @@ def simctl(shared, real, words):
         with open(f"{folder}/launches", "a") as file:
             file.write(f"{app.pid}\n")
         if ends == "unwatched":
-            # `start` has read its settings. Its watcher reads them anew, and a pipe makes it wait there.
-            os.rename(f"{folder}/.stoke.json", f"{folder}/settings")
-            os.mkfifo(f"{folder}/.stoke.json")
+            # The process that stoke begins as its watcher becomes one later. It ends with the folder.
+            with open(f"{folder}/stoke.new", "w") as file:
+                file.write(f"#!/bin/sh\ncd {shlex.quote(folder)}\necho $$ > late.pid\n"
+                           "while [ -e late.pid ] && [ ! -e begin ]; do sleep 0.02; done\n"
+                           f"exec {shlex.quote(os.environ['STOKE'])} \"$@\"\n")
+            os.chmod(f"{folder}/stoke.new", 0o755)
+            os.replace(f"{folder}/stoke.new", f"{folder}/stoke")
         print(f"{NAME}: {app.pid}")
     if words[0] == "terminate":
         stop(words[1])
