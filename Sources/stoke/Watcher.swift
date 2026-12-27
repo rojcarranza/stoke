@@ -108,7 +108,10 @@ final class Watcher {
             edited: text, path: path, module: context.settings.module,
             members: Array(members).sorted { "\($0)" < "\($1)" })
         let builder = GenerationBuilder(context: context, state: state)
-        switch try builder.build(generation: generation, source: output.source) {
+        let sameImports =
+            built.map { SourceFile(text: $0, fileName: name).imports } == SourceFile(text: text, fileName: name).imports
+        let wholeFile = sameImports ? nil : GenerationBuilder.EditedFile(path: path, text: text)
+        switch try builder.build(generation: generation, source: output.source, wholeFile: wholeFile) {
         case .compileError(let errors):
             log.append(Event("failed", file: path, digest: digest, generation: generation, errors: errors))
             try Control.showState(context.paths, "compile-error", message: errors.first)

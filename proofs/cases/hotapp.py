@@ -132,9 +132,10 @@ def tool(path, body):
 
 
 class Xcode:
-    """The Xcode of this Mac, link by link, with the two stand-ins in their place. Many apps share one."""
+    """The Xcode of this Mac, link by link, with the two stand-ins in their place. Many apps share one. `modules` maps
+    the name of each Swift module that the apps can import, beside the system's, to its text."""
 
-    def __init__(self, folder, fast_compile=False):
+    def __init__(self, folder, fast_compile=False, modules={}):
         self.folder = folder
         real = os.path.realpath(run("xcode-select", "-p"))
         self.swiftc = run("xcrun", "--find", "swiftc")
@@ -154,6 +155,13 @@ class Xcode:
             for name in os.listdir(f"{real}/{part}"):
                 if name != skipped:
                     os.symlink(os.path.normpath(f"{real}/{part}/{name}"), f"{self.developer}/{part}/{name}")
+        os.makedirs(f"{folder}/modules")
+        for name, text in modules.items():
+            with open(f"{folder}/modules/{name}.swift", "w") as file:
+                file.write(text)
+            run(self.swiftc, "-target", self.target, "-sdk", self.sdk, "-parse-as-library", "-module-name", name,
+                "-emit-module", "-emit-module-path", f"{folder}/modules/{name}.swiftmodule",
+                f"{folder}/modules/{name}.swift")
         here = os.path.dirname(os.path.abspath(__file__))
         begin = f"import os, sys; os.environ.setdefault('STOKE', ''); sys.path.insert(0, {here!r}); import hotapp; "
         for name in ["xcodebuild", "simctl"]:
@@ -161,7 +169,7 @@ class Xcode:
         with open(f"{folder}/xcode.json", "w") as file:
             json.dump({
                 "swiftc": self.swiftc, "edits": self.fast_swiftc() if fast_compile else self.swiftc,
-                "flags": ["-target", self.target, "-sdk", self.sdk],
+                "flags": ["-target", self.target, "-sdk", self.sdk, "-I", f"{folder}/modules"],
             }, file)
 
     def fast_swiftc(self):
