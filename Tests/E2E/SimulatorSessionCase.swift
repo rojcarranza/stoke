@@ -42,16 +42,7 @@ class SimulatorSessionCase: XCTestCase {
             if let named = ProcessInfo.processInfo.environment[deviceVariable] {
                 device = named
             } else {
-                let created = run(
-                    "/usr/bin/xcrun", ["simctl", "create", "stoke-e2e", "iPhone 18 Pro"] + (runtime.map { [$0] } ?? []))
-                guard created.status == 0 else {
-                    setupError =
-                        "cannot create an iPhone 18 Pro simulator on \(runtime ?? "the newest runtime"): "
-                        + "\(created.output)\ninstall the runtime in Xcode's Components settings, or name a simulator "
-                        + "with \(deviceVariable)"
-                    return
-                }
-                device = created.output.trimmingCharacters(in: .whitespacesAndNewlines)
+                device = try createSimulator(runtime: runtime)
                 createdDevice = true
             }
             let started = stoke(["start", "--device", device, "--"] + appArguments)
@@ -62,12 +53,34 @@ class SimulatorSessionCase: XCTestCase {
         }
     }
 
+    /// Creates an iPhone 18 Pro simulator on a runtime, the newest one installed when nil, and returns its id.
+    static func createSimulator(runtime: String?) throws -> String {
+        // With no runtime named, simctl prints a note on standard error about the one it picks; the id is alone on
+        // standard output.
+        let errors = Pipe()
+        let created = run(
+            "/usr/bin/xcrun", ["simctl", "create", "stoke-e2e", "iPhone 18 Pro"] + (runtime.map { [$0] } ?? []),
+            in: FileManager.default.temporaryDirectory, errors: errors)
+        guard created.status == 0 else {
+            let reason = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            throw SimulatorNotCreated(
+                description: "cannot create an iPhone 18 Pro simulator on \(runtime ?? "the newest runtime"): "
+                    + "\(reason)\ninstall the runtime in Xcode's Components settings, or name a simulator with "
+                    + deviceVariable)
+        }
+        return created.output.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func deleteSimulator(_ id: String) {
+        run("/usr/bin/xcrun", ["simctl", "shutdown", id], in: FileManager.default.temporaryDirectory)
+        run("/usr/bin/xcrun", ["simctl", "delete", id], in: FileManager.default.temporaryDirectory)
+    }
+
     override class func tearDown() {
         guard enabled else { return super.tearDown() }
         stoke(["stop"])
         if createdDevice {
-            run("/usr/bin/xcrun", ["simctl", "shutdown", device])
-            run("/usr/bin/xcrun", ["simctl", "delete", device])
+            deleteSimulator(device)
         }
         try? FileManager.default.removeItem(at: app)
         super.tearDown()
@@ -80,15 +93,19 @@ class SimulatorSessionCase: XCTestCase {
         }
     }
 
+    /// Runs a program in the class's copy of the test app, or in `folder`. Its output includes what it prints on
+    /// standard error, unless `errors` takes that.
     @discardableResult
-    static func run(_ program: String, _ arguments: [String]) -> (status: Int32, output: String) {
+    static func run(
+        _ program: String, _ arguments: [String], in folder: URL? = nil, errors: Pipe? = nil
+    ) -> (status: Int32, output: String) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: program)
         process.arguments = arguments
-        process.currentDirectoryURL = app
+        process.currentDirectoryURL = folder ?? app
         let pipe = Pipe()
         process.standardOutput = pipe
-        process.standardError = pipe
+        process.standardError = errors ?? pipe
         do { try process.run() } catch { return (-1, "\(error)") }
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
@@ -159,4 +176,8 @@ class SimulatorSessionCase: XCTestCase {
         guard let found = try? pixel(png, x: x, y: y) else { return XCTFail("cannot read \(png)") }
         XCTAssertTrue(close(found, expected), "\(what): expected \(expected) at \(x),\(y), found \(found) in \(png)")
     }
+}
+
+struct SimulatorNotCreated: Error, CustomStringConvertible {
+    let description: String
 }
