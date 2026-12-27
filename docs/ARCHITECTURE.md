@@ -665,7 +665,8 @@ Apps never copy them.
     Every edit there gets the same object file in place of the compiler's, since only the number of loads counts.
   - R11: `proofs/Rules/R11.lean` proves the rule for a written spec of the watcher, `start`, `relaunch` and the kept copy (section 7), for any number of edits, rebuilds, starts and failures, wherever `stoke` ends.
     `proofs/cases/R11.txt` lists such orders, with every way a build, a restore or a launch fails, and the spec and `stoke` must answer each one alike: the build the app runs after each step, and the build each edit was compiled for.
-    The proof takes as given that no `xcodebuild` or `swiftc` goes on writing after the `stoke` that ran it ended, that `start` and `relaunch` do not run at the same time, that one simulator runs the app, and that nobody else changes the build folder.
+    The proof takes as given that no `xcodebuild` or `swiftc` goes on writing after the `stoke` that ran it ended, that `start` and `relaunch` do not run at the same time, and that nobody else changes the build folder.
+    It also takes one simulator as given, and there `stoke` does not keep the rule yet: a `start` on another simulator leaves the first app running, and that app loads the edits compiled for the new build too.
 - `scripts/check-wait-proof.sh` checks the three proofs in `docs/proofs` and the table.
   Run it after a change to `WaitDecision.swift`, `WatcherLock.swift`, `KeptBuild.swift` or `docs/proofs`.
 - A build check, `scripts/check-normal-builds.sh`: normal Debug and Release builds of the test app carry none of the hot flags, the loader or the hook.

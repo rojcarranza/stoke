@@ -9,7 +9,8 @@ It covers `KeptBuild` in Sources/StokeCore/KeptBuild.swift and its callers: `fre
 and `start` and `relaunch` in Sources/stoke/Commands.swift. `KeptBuildTests` stops `KeptBuild` at every change to the disk.
 
 What it takes as given: a rename is one step, no xcodebuild or swiftc goes on writing after the stoke that ran it ended,
-`start` and `relaunch` do not run at the same time, one simulator runs the app, and nobody else changes the build folder.
+`start` and `relaunch` do not run at the same time, and nobody else changes the build folder. It also takes one simulator
+as given: a `start` on another one leaves the first app running, which then loads edits compiled for the new build too.
 -/
 
 /-- What the build folder holds: one whole build, or nothing whole, such as files of two builds. -/
