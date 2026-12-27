@@ -322,7 +322,7 @@ swiftc <the module's flags from the hot build> -emit-sil -module-name <app> \
 ```
 
 The overlay gives the compiler the edited text of this file and the copy as built of every other one, each at its own path.
-So an error names the real path and line, and another file that does not compile at the moment does not count against this one.
+So an error names the real path and line, and an unfinished edit in another file does not count against this one.
 When it fails, the edit answers exit 1 with its errors and nothing loads.
 Every later edit of the file takes this step too, until a build holds the import.
 
@@ -687,7 +687,7 @@ Apps never copy them.
     The spec takes from `dlopen` that a bundle loads whole or not at all.
     `proofs/cases/R4.py` replays edits that do not compile, link or load, among others two bundles that the loader takes at once, and asks the app what it runs.
     `proofs/cases/imports.py` does the same for added imports, in every order of two out of six kinds of edit: one loads only when the whole file compiles with it.
-    Another file on disk does not compile all the while, and that never counts against the edited one.
+    All the while another file on disk lacks a member that the edited one uses, and that never counts against it.
     `wait` answers so from the moment the failure is in the log: when the app ended before that, it answers 3.
     It also answers 3 when the app runs another build than the session's (section 8).
   - R6: `proofs/tla/Rebuild.tla` counts to 50 as `stoke` does, in every order of up to 103 loads and one `start` or `relaunch`, with the app, the watcher, a build and a launch failing anywhere.

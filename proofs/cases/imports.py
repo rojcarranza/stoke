@@ -2,7 +2,8 @@
 and the app goes on running the last good code. docs/PRD.md section 4 and docs/ARCHITECTURE.md section 7 say so.
 
 Every order of two saves, out of the six kinds of edit below, runs on the shipped stoke with a small Mac program as the
-app. Another file on disk does not compile all the while, which is no fault of the edited one."""
+app. All the while another file on disk lacks a member that this file uses, as in the middle of a wider edit. The app
+still has that member, so it never counts against the edited file."""
 
 import os
 
@@ -13,9 +14,10 @@ UNIT = 6  # the line of `unit` in a file with no added import
 
 
 def card(text, *added):
-    """`unit` is the same in every edit. It reads Foundation's `Unit`, until the module Units is there too."""
+    """`unit` and `badge` are the same in every edit. `unit` is Foundation's, until the module Units has one too."""
     imports = "".join(f"import {module}\n" for module in [*added, "Foundation"])
-    return imports + shows("Card", text).removesuffix("}\n") + "    var unit: Unit? { nil }\n}\n"
+    return imports + shows("Card", text).removesuffix("}\n") + (
+        "    var unit: Unit? { nil }\n    var badge: String { Badge().title }\n}\n")
 
 
 # The file as saved, the exit code of `wait`, what it says, and the title that the app then shows, if a new one.
@@ -40,7 +42,7 @@ with ScratchFolder() as folder:
         if code != 0:
             raise SystemExit(f"stoke start failed: {said}")
         pid = hot.app
-        hot.write("Badge.swift", shows("Badge", "broken \\(nothing)"))
+        hot.write("Badge.swift", "struct Badge {}\n")
         title = "as built"
         for before, edit in zip([None, *ORDER], ORDER):
             text, exits, says, now_shows = EDITS[edit]
