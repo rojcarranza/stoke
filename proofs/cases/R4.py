@@ -52,6 +52,10 @@ with ScratchFolder() as folder:
         save(BROKEN)
         check("an edit that does not compile", 1, not_compiled)
         runs("an edit that does not compile", card="as built", loads=1)
+        # No compile reads the file outside its changed bodies, so this answer is the edit check's own.
+        hot.write("Card.swift", shows("Card", "unclosed").rstrip().removesuffix("}"))
+        check("a file without its last brace", 1, "error: expected '}' to end")
+        runs("a file without its last brace", card="as built", loads=1)
 
         # The next generation takes the number of the one that did not compile.
         save("one")

@@ -709,7 +709,7 @@ Apps never copy them.
   - R4: `proofs/tla/Failed.tla` watches the actors of `Wait.tla`, in every order R1 tries, and keeps the last code that loaded whole.
     A failure leaves the app running and is noted down, the app always runs that code, and `wait` answers 1 for a version that does not compile and 2 for one that does not link or load.
     The spec takes from `dlopen` that a bundle loads whole or not at all.
-    `proofs/cases/R4.py` replays edits that do not compile, link or load, among others two bundles that the loader takes at once, and asks the app what it runs.
+    `proofs/cases/R4.py` replays edits that do not compile, link or load, among others a missing last brace, which the edit check answers itself, and two bundles that the loader takes at once, and asks the app what it runs.
     `proofs/cases/imports.py` does the same for added imports, in every order of two out of six kinds of edit: one loads only when the whole file compiles with it.
     All the while another file on disk lacks a member that the edited one uses, and that never counts against it.
     `wait` answers so from the moment the failure is in the log: when the app ended before that, it answers 3.
