@@ -20,6 +20,9 @@ The pieces of the build itself are in the [product requirements, section 6](PRD.
 | [ ] | 8 | Prove R7 | 1 | R7 | `sh scripts/proofs.sh R7` | independent | the check passes |
 | [ ] | 9 | Prove R8 | 1 | R8 | `sh scripts/proofs.sh R8` | independent | the check passes |
 
+Pieces 2 and 4 start from [`proofs/WaitExit.lean`](proofs/WaitExit.lean), which proves in a Lean spec of `stoke wait` that it never exits 0 once the app has ended, and that it then answers at once unless a fresh rebuild is under way.
+Its table of cases ties the spec to the Swift code.
+
 ## Order
 
 Every piece needs only piece 1, so they can be done in any order: the next is the rule whose code a change has to touch.
