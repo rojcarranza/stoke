@@ -33,6 +33,8 @@ Release notes for each version are also on the [releases page](https://github.co
   The app takes its screen down for that, so `--check` could find an empty screen and print no fault.
 - `stoke tree` and `stoke wait --check` read what lies under a modal view that has faded out to an alpha of 0.
   They used to leave it out, so its faults were not reported.
+- `stoke start` on another simulator ends the session's app on the earlier one.
+  That app used to go on loading edits, and `stoke wait` could exit 0 for an edit that only it had loaded.
 
 ## 0.2.1
 

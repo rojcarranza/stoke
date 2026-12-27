@@ -36,3 +36,14 @@ start:compile relaunch start:link relaunch start:unrecorded relaunch start:works
 start:killed-half relaunch start:script relaunch start:works edit
 start:killed-late start:killed-early relaunch start:works start:script relaunch edit
 start:crashes relaunch edit
+start:works edit start:works:elsewhere edit start:works edit
+start:works edit start:compile:elsewhere edit relaunch edit start:works:elsewhere edit
+start:works start:script:elsewhere start:link:elsewhere start:works:elsewhere edit relaunch edit
+start:works start:killed-early:elsewhere relaunch start:works:elsewhere edit
+start:works start:killed-late:elsewhere start:compile start:works:elsewhere edit
+start:works start:uninstalled:elsewhere edit relaunch edit start:works edit
+start:works start:refused:elsewhere start:works edit
+start:works start:crashes:elsewhere relaunch edit start:works edit
+start:works start:works:elsewhere rebuild:works edit start:works edit
+start:works start:works:elsewhere rebuild:refused relaunch edit
+start:works end-stoke start:works:elsewhere edit

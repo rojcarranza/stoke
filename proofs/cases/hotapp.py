@@ -179,14 +179,17 @@ class Xcode:
 
 
 class HotApp:
-    """An app in a folder of its own. The folder's path is also the name of the simulator it runs on."""
+    """An app in a folder of its own. The folder's path is also the name of the simulator it runs on, and a folder in it is a
+    second simulator."""
 
     def __init__(self, folder, xcode, files={}):
         self.folder, self.xcode = folder, xcode
         self.root = f"{folder}/.stoke/{NAME}"
         self.session = f"{self.root}/session"
+        self.elsewhere = f"{folder}/elsewhere"
         self.asked = 0
         os.makedirs(f"{self.root}/loader")
+        os.makedirs(self.elsewhere)
         for name, text in {**FILES, **files}.items():
             self.write(name, text)
         names = ["scheme", "bundleId", "module", "compileCondition", "redrawNotification"]
@@ -211,19 +214,19 @@ class HotApp:
             text=True, env={**os.environ, "DEVELOPER_DIR": self.xcode.developer})
         return done.returncode, done.stdout + done.stderr
 
-    def start(self):
-        return self.stoke("start", "--device", self.folder)
+    def start(self, elsewhere=False):
+        return self.stoke("start", "--device", self.elsewhere if elsewhere else self.folder)
 
     def next_build(self, ends):
         """What xcodebuild does the next time stoke runs it. The build after that works."""
         assert ends in BUILDS, ends
         self.write("next-build", ends)
 
-    def next_launch(self, ends):
+    def next_launch(self, ends, elsewhere=False):
         """`uninstalled`: simctl does not install the app. `refused`: it does not start it. `crashes`: the app ends as it
         starts."""
         assert ends in ["uninstalled", "refused", "crashes"], ends
-        self.write("next-launch", ends)
+        self.write("elsewhere/next-launch" if elsewhere else "next-launch", ends)
 
     def events(self):
         try:
@@ -245,9 +248,17 @@ class HotApp:
         except (FileNotFoundError, ProcessLookupError, ValueError):
             return None
 
+    def app_on(self, simulator):
+        return self.number(f"{simulator}/app.pid")
+
+    @property
+    def apps(self):
+        """Every app that runs. stoke leaves one at most."""
+        return [app for app in [self.app_on(self.folder), self.app_on(self.elsewhere)] if app]
+
     @property
     def app(self):
-        return self.number(self.path("app.pid"))
+        return next(iter(self.apps), None)
 
     @property
     def watcher(self):
@@ -276,9 +287,8 @@ class HotApp:
             time.sleep(0.02)
 
     def close(self):
-        for pid in [self.watcher, self.app]:
-            if pid:
-                os.kill(pid, signal.SIGKILL)
+        for pid in filter(None, [self.watcher, *self.apps]):
+            os.kill(pid, signal.SIGKILL)
         self.unlock()
 
     def unlock(self):

@@ -18,6 +18,7 @@ enum Commands {
             try state.save(context.paths)
             return (state, warmUp)
         }
+        try endApps(context)
         let ready = try HotBuild.launch(context, state: state)
         warmUp.waitUntilExit()
         try startWatcher(context, fromDisk: false)
@@ -36,6 +37,7 @@ enum Commands {
         var state = try SessionState.load(context.paths)
         state.generation = 0
         try state.save(context.paths)
+        try endApps(context)
         let ready = try HotBuild.launch(context, state: state)
         try startWatcher(context, fromDisk: true)
         print("ready: \(context.settings.bundleId) pid \(ready.pid ?? 0), generation 0")
@@ -66,6 +68,21 @@ enum Commands {
         guard let pid = WatcherLock.holder(context.paths.watcherLock) else { return }
         kill(pid, SIGTERM)
         for _ in 0..<50 where WatcherLock.holder(context.paths.watcherLock) != nil { sleepSeconds(0.1) }
+    }
+
+    /// Ends the session's earlier app before a launch. simctl ends only the one on the simulator it launches on, and an
+    /// app on another simulator would go on loading the edits, which are compiled for the new app, and answering `wait`.
+    static func endApps(_ context: Context) throws {
+        let deadline = now() + 10
+        while true {
+            let running = apps(launchedFor: context.paths.session)
+            if running.isEmpty { return }
+            guard now() < deadline else {
+                throw StokeError("the session's earlier app does not end (pid \(running[0]))")
+            }
+            for pid in running { kill(pid, SIGKILL) }
+            sleepSeconds(0.05)
+        }
     }
 
     /// The device named by `--device` or STOKE_DEVICE, else the one booted iPhone simulator.
