@@ -242,6 +242,8 @@ On save it parses both the built copy and the edited file with SwiftSyntax and c
 | Edit | Answer |
 | --- | --- |
 | Body of a function or computed property on a non-generic top-level type, `private` ones included | allowed, replaced |
+| Import added, with a changed body in the same file | allowed: the body compiles with the new import |
+| Only import lines changed, or an import removed or changed | exit 2, names the import |
 | Stored property added, removed or changed | exit 2, names the declaration |
 | Member added or removed | exit 2 |
 | Signature changed (name, parameters, return type) | exit 2 |
@@ -265,6 +267,11 @@ Only top-level types and their extensions are compared member by member, so a ne
 Comments and layout never count as an edit: the check compares token texts.
 Each row that the product requirements list ([section 4](PRD.md#4-what-it-reloads)) has a unit test in `Tests/StokeCoreTests/EditCheckTests.swift`.
 The rows that are not listed there (protocols, undeclared extensions, `App` and `Scene` bodies, attributes and overrides) are this design's own caution and have no test yet.
+
+A generation compiles only the changed bodies, with the edited file's imports.
+A declaration that stays as built is not compiled again, so nothing would notice that it needs an import that is gone, and an edit to imports alone would not be compiled at all.
+Both answer exit 2.
+One case is left: an added import can make a name in an unchanged declaration ambiguous, and a changed body beside it still reloads with exit 0.
 
 ## 7. Compile and link
 

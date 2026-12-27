@@ -26,7 +26,7 @@ public enum ReplacementWriter {
         let file = SourceFile(text: edited, fileName: fileName)
         let lines = edited.split(separator: "\n", omittingEmptySubsequences: false).map { Array($0.utf8) }
         var out = "@_private(sourceFile: \"\(swiftString(fileName))\") import \(module)\n"
-        for line in file.imports where line != "import \(module)" {
+        for line in file.imports.map(\.text) where line != "import \(module)" {
             out += line + "\n"
         }
         var types: [String] = []

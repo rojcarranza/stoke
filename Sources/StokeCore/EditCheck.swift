@@ -1,9 +1,9 @@
 /// Decides, before any compile, whether an edited file can be swapped into the running app.
 ///
 /// It compares the file as the hot build compiled it with the file as edited, declaration by declaration. Only the
-/// bodies of functions and computed properties of non-generic top-level types may change; everything else needs a
-/// rebuild. The check is conservative on purpose: a wrong allow is a reload that looks done and is not, while a
-/// wrong refusal costs one rebuild.
+/// bodies of functions and computed properties of non-generic top-level types may change, with imports added for them;
+/// everything else needs a rebuild. The check is conservative on purpose: a wrong allow is a reload that looks done and
+/// is not, while a wrong refusal costs one rebuild.
 ///
 /// The approach follows the replacement planner of HotReloadKit (MIT); no code was copied from it.
 public enum EditCheck {
@@ -42,7 +42,25 @@ public enum EditCheck {
                 changes += members.map { ChangedMember(typeKey: type.key, memberKey: $0.key) }
             }
         }
+        if let refusal = importRefusal(from: before.imports, to: after.imports, bodyChanged: !changes.isEmpty) {
+            return .refused(refusal)
+        }
         return .allowed(changes)
+    }
+
+    /// A generation compiles only the changed members, with the edited file's imports. A member that stays as built is
+    /// not compiled again, so nothing would notice that it needs an import that is gone. With no changed member nothing
+    /// is compiled at all, so not even an added import is known to compile.
+    private static func importRefusal(from old: [Import], to new: [Import], bodyChanged: Bool) -> Refusal? {
+        if let gone = old.first(where: { !new.contains($0) }) {
+            let what = new.contains { $0.name == gone.name } ? "changed" : "removed"
+            return Refusal(declaration: gone.name, reason: "import \(what)")
+        }
+        if bodyChanged || old == new { return nil }
+        if let added = new.first(where: { !old.contains($0) }) {
+            return Refusal(declaration: added.name, reason: "import added with no changed body")
+        }
+        return Refusal(declaration: new[0].name, reason: "import repeated or moved")
     }
 
     private enum Comparison {

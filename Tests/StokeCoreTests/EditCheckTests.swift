@@ -76,7 +76,82 @@ final class EditCheckTests: XCTestCase {
         XCTAssertEqual(result, .allowed([ChangedMember(typeKey: "class CounterModel", memberKey: "var summary")]))
     }
 
+    func testImportAddedWithTheBodyThatUsesItIsAllowed() throws {
+        let built = try Self.appFile("ContentView.swift")
+        let edited =
+            built
+            .replacingOccurrences(of: "import SwiftUI\n", with: "import Charts\nimport SwiftUI\n")
+            .replacingOccurrences(
+                of: "Text(counter.summary)",
+                with: "Chart { BarMark(x: .value(\"Tap\", 1), y: .value(\"Taps\", taps)) }")
+        let result = EditCheck.check(
+            fileName: "ContentView.swift", built: built, edited: edited, types: try Self.appTypes())
+        XCTAssertEqual(result, .allowed([body]))
+    }
+
+    /// docs/ARCHITECTURE.md section 6: comments and layout never count as an edit, on an import line either.
+    func testCommentAndLayoutOnImportLinesAreNoEdit() throws {
+        let result = try checkContentView(
+            replacing: "import SwiftUI\n", with: "// Apple's\nimport   /* the UI */ SwiftUI  // views\n\n")
+        XCTAssertEqual(result, .allowed([]))
+    }
+
     // MARK: Rebuild needed
+
+    /// Bug: the check did not compare imports, so an edit that changed only imports was allowed with no changed member,
+    /// and `wait` answered that the app already runs a file that may not compile.
+    func testImportOnlyEditIsRefusedNamingTheImport() throws {
+        XCTAssertEqual(
+            try checkContentView(replacing: "import SwiftUI\n", with: ""), refusal("SwiftUI", "import removed"))
+        XCTAssertEqual(
+            try checkContentView(replacing: "import SwiftUI\n", with: "import NoSuchModule\nimport SwiftUI\n"),
+            refusal("NoSuchModule", "import added with no changed body"))
+        XCTAssertEqual(
+            try checkContentView(replacing: "import SwiftUI\n", with: "@preconcurrency import SwiftUI\n"),
+            refusal("SwiftUI", "import changed"))
+        XCTAssertEqual(
+            try checkContentView(replacing: "import SwiftUI\n", with: "import SwiftUI\nimport SwiftUI\n"),
+            refusal("SwiftUI", "import repeated or moved"))
+    }
+
+    /// Bug: after a live edit to `summary`, removing the import that `stripeColor` needs compiled `summary` alone and
+    /// answered reloaded.
+    func testImportRemovedBesideAChangedBodyIsRefused() throws {
+        let built = try Self.appFile("CounterModel.swift")
+        let edited =
+            built
+            .replacingOccurrences(of: "\"\\(count) taps so far\"", with: "\"\\(count) taps\"")
+            .replacingOccurrences(of: "import SwiftUI\n", with: "")
+        let result = EditCheck.check(
+            fileName: "CounterModel.swift", built: built, edited: edited, types: try Self.appTypes())
+        XCTAssertEqual(result, refusal("SwiftUI", "import removed"))
+    }
+
+    /// docs/PRD.md section 4, for every built and edited list of up to two imports drawn from three: an unchanged body
+    /// is already running only under the built list, and a changed body reloads only when every built import is kept.
+    func testEveryImportListUpToTwo() {
+        let lines = ["import SwiftUI", "import Charts", "@preconcurrency import Charts"]
+        let lists = [[]] + lines.map { [$0] } + lines.flatMap { first in lines.map { [first, $0] } }
+        let screen = "\nstruct Screen: View {\n    var body: some View { Text(\"Taps\") }\n}\n"
+        let editedScreen = screen.replacingOccurrences(of: "Taps", with: "Total taps")
+        let body = ChangedMember(typeKey: "struct Screen", memberKey: "var body")
+        for before in lists {
+            let built = before.joined(separator: "\n") + screen
+            let types = TypeIndex(files: [("Screen.swift", built)])
+            for after in lists {
+                /// The members an edit reloads, or nil when the check refuses it.
+                func reloads(_ rest: String) -> [ChangedMember]? {
+                    let edited = after.joined(separator: "\n") + rest
+                    let result = EditCheck.check(fileName: "Screen.swift", built: built, edited: edited, types: types)
+                    guard case .allowed(let members) = result else { return nil }
+                    return members
+                }
+                XCTAssertEqual(reloads(screen), before == after ? [] : nil, "\(before) to \(after), same body")
+                let kept = before.allSatisfy(after.contains)
+                XCTAssertEqual(reloads(editedScreen), kept ? [body] : nil, "\(before) to \(after), changed body")
+            }
+        }
+    }
 
     func testStoredPropertyChangeIsRefusedNamingIt() throws {
         let result = try checkContentView(

@@ -75,6 +75,18 @@ final class HotSessionTests: SimulatorSessionCase {
 
     // MARK: PRD 6.1: answers that are not a reload
 
+    /// Bug: with only its imports changed, a file that no longer compiled was answered with exit 0, saying the app
+    /// already runs it. No other test edits CatalogView.swift, so no earlier generation makes the watcher compile it.
+    func test5ImportOnlyEditNeedsRebuild() throws {
+        let catalog = Self.app.appendingPathComponent("StokeTestApp/CatalogView.swift").path
+        let built = try String(contentsOfFile: catalog, encoding: .utf8)
+        try edit(catalog, "import SwiftUI\n", "")
+        let answer = wait(catalog)
+        XCTAssertEqual(answer.status, 2, answer.output)
+        XCTAssertTrue(answer.output.contains("SwiftUI: import removed"), answer.output)
+        try built.write(toFile: catalog, atomically: true, encoding: .utf8)
+    }
+
     func test5StoredPropertyEditNeedsRebuild() throws {
         try edit(Self.contentView, "@State private var taps = 0", "@State private var taps = 1")
         let answer = wait(Self.contentView)

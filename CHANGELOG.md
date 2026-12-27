@@ -2,6 +2,11 @@
 
 Release notes for each version are also on the [releases page](https://github.com/rojcarranza/stoke/releases).
 
+## Unreleased
+
+- `stoke wait` answers exit 2 when only a file's imports changed, or when an import was removed or changed.
+  It used to answer exit 0, also for a file that no longer compiled.
+
 ## 0.2.1
 
 - An added or removed modifier no longer ends the app on iOS 27.0.

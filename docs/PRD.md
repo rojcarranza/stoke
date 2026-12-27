@@ -54,7 +54,9 @@ The first edit is fast because `start` compiles a warm-up file while the app lau
 | A number, color or text inside a view body | reloads live |
 | A modifier added to or removed from a view | reloads live |
 | The body of a function or computed property on a non-generic top-level type, `private` ones included | reloads live |
-| A stored property added, removed or changed | exit 2: rebuild needed |
+| An import added in the same file as a changed body | reloads live |
+| Only import lines changed, or an import removed or changed | exit 2: rebuild needed |
+| A stored property added, removed or changed | exit 2 |
 | A member added or removed, or a signature changed | exit 2 |
 | A new type, nested type or enum case | exit 2 |
 | A generic type or generic function, or top-level code | exit 2 |
