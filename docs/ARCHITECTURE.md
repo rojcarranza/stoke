@@ -335,8 +335,11 @@ Every later edit of the file takes this step too, until a build holds the import
 
 It compiles the edited file alone, which leaves two cases out:
 
-- Swift lets one file use the members that another file's import adds, so an added import can make a call in a file nobody edited ambiguous.
-  That edit loads, and the next full build fails.
+- Swift lets one file use the members that another file's import adds, so an added import can break a file nobody edited.
+  It can make a call there ambiguous, or bring a conformance that the file declares too.
+  That edit loads, `wait` answers 0, and the next full build fails.
+  The [product requirements](PRD.md#8-out-of-scope) leave this out of scope, and section 13 says why.
+  Swift's upcoming feature `MemberImportVisibility`, which an app can turn on, ended the ambiguous calls in a trial with Swift 6.4, though not the conformance.
 - An added import can change what unchanged code means and still compile, for example by bringing a closer overload.
   The unchanged code keeps running as built until the next build.
 
@@ -712,6 +715,7 @@ Apps never copy them.
     `proofs/cases/R4.py` replays edits that do not compile, link or load, among others a missing last brace, which the edit check answers itself, and two bundles that the loader takes at once, and asks the app what it runs.
     `proofs/cases/imports.py` does the same for added imports, in every order of two out of six kinds of edit: one loads only when the whole file compiles with it.
     All the while another file on disk lacks a member that the edited one uses, and that never counts against it.
+    It also holds stoke to what section 7 leaves out: an added import that breaks a call in a file nobody edited loads, and a compile of the files on disk then names that call.
     `wait` answers so from the moment the failure is in the log: when the app ended before that, it answers 3.
     It also answers 3 when the app runs another build than the session's (section 8).
     The spec leaves out the pill's file and `state.json`: `R4.py` tries a disk that refuses to write them, and every answer stays the same.
