@@ -19,6 +19,8 @@ Release notes for each version are also on the [releases page](https://github.co
   It used to wait out its timeout and exit 3 with no reason.
 - After such a failure `stoke wait` also prints why for a file that is not part of the hot build, such as an added file that does not compile.
   It used to exit 2 without the reason or the hint to run `stoke start`.
+- `stoke wait` goes on printing why the last fresh rebuild failed while the next load tries it again, until an app reports ready.
+  It used to drop the reason for the time that rebuild ran.
 - An edit after a failed fresh rebuild is compiled against the build the running app has.
   When the rebuild failed in a script after the link, the edit used to be compiled against the new build, and could answer exit 0 for code that did not fit the app.
   When it failed at the link, every later edit was refused.
