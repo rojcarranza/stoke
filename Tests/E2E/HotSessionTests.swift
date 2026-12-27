@@ -7,6 +7,7 @@ final class HotSessionTests: SimulatorSessionCase {
     nonisolated(unsafe) static var firstPid = 0
 
     static var contentView: String { app.appendingPathComponent("StokeTestApp/ContentView.swift").path }
+    static var project: String { app.appendingPathComponent("StokeTestApp.xcodeproj/project.pbxproj").path }
     static var model: String { app.appendingPathComponent("StokeTestApp/CounterModel.swift").path }
 
     override class func setUp() {
@@ -238,7 +239,6 @@ final class HotSessionTests: SimulatorSessionCase {
     /// edit was compiled against. A compile error alone broke nothing here; the test keeps that so.
     func testZBEditAfterAFailedRebuildUsesTheRunningAppsBuild() throws {
         let style = Self.app.appendingPathComponent("StokeTestApp/StripeStyle.swift").path
-        let project = Self.app.appendingPathComponent("StokeTestApp.xcodeproj/project.pbxproj").path
         func showSize(_ title: String) throws -> Int {
             try replaceLine(
                 containing: "Text(\"Hot reload",
@@ -255,16 +255,8 @@ final class HotSessionTests: SimulatorSessionCase {
         XCTAssertEqual(wait(style).status, 2)
 
         // Every file compiles, the app links, and the project's last script fails, as a lint check would.
-        let phases = "/* Begin PBXSourcesBuildPhase section */\n"
-        let script = """
-            5D0A000000000000000000F1 /* Lint */ = {isa = PBXShellScriptBuildPhase; alwaysOutOfDate = 1; \
-            buildActionMask = 2147483647; files = (); inputPaths = (); outputPaths = (); \
-            runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh; shellScript = "exit 1"; };
-
-            """
-        let last = "5D0A00000000000000000009 /* Resources */,\n"
-        try edit(project, phases, phases + script)
-        try edit(project, last, last + "5D0A000000000000000000F1 /* Lint */,\n")
+        let project = try String(contentsOfFile: Self.project, encoding: .utf8)
+        try addFailingLastScript()
         let size = try showSize("one")
         try waitForEvent("rebuild-failed", after: failures, timeout: 120)
         XCTAssertEqual(try showSize("two"), size, "compiled for the running app after a failed script")
@@ -286,8 +278,7 @@ final class HotSessionTests: SimulatorSessionCase {
         XCTAssertEqual(readyPids().last, pid, "the app was not relaunched")
 
         // Once the app builds, the next load rebuilds it with the added property, from the build put back.
-        try edit(project, script, "")
-        try edit(project, last + "5D0A000000000000000000F1 /* Lint */,\n", last)
+        try project.write(toFile: Self.project, atomically: true, encoding: .utf8)
         let launches = eventCount("ready")
         try edit(Self.model, #"1 + "\(count) taps"#, #""\(count) taps"#)
         XCTAssertEqual(wait(Self.model).status, 0)
@@ -317,13 +308,10 @@ final class HotSessionTests: SimulatorSessionCase {
         XCTAssertEqual(Self.stoke(["stop"]).status, 0)
         let after = Self.stoke(["relaunch"])
         XCTAssertEqual(after.status, 1, after.output)
-        XCTAssertTrue(after.output.contains("stopped halfway: run stoke start"), after.output)
+        XCTAssertTrue(after.output.contains("the last build did not finish: run stoke start"), after.output)
 
         // `stop` ends the watcher and not the xcodebuild it ran, and two builds cannot share a build folder.
-        while Self.run("/usr/bin/pgrep", ["-f", "xcodebuild.*\(Self.app.lastPathComponent)"]).status == 0 {
-            guard Date() < deadline + 120 else { return XCTFail("the stopped rebuild still runs") }
-            Thread.sleep(forTimeInterval: 0.1)
-        }
+        try waitForXcodebuild(running: false)
         let started = Self.stoke(["start", "--device", Self.device])
         XCTAssertEqual(started.status, 0, started.output)
         XCTAssertFalse(FileManager.default.fileExists(atPath: kept))
@@ -383,6 +371,79 @@ final class HotSessionTests: SimulatorSessionCase {
         let after = wait(added)
         XCTAssertEqual(after.status, 0, after.output)
         XCTAssertFalse(after.output.contains("fresh rebuild failed"), after.output)
+    }
+
+    /// Bug: a `start` whose build failed after the link left the new app in the build folder, not yet signed, and
+    /// `relaunch` installed it over the working one: the app no longer launched. After a build that failed at the link
+    /// there was no executable to install. The title and the size of `StripeStyle` tell which build runs and which one an
+    /// edit is compiled against.
+    func testZDRelaunchAfterAFailedStartRunsTheSessionsBuild() throws {
+        let style = Self.app.appendingPathComponent("StokeTestApp/StripeStyle.swift").path
+        let project = try String(contentsOfFile: Self.project, encoding: .utf8)
+        func title(_ words: String) throws {
+            try replaceLine(
+                containing: "Text(\"Hot reload",
+                with: "                    Text(\"Hot reload \(words) \\(MemoryLayout<StripeStyle>.size)\")")
+        }
+        func assertRelaunchRunsTheOldBuild(after failure: String, size: Int) throws {
+            let failed = Self.stoke(["start", "--device", Self.device])
+            XCTAssertEqual(failed.status, 1, failed.output)
+            XCTAssertTrue(failed.output.contains("the hot build failed"), failed.output)
+            let relaunched = Self.stoke(["relaunch"])
+            XCTAssertEqual(relaunched.status, 0, "after \(failure): \(relaunched.output)")
+            let tree = Self.stoke(["tree"]).output
+            XCTAssertTrue(tree.contains("Hot reload session \(size)"), "after \(failure): \(tree)")
+            try title("edited after \(failure)")
+            let answer = wait(Self.contentView)
+            XCTAssertEqual(answer.status, 0, answer.output)
+            XCTAssertEqual(try styleSize(after: "Hot reload edited after \(failure)"), size)
+        }
+        try title("session")
+        XCTAssertEqual(Self.stoke(["start", "--device", Self.device]).status, 0)
+        let size = try styleSize(after: "Hot reload session")
+
+        let property = "    var added = 0.0\n"
+        try edit(style, "struct StripeStyle {\n", "struct StripeStyle {\n" + property)
+        try title("unbuilt")
+        try addFailingLastScript()
+        try assertRelaunchRunsTheOldBuild(after: "a failed script", size: size)
+        try edit(Self.model, #""\(count) taps"#, #""\(unlinkedColor()) \(count) taps"#)
+        try assertRelaunchRunsTheOldBuild(after: "a failed link", size: size)
+
+        try project.write(toFile: Self.project, atomically: true, encoding: .utf8)
+        try edit(Self.model, #""\(unlinkedColor()) \(count) taps"#, #""\(count) taps"#)
+        try edit(style, property, "")
+        XCTAssertEqual(Self.stoke(["start", "--device", Self.device]).status, 0)
+    }
+
+    /// The same bug when `start` is stopped during its build: nothing puts the session's build back then.
+    func testZERelaunchRefusesAfterAStoppedStart() throws {
+        let start = Process()
+        start.executableURL = Self.stokeExecutable
+        start.arguments = ["start", "--device", Self.device]
+        start.currentDirectoryURL = Self.app
+        start.standardOutput = FileHandle.nullDevice
+        start.standardError = FileHandle.nullDevice
+        try start.run()
+        try waitForXcodebuild(running: true)
+        kill(start.processIdentifier, SIGKILL)
+        start.waitUntilExit()
+        let stopped = Self.stoke(["relaunch"])
+        XCTAssertEqual(stopped.status, 1, stopped.output)
+        XCTAssertTrue(stopped.output.contains("the last build did not finish: run stoke start"), stopped.output)
+        try waitForXcodebuild(running: false)
+
+        // A failed build does not make the folder whole either.
+        try edit(Self.model, #""\(count) taps"#, #"1 + "\(count) taps"#)
+        XCTAssertEqual(Self.stoke(["start", "--device", Self.device]).status, 1)
+        let failed = Self.stoke(["relaunch"])
+        XCTAssertEqual(failed.status, 1, failed.output)
+        XCTAssertTrue(failed.output.contains("the last build did not finish: run stoke start"), failed.output)
+
+        try edit(Self.model, #"1 + "\(count) taps"#, #""\(count) taps"#)
+        XCTAssertEqual(Self.stoke(["start", "--device", Self.device]).status, 0)
+        let relaunched = Self.stoke(["relaunch"])
+        XCTAssertEqual(relaunched.status, 0, relaunched.output)
     }
 
     /// `wait` waited out its timeout too when the files on disk build into an app that crashes at launch: the old app has ended by then, so
@@ -467,6 +528,33 @@ final class HotSessionTests: SimulatorSessionCase {
         again.standardError = FileHandle.nullDevice
         try again.run()
         try waitForEvent("watching", after: started)
+    }
+
+    /// Makes the project run a script after the link that fails, as a lint check would.
+    func addFailingLastScript() throws {
+        let phases = "/* Begin PBXSourcesBuildPhase section */\n"
+        let script = """
+            5D0A000000000000000000F1 /* Lint */ = {isa = PBXShellScriptBuildPhase; alwaysOutOfDate = 1; \
+            buildActionMask = 2147483647; files = (); inputPaths = (); outputPaths = (); \
+            runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh; shellScript = "exit 1"; };
+
+            """
+        let last = "5D0A00000000000000000009 /* Resources */,\n"
+        try edit(Self.project, phases, phases + script)
+        try edit(Self.project, last, last + "5D0A000000000000000000F1 /* Lint */,\n")
+    }
+
+    /// Waits until an xcodebuild of this test's copy of the app runs, or until none does.
+    func waitForXcodebuild(running: Bool) throws {
+        let deadline = Date() + 180
+        while (Self.run("/usr/bin/pgrep", ["-f", "xcodebuild.*\(Self.app.lastPathComponent)"]).status == 0) != running {
+            guard Date() < deadline else {
+                throw NSError(
+                    domain: "HotSessionTests", code: 4,
+                    userInfo: [NSLocalizedDescriptionKey: "xcodebuild running is not \(running) after 180 s"])
+            }
+            Thread.sleep(forTimeInterval: 0.05)
+        }
     }
 
     func eventCount(_ name: String) -> Int {

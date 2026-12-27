@@ -344,13 +344,14 @@ Built, with a stored property added in one file:
 So before the rebuild the watcher copies what edits are compiled against, linked to and compared with (the build folder, the copies as built and the compile command) to `kept-build` in `.stoke/<scheme>/`.
 On APFS the copy shares the files' storage.
 When the build fails the watcher puts the copy back, and when it works the watcher drops the copy once `state.json` describes the new build.
+`start` does the same around its build, so after a `start` that failed, `relaunch` runs the last build that worked.
 
 **Rule: an edit is compiled only against the build the running app was made from.**
 While `kept-build` exists the build folder may hold parts of two builds, wherever stoke ended.
 `relaunch` then refuses with exit 1, and `start` builds again and drops the copy.
+A `start` that finds such a copy, or finds no build to copy, has nothing it may put back: when it fails too, `kept-build` stays and `relaunch` goes on refusing.
 If the copy cannot be put back, the watcher ends, so no edit loads until `start`.
 [`docs/proofs/KeptBuild.lean`](proofs/KeptBuild.lean) proves the rule for this design, and `KeptBuildTests` stops the Swift code at every step.
-A `start` whose build fails keeps no copy, so a `relaunch` after it can still install a mixed build.
 
 The watcher then writes `rebuild-failed` with the reason, and what holds next depends on how far the rebuild came:
 
@@ -376,7 +377,7 @@ Commands. `start`, `wait`, `shot` and `stop` keep the behavior of the lab app's 
 | Command | Does |
 | --- | --- |
 | `start` | hot build, install, launch with the loader, watch; returns after the `ready` event |
-| `relaunch` | relaunch the app without a rebuild, empty `drop/`, generation back to 0; exit 1 while a fresh rebuild runs or after one was stopped halfway (section 7) |
+| `relaunch` | relaunch the app without a rebuild, empty `drop/`, generation back to 0; exit 1 while `start` or a fresh rebuild builds, or after such a build was stopped halfway (section 7) |
 | `wait <file.swift>` | block until the version of the file on disk has an answer, then exit with its code; `--timeout` sets how long, 120 s by default; `wait --event <name>` waits for the next event of that name; `--check` adds the layout checks to an exit 0 (section 9) |
 | `tree` | print the screen's text tree (section 9) |
 | `shot` | hide the pill, save a simulator screenshot, show the pill |
@@ -615,6 +616,8 @@ Apps never copy them.
   - when another file does not compile at the 50th load, a file nobody edited answers 0 and names the failure, and the next load rebuilds once every file compiles
   - when the rebuilt app crashes at launch, `wait` answers 3 and names the failure, also for a later edit
   - when an added file does not compile at the 50th load, `wait` names the failure under each kind of answer but the one at the timeout, also under the 2 for that file
+  - after a `start` that failed in a script after the link, or at the link, `relaunch` runs the last build that worked and an edit is compiled for it
+  - after a `start` stopped during its build, `relaunch` exits 1 until a `start` works
   - after `relaunch`, an edit made before it answers 3
   - after the app ended, a file nobody edited answers 3
 - A written spec of what `wait` answers, `docs/proofs/WaitExit.lean`, in Lean 4.

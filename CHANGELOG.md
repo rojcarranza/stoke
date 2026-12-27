@@ -18,6 +18,9 @@ Release notes for each version are also on the [releases page](https://github.co
   When the rebuild failed in a script after the link, the edit used to be compiled against the new build, and could answer exit 0 for code that did not fit the app.
   When it failed at the link, every later edit was refused.
 - `stoke relaunch` exits 1 while a fresh rebuild runs, or after one was stopped halfway, instead of installing a half-built app.
+- `stoke relaunch` after a `stoke start` that failed to build runs the last build that worked.
+  It used to install whatever the failed build had left.
+  After a `stoke start` stopped during its build it exits 1.
 - `stoke start` and `stoke relaunch` say at once when the app ends at launch, instead of after 60 s.
 
 ## 0.2.1

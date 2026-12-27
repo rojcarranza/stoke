@@ -2,16 +2,17 @@
 How the watcher, `start` and `relaunch` share the build folder and the kept copy of it, written from
 docs/ARCHITECTURE.md section 7 ("Fresh rebuild"), and a proof of these rules:
 
-  1. An edit is compiled only against the build the running app was made from, however far a failed fresh rebuild came
-     and wherever stoke ended.
+  1. An edit is compiled only against the build the running app was made from, however far a failed fresh rebuild or
+     `start` came and wherever stoke ended.
   2. `relaunch` never installs a build other than the one the session's state describes.
 
 It covers `KeptBuild` in Sources/StokeCore/KeptBuild.swift and its callers, `freshRebuild` in Watcher.swift and `start`
-and `relaunch` in Commands.swift, for any number of rebuilds, failures and ends at any step. The proof is about this
-description, not about the Swift code. KeptBuildTests stops the Swift code of `KeptBuild` at every step.
+and `relaunch` in Commands.swift, for any number of rebuilds, starts, failures and ends at any step. The proof is about
+this description, not about the Swift code. KeptBuildTests stops the Swift code of `KeptBuild` at every step.
 
-What it takes as given: a rename is one step, `start` begins with a whole build of its own, and no xcodebuild goes on
-writing after `start` ran.
+What it takes as given: a rename is one step, the first `start` made a whole build, no xcodebuild goes on writing after
+the command that ran it ended, `start` and `relaunch` do not run at the same time, and nobody else changes the build
+folder. KeptBuildTests covers a build folder someone deleted.
 
 `scripts/check-wait-proof.sh` checks the proof.
 -/
@@ -20,8 +21,11 @@ writing after `start` ran.
 inductive Folder | whole (build : Nat) | mixed
 deriving DecidableEq
 
-/-- What the watcher does. `rebuilt` has a whole new build whose state is not saved yet; `saved` has saved it. -/
+/-- What the watcher does, or a `start`, which first ends the watcher. `starting` builds, and `whole` says whether it
+made the copy of a whole build itself; `startRestoring` puts that copy back. `rebuilt` has a whole new build whose state
+is not saved yet; `saved` has saved it. -/
 inductive Watcher | none | loading | rebuilding | restoring | rebuilt (build : Nat) | saved (build : Nat)
+  | starting (whole : Bool) | startRestoring
 deriving DecidableEq
 
 structure State where
@@ -61,8 +65,19 @@ inductive Step : State → State → Prop
   | watcherEnds (s) : Step s { s with watcher := .none }
   | relaunches (s) : s.watcher = .none → s.kept = none →
       Step s { s with app := some s.session, watcher := .loading, relaunches := (s.folder, s.session) :: s.relaunches }
-  | starts (s b) : s.watcher = .none →
-      Step s { s with folder := .whole b, kept := none, session := b, app := some b, watcher := .loading }
+  /-- `start` copies the build, unless a copy says that the folder is not whole. It ends as a rebuild does, through
+  `stateIsSaved` and `newAppRuns` or `watcherEnds`. -/
+  | startKeeps (s b) : s.watcher = .none → s.kept = none → s.folder = .whole b →
+      Step s { s with kept := some b, watcher := .starting true }
+  | startFindsACopy (s) : s.watcher = .none → s.kept ≠ none → Step s { s with watcher := .starting false }
+  | startWrites (s w) : s.watcher = .starting w → Step s { s with folder := .mixed }
+  | startWorks (s w b) : s.watcher = .starting w → Step s { s with folder := .whole b, watcher := .rebuilt b }
+  | startFails (s) : s.watcher = .starting true → Step s { s with watcher := .startRestoring }
+  /-- The copy found stays, so the folder still shows as not whole. -/
+  | startFailsOverACopy (s) : s.watcher = .starting false → Step s { s with watcher := .none }
+  | startRestoreMoves (s) : s.watcher = .startRestoring → Step s { s with folder := .mixed }
+  | startRestoreEnds (s b) : s.watcher = .startRestoring → s.kept = some b →
+      Step s { s with folder := .whole b, kept := none, watcher := .none }
 
 inductive Reachable : State → Prop
   | start (s) : Start s → Reachable s
@@ -75,6 +90,8 @@ structure Sound (s : State) : Prop where
   copy : ∀ b, s.kept = some b → s.watcher = .rebuilding ∨ s.watcher = .restoring →
     b = s.session ∧ s.app = some s.session
   marked : s.watcher = .rebuilding ∨ s.watcher = .restoring → s.kept ≠ none
+  startCopy : s.watcher = .starting true ∨ s.watcher = .startRestoring → s.kept = some s.session
+  startMarked : ∀ w, s.watcher = .starting w → s.kept ≠ none
   rebuilt : ∀ b, s.watcher = .rebuilt b → s.kept ≠ none ∧ s.folder = .whole b
   saved : ∀ b, s.watcher = .saved b → s.folder = .whole b ∧ s.session = b
   edits : ∀ e ∈ s.edits, ∃ b, e = (.whole b, some b)
@@ -85,7 +102,7 @@ theorem sound_start (s : State) (h : Start s) : Sound s := by
   constructor <;> grind
 
 theorem sound_step (s t : State) (h : Sound s) (step : Step s t) : Sound t := by
-  obtain ⟨_, _, _, _, _, _, _, _⟩ := h
+  obtain ⟨_, _, _, _, _, _, _, _, _, _⟩ := h
   cases step <;> constructor <;> grind
 
 theorem sound (s : State) (h : Reachable s) : Sound s := by
@@ -113,6 +130,19 @@ theorem an_edit_loads_after_a_failed_rebuild :
   have h := h.step _ _ (.editCompiles _ rfl)
   exact ⟨_, h, rfl, rfl⟩
 
+/-- Nor merely because `relaunch` always refuses: it installs the old build after a `start` that wrote and failed. -/
+theorem a_relaunch_works_after_a_failed_start :
+    ∃ s, Reachable s ∧ s.relaunches = [(.whole 1, 1)] := by
+  have h := Reachable.start ⟨.whole 1, none, 1, some 1, .loading, [], []⟩ (by simp [Start])
+  have h := h.step _ _ (.watcherEnds _)
+  have h := h.step _ _ (.startKeeps _ 1 rfl rfl rfl)
+  have h := h.step _ _ (.startWrites _ true rfl)
+  have h := h.step _ _ (.startFails _ rfl)
+  have h := h.step _ _ (.startRestoreEnds _ 1 rfl rfl)
+  have h := h.step _ _ (.relaunches _ rfl rfl)
+  exact ⟨_, h, rfl⟩
+
 #print axioms an_edit_is_compiled_for_the_running_app
 #print axioms a_relaunch_installs_the_sessions_build
 #print axioms an_edit_loads_after_a_failed_rebuild
+#print axioms a_relaunch_works_after_a_failed_start

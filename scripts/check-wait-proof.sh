@@ -49,7 +49,7 @@ check_rules "$proof" exit_zero_only_while_the_app_runs an_ended_app_is_answered_
 check_rules docs/proofs/WatcherLock.lean a_past_watcher_is_never_named only_a_watcher_refuses_a_watcher \
   a_running_watcher_can_be_found
 check_rules docs/proofs/KeptBuild.lean an_edit_is_compiled_for_the_running_app a_relaunch_installs_the_sessions_build \
-  an_edit_loads_after_a_failed_rebuild
+  an_edit_loads_after_a_failed_rebuild a_relaunch_works_after_a_failed_start
 
 printed=$(mktemp)
 trap 'rm -f "$printed"' EXIT
