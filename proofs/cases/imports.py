@@ -3,11 +3,15 @@ and the app goes on running the last good code. docs/PRD.md section 4 and docs/A
 
 Every order of two saves, out of the six kinds of edit below, runs on the shipped stoke with a small Mac program as the
 app. All the while another file on disk lacks a member that this file uses, as in the middle of a wider edit. The app
-still has that member, so it never counts against the edited file."""
+still has that member, so it never counts against the edited file.
+
+Last comes the case that docs/PRD.md section 8 leaves out of scope: the import breaks a call in a file nobody edited.
+That edit loads."""
 
 import os
+import subprocess
 
-from hotapp import HotApp, Xcode, shows
+from hotapp import FILES, HotApp, Xcode, shows, swift_files
 from session import ScratchFolder
 
 UNIT = 6  # the line of `unit` in a file with no added import
@@ -18,6 +22,22 @@ def card(text, *added):
     imports = "".join(f"import {module}\n" for module in [*added, "Foundation"])
     return imports + shows("Card", text).removesuffix("}\n") + (
         "    var unit: Unit? { nil }\n    var badge: String { Badge().title }\n}\n")
+
+
+def picks(protocol):
+    """A module that gives String a `pick` of its own. Swift finds two of them equally good, and lets every file of an
+    app use the one that any file imports."""
+    return (f"public protocol {protocol} {{}}\nextension Int: {protocol} {{}}\n"
+            f"extension String {{ public func pick<T: {protocol}>(_ value: T) -> String {{ self }} }}\n")
+
+
+def errors(xcode, folder):
+    """The compiler's errors for the files on disk, as the next full build finds them."""
+    done = subprocess.run(
+        [xcode.swiftc, "-target", xcode.target, "-sdk", xcode.sdk, "-I", f"{xcode.folder}/modules", "-parse-as-library",
+         "-typecheck", *swift_files(folder)], capture_output=True, text=True)
+    return {line.removeprefix(f"{folder}/") for line in done.stderr.splitlines()
+            if line.startswith(folder) and ": error: " in line}
 
 
 # The file as saved, the exit code of `wait`, what it says, and the title that the app then shows, if a new one.
@@ -35,8 +55,10 @@ ORDER = [edit for i in range(len(EDITS)) for j in range(i + 1, len(EDITS)) for e
 with ScratchFolder() as folder:
     os.makedirs(f"{folder}/xcode")
     os.makedirs(f"{folder}/app")
-    xcode = Xcode(f"{folder}/xcode", modules={"Units": "public class Unit {}\n"})
-    hot = HotApp(f"{folder}/app", xcode, {"Card.swift": EDITS[0][0]})
+    xcode = Xcode(f"{folder}/xcode", modules={
+        "Units": "public class Unit {}\n", "Picks": picks("Pick"), "MorePicks": picks("MorePick")})
+    hot = HotApp(f"{folder}/app", xcode, {
+        "Card.swift": EDITS[0][0], "Untouched.swift": 'import Picks\nlet untouched = "x".pick(1)\n'})
     try:
         code, said = hot.start()
         if code != 0:
@@ -54,6 +76,17 @@ with ScratchFolder() as folder:
                 raise SystemExit(
                     f"edit {edit} after edit {before}: expected exit {exits} with \"{says}\" and the app {pid} showing "
                     f"{title!r}, got exit {code}: {said}and {shown}")
+
+        hot.write("Badge.swift", FILES["Badge.swift"])
+        before = errors(xcode, hot.folder)
+        hot.write("Card.swift", card("breaks another file", "MorePicks"))
+        code, said = hot.stoke("wait", hot.path("Card.swift"))
+        shown, after = hot.shown(), errors(xcode, hot.folder)
+        if code != 0 or "reloaded" not in said or shown["card"] != "breaks another file" or shown["pid"] != pid:
+            raise SystemExit(f"an import that breaks another file: expected exit 0, got exit {code}: {said}and {shown}")
+        if before or after != {"Untouched.swift:2:21: error: ambiguous use of 'pick'"}:
+            raise SystemExit(f"only the import should break Untouched.swift: {before} before it and {after} after it")
     finally:
         hot.close()
-print(f"ok: in {len(ORDER)} saves, an edit that adds an import loads only when the whole file compiles")
+print(f"ok: in {len(ORDER)} saves, an edit that adds an import loads only when the whole file compiles; one that breaks "
+      "another file loads")
