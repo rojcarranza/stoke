@@ -47,9 +47,9 @@ enum Commands {
     }
 
     static func stopWatcher(_ context: Context) {
-        guard let pid = WatcherLock.holder(context.paths) else { return }
+        guard let pid = WatcherLock.holder(context.paths.watcherLock) else { return }
         kill(pid, SIGTERM)
-        for _ in 0..<50 where WatcherLock.holder(context.paths) != nil { sleepSeconds(0.1) }
+        for _ in 0..<50 where WatcherLock.holder(context.paths.watcherLock) != nil { sleepSeconds(0.1) }
     }
 
     /// The device named by `--device` or STOKE_DEVICE, else the one booted iPhone simulator.
@@ -92,7 +92,8 @@ enum Commands {
             let answer = WaitDecision.decide(
                 events: events, file: path, digest: sha256Hex(data), builtDigest: state.builtDigests[path],
                 sourceId: state.sourceId, modified: modified,
-                watcherRunning: WatcherLock.holder(context.paths) != nil, appRunning: ready.map(appRuns) ?? true)
+                watcherRunning: WatcherLock.holder(context.paths.watcherLock) != nil,
+                appRunning: ready.map(appRuns) ?? true)
             switch answer {
             case .reloaded(let event):
                 let views = (event.views ?? []).joined(separator: ", ")

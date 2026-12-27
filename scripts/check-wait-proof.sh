@@ -1,6 +1,7 @@
 #!/bin/sh
-# Checks the proof of the `stoke wait` rules in docs/proofs/WaitExit.lean and that docs/proofs/wait-answers.txt is the
-# table it prints. `--write` writes the table anew. The first run downloads Lean (690 MB) into .build/lean.
+# Checks the proofs of the `stoke wait` rules in docs/proofs/WaitExit.lean and of the watcher lock's rules in
+# docs/proofs/WatcherLock.lean, and that docs/proofs/wait-answers.txt is the table WaitExit.lean prints. `--write`
+# writes the table anew. The first run downloads Lean (690 MB) into .build/lean.
 set -eu
 cd "$(dirname "$0")/.."
 proof=docs/proofs/WaitExit.lean
@@ -24,19 +25,27 @@ if [ ! -x "$lean" ]; then
   rm -f "$archive"
 fi
 
-checked=$("$lean" "$proof") || {
-  printf '%s\n' "$checked" >&2
-  exit 1
-}
-# Lean exits 0 on an unfinished proof and on one resting on a made-up axiom; only the axioms it lists tell.
-for rule in exit_zero_only_while_the_app_runs an_ended_app_is_answered_at_once; do
-  axioms=$(printf '%s\n' "$checked" | sed -n "s/^'$rule' depends on axioms: \[\(.*\)\]\$/\1/p")
-  other=$(printf '%s\n' "$axioms" | tr -d ' ' | tr ',' '\n' | grep -vxE 'propext|Classical\.choice|Quot\.sound' || true)
-  if [ -z "$axioms" ] || [ -n "$other" ]; then
-    echo "check-wait-proof: $rule is not proved: ${other:-Lean did not list its axioms}" >&2
+# Checks one proof file and that the rules named after it are proved.
+check_rules() {
+  file=$1
+  shift
+  checked=$("$lean" "$file") || {
+    printf '%s\n' "$checked" >&2
     exit 1
-  fi
-done
+  }
+  # Lean exits 0 on an unfinished proof and on one resting on a made-up axiom; only the axioms it lists tell.
+  for rule in "$@"; do
+    axioms=$(printf '%s\n' "$checked" | sed -n "s/^'$rule' depends on axioms: \[\(.*\)\]\$/\1/p")
+    other=$(printf '%s\n' "$axioms" | tr -d ' ' | tr ',' '\n' | grep -vxE 'propext|Classical\.choice|Quot\.sound' || true)
+    if [ -z "$axioms" ] || [ -n "$other" ]; then
+      echo "check-wait-proof: $rule is not proved: ${other:-Lean did not list its axioms}" >&2
+      exit 1
+    fi
+  done
+}
+check_rules "$proof" exit_zero_only_while_the_app_runs an_ended_app_is_answered_at_once
+check_rules docs/proofs/WatcherLock.lean a_past_watcher_is_never_named only_a_watcher_refuses_a_watcher \
+  a_running_watcher_can_be_found
 
 printed=$(mktemp)
 trap 'rm -f "$printed"' EXIT
@@ -49,4 +58,4 @@ cmp "$printed" "$table" || {
   echo "check-wait-proof: $table is not what $proof prints; run $0 --write and fix what the unit tests then find" >&2
   exit 1
 }
-echo "check-wait-proof: both rules proved; $(wc -l <"$table" | tr -d ' ') lines in $table match"
+echo "check-wait-proof: the wait and watcher lock rules proved; $(wc -l <"$table" | tr -d ' ') lines in $table match"

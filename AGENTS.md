@@ -7,11 +7,11 @@ Status: the engine and the screen tree are built (version 0.2.1); the first app'
 - docs/PRD.md: who stoke serves, what it reloads, when each piece is done, what is out of scope
 - docs/ARCHITECTURE.md: how the loader, edit check, compile and link, text tree and release pin fit
 - LICENSE: Apache License 2.0
-- Sources/StokeCore: edit check, replacement writer, compile command, events, wait answers, tree lines and layout checks
+- Sources/StokeCore: edit check, replacement writer, compile command, events, wait answers, the watcher's lock, tree lines and layout checks
 - Sources/stoke: the CLI and its watcher; Sources/stoke/Loader holds the loader and its screen reader, embedded in the binary
 - TestApp: the SwiftUI test app with its `.stoke.json` (iOS 27) and `ios17.stoke.json` (iOS 17 target)
 - Tests/StokeCoreTests: unit tests; Tests/E2E: end-to-end tests on a simulator
-- scripts: `check.sh` runs the quick checks; `release.sh` builds the release binary and its checksum; `check-normal-builds.sh` proves normal builds clean; `check-wait-proof.sh` checks the proof in docs/proofs
+- scripts: `check.sh` runs the quick checks; `release.sh` builds the release binary and its checksum; `check-normal-builds.sh` proves normal builds clean; `check-wait-proof.sh` checks the proofs in docs/proofs
 ## Run and test
 - Quick checks: `scripts/check.sh` runs swift-format, shellcheck and the core tests.
 - Core tests alone: `swift build --build-tests && swift test --filter StokeCoreTests`

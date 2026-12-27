@@ -360,7 +360,10 @@ Every command finds `.stoke.json` from `--settings`, `STOKE_SETTINGS` or the nea
 `start` takes the simulator from `--device`, `STOKE_DEVICE` or the one booted iPhone simulator, and passes anything after `--` to the app as launch arguments.
 `start` runs the watcher as a background process that outlives it; `stop` ends it.
 While it runs, the watcher holds a lock on `watcher.lock` in `.stoke/<scheme>/`.
-`start`, `wait` and `stop` find the watcher through that lock, never a saved process number, so a process that reused the number is never signalled.
+`start`, `relaunch`, `wait` and `stop` find the watcher through that lock: only while it is held do they read the watcher's process number from the file.
+A second lock, on `watcher.lock.guard`, is held while a watcher takes the first one and writes its number, and while a command looks.
+So a command never reads the number a past watcher left, and its look never makes a starting watcher fail.
+Two gaps remain: a watcher can end between the look and the signal, and the watcher of stoke 0.2.1 or older does not take the second lock while it starts.
 Each `start` begins a new `events.jsonl`, so the log grows only for one session.
 
 Exit codes of `wait`:
@@ -562,6 +565,7 @@ Apps never copy them.
   - `wait` when the app has ended, for a file with and without an answer or an edit, and when the fresh rebuild ended it on purpose
   - `wait` on every case of the table its written spec prints (below)
   - whether the app runs, for one that ended a moment ago and for a later program with its process number
+  - the watcher's lock: a look halfway through a watcher's start, a watcher's start halfway through a look, and a second watcher
   - `totals` on the history the test app's sessions wrote
   - the tree lines and layout checks, on what the loader read from the test app's layout screens (`Tests/StokeCoreTests/Readings`)
 - End to end in `Tests/E2E` (`STOKE_E2E=1 swift test --filter E2E`), on a simulator against the test app in `TestApp/`, as one session in order:
@@ -576,8 +580,11 @@ Apps never copy them.
 - A written spec of what `wait` answers, `docs/proofs/WaitExit.lean`, in Lean 4.
   It proves two rules for every event log: `wait` never exits 0 once the app that last reported `ready` has ended; and unless a fresh rebuild is under way, `wait` then answers at once, with 1 or 2 when that is the file's answer and 3 otherwise.
   The proof is about the spec, not the Swift code: the unit tests run the code on the table of cases the spec prints, `docs/proofs/wait-answers.txt`.
-  `scripts/check-wait-proof.sh` checks the proof and the table.
-  Run it after a change to `WaitDecision.swift` or to `docs/proofs`.
+- A written spec of the watcher's lock, `docs/proofs/WatcherLock.lean`, in Lean 4.
+  It proves two rules for any number of watchers and commands, in any order of their steps: a command never names a past watcher, and only another watcher makes a starting one fail.
+  This proof is about the spec too: the unit tests run the code in the two orders that broke the rules.
+- `scripts/check-wait-proof.sh` checks both proofs and the table.
+  Run it after a change to `WaitDecision.swift`, `WatcherLock.swift` or `docs/proofs`.
 - A build check, `scripts/check-normal-builds.sh`: normal Debug and Release builds of the test app carry none of the hot flags, the loader or the hook.
 - The screen tree end to end (`Tests/E2E/ScreenTreeTests.swift`), on the screens in `TestApp/StokeTestApp/LayoutScreens.swift`:
   - the tree lists the screen without the pill
