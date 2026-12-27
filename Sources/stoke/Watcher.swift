@@ -14,6 +14,8 @@ final class Watcher {
     /// Members replaced since launch, per file. Each generation replaces them again with their current text, so an
     /// edit undone back to the built text replaces the earlier generation's version instead of keeping it.
     var replaced: [String: Set<ChangedMember>] = [:]
+    /// The text of each file that was edited since launch, as last handed to the loader.
+    var running: [String: String] = [:]
     var types: TypeIndex
 
     init(context: Context, state: SessionState) {
@@ -123,9 +125,10 @@ final class Watcher {
             members: Array(members).sorted { "\($0)" < "\($1)" })
         let builder = GenerationBuilder(context: context, state: state)
         let sameImports =
-            built.map { SourceFile(text: $0, fileName: name).imports } == SourceFile(text: text, fileName: name).imports
-        let wholeFile = sameImports ? nil : GenerationBuilder.EditedFile(path: path, text: text)
-        switch try builder.build(generation: generation, source: output.source, wholeFile: wholeFile) {
+            (running[path] ?? built).map { SourceFile(text: $0, fileName: name).imports }
+            == SourceFile(text: text, fileName: name).imports
+        let wholeApp = sameImports ? nil : running.merging([path: text]) { _, new in new }
+        switch try builder.build(generation: generation, source: output.source, wholeApp: wholeApp) {
         case .compileError(let errors):
             fail(path, digest: digest, generation: generation, errors: errors)
         case .linkError(let message):
@@ -135,6 +138,7 @@ final class Watcher {
         case .linked(let bundle):
             try drop(bundle: bundle, generation: generation, file: path, digest: digest, views: output.types)
             replaced[path] = members
+            running[path] = text
             state.generation = generation
             do {
                 try state.save(context.paths)
@@ -218,6 +222,7 @@ final class Watcher {
         }
         state = fresh
         replaced = [:]
+        running = [:]
         types = buildIndex()
         for source in sources {
             handled[source] = state.builtDigests[source]

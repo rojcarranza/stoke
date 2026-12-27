@@ -64,7 +64,7 @@ The first edit is fast because `start` compiles a warm-up file while the app lau
 | A generic type or generic function, or top-level code | exit 2 |
 | Stored properties or enum cases in another order | exit 2 |
 | A file that was not part of the hot build | exit 2 |
-| Code that does not compile, also unchanged code in the same file that an added import breaks | exit 1: `path:line:column: error: message` |
+| Code that does not compile, also unchanged code that an added import breaks | exit 1: `path:line:column: error: message` |
 | A change that compiles but fails to load | exit 2, with the load error |
 
 A file of the hot build with a syntax error answers exit 1 whatever else changed in it, since what a broken file declares cannot be told.
@@ -193,9 +193,6 @@ Count the sessions that changed how a screen looks, and how many of them ran a h
 - A menu-bar app.
 - Support made for UIKit screens, macOS apps or other Apple platforms.
 - Replacing UI tests or their pictures with the screen tree.
-- Checking the files an edit leaves alone.
-  Swift can let an import added in one file break code in another.
-  `wait` then still answers 0, because the edit is on screen, and the next full build names the error ([architecture, section 7](ARCHITECTURE.md#7-compile-and-link)).
 
 ## 9. Risks
 

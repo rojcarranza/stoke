@@ -12,12 +12,6 @@ struct GenerationBuilder {
         case linkError(String)
     }
 
-    /// A file of the app with the text of the save that is being answered.
-    struct EditedFile {
-        let path: String
-        let text: String
-    }
-
     var compile: CompileCommand { state.compile }
 
     /// `swiftc` with the app module's own flags, so the replacement sees the same conditions, language mode and
@@ -30,51 +24,52 @@ struct GenerationBuilder {
         ]
     }
 
-    /// The command that compiles one whole file of the app, as the hot build did, and keeps nothing.
+    /// The command that compiles every file of the app, as the hot build did, and keeps nothing.
     ///
-    /// `swiftc` gets that file as its only input, so it compiles no other. It reads what the others declare, and takes
-    /// them from the overlay, so an unfinished edit in one of them does not count against this file. They are passed
-    /// on to the compiler itself, since `swiftc` stops at an input that is no longer on disk.
-    func wholeFileArguments(path: String, overlay: String) -> [String] {
-        let others = compile.sources.filter { $0.hasSuffix(".swift") && $0 != path }
+    /// The compiler reads the files from the overlay, but `swiftc` itself stops at an input that is no longer on disk.
+    /// Such a file is passed on to the compiler, which compiles it all the same.
+    func wholeAppArguments(overlay: String) -> [String] {
+        let files = compile.sources.filter { $0.hasSuffix(".swift") }
         return compile.arguments + [
-            "-emit-sil", "-module-name", context.settings.module, "-module-cache-path", context.paths.moduleCache,
-            "-vfsoverlay", overlay, path, "-o", "/dev/null",
-        ] + others.flatMap { ["-Xfrontend", $0] }
+            "-emit-sil", "-whole-module-optimization", "-module-name", context.settings.module, "-module-cache-path",
+            context.paths.moduleCache, "-vfsoverlay", overlay, "-o", "/dev/null",
+        ] + files.flatMap { FileManager.default.fileExists(atPath: $0) ? [$0] : ["-Xfrontend", $0] }
     }
 
-    /// Begins to compile the whole edited file, with every other file as built. The overlay puts both texts at the
-    /// files' own paths, so an error names the file that was edited, and a later save cannot change what is compiled.
-    private func startWholeFile(_ file: EditedFile, base: String) throws -> Process {
-        let text = "\(base)-whole.swift"
-        try Data(file.text.utf8).write(to: URL(fileURLWithPath: text))
-        let roots = compile.sources.filter { $0.hasSuffix(".swift") }.map { source in
-            [
-                "type": "file", "name": source,
-                "external-contents": source == file.path ? text : context.paths.builtCopy(of: source),
-            ]
+    /// Begins to compile the app with `edited`, the text of each file that is not as built. The overlay puts every
+    /// text at the file's own path, so an error names that path, and a file on disk that the app does not run, such as
+    /// one with an unfinished edit, changes nothing.
+    private func startWholeApp(edited: [String: String], base: String) throws -> Process {
+        var roots: [[String: String]] = []
+        for (index, source) in compile.sources.enumerated() where source.hasSuffix(".swift") {
+            var contents = context.paths.builtCopy(of: source)
+            if let text = edited[source] {
+                contents = "\(base)-app-\(index).swift"
+                try Data(text.utf8).write(to: URL(fileURLWithPath: contents))
+            }
+            roots.append(["type": "file", "name": source, "external-contents": contents])
         }
         let overlay: [String: Any] = ["version": 0, "use-external-names": false, "roots": roots]
         try JSONSerialization.data(withJSONObject: overlay).write(to: URL(fileURLWithPath: "\(base)-overlay.json"))
         return try Shell.start(
-            compile.swiftc, wholeFileArguments(path: file.path, overlay: "\(base)-overlay.json"),
-            logPath: "\(base)-whole.log")
+            compile.swiftc, wholeAppArguments(overlay: "\(base)-overlay.json"), logPath: "\(base)-app.log")
     }
 
-    /// - Parameter wholeFile: the edited file, when its imports are not those of the build. An import can break code
-    ///   that the edit left alone, which is not in the replacement, so then the whole file has to compile too.
-    func build(generation: Int, source: String, wholeFile: EditedFile?) throws -> Outcome {
+    /// - Parameter wholeApp: the text of each file that is not as built, when the edit changes which modules its file
+    ///   imports. An import can break code that the edit left alone, in this file and in any other one, and none of
+    ///   that is in the replacement. So then the whole app has to compile too.
+    func build(generation: Int, source: String, wholeApp: [String: String]?) throws -> Outcome {
         let folder = context.paths.generations
         let base = "\(folder)/gen-\(generation)"
         try Data(source.utf8).write(to: URL(fileURLWithPath: "\(base).swift"))
-        let whole = try wholeFile.map { try startWholeFile($0, base: base) }
+        let whole = try wholeApp.map { try startWholeApp(edited: $0, base: base) }
         let moduleName = "Stoke_\(context.settings.module)_gen\(generation)"
         let compiled = try Shell.run(
             compile.swiftc, compileArguments(source: "\(base).swift", object: "\(base).o", moduleName: moduleName))
         if let whole {
             whole.waitUntilExit()
             if whole.terminationStatus != 0 {
-                return compileError(try String(contentsOfFile: "\(base)-whole.log", encoding: .utf8))
+                return compileError(try String(contentsOfFile: "\(base)-app.log", encoding: .utf8))
             }
         }
         guard compiled.status == 0 else { return compileError(compiled.output) }
