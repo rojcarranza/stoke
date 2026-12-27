@@ -6,6 +6,7 @@ Release notes for each version are also on the [releases page](https://github.co
 
 - `stoke wait` answers exit 2 when only a file's imports changed, or when an import was removed or changed.
   It used to answer exit 0, also for a file that no longer compiled.
+- `stoke wait` exits 3 once the app has ended, also for a file nobody edited or one it had already answered, instead of 0.
 
 ## 0.2.1
 
