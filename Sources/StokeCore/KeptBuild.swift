@@ -1,11 +1,11 @@
 import Foundation
 
-/// A copy of what edits are compiled and linked against, kept while a fresh rebuild writes to the originals.
+/// A copy of what edits are compiled and linked against, kept while a build writes to the originals.
 ///
-/// Xcode replaces the app's Swift module and executable before a build's last steps, so a rebuild that fails late leaves
-/// files the running app was not built from. Putting the copy back makes them the running app's again.
+/// Xcode replaces the app's Swift module and executable before a build's last steps, so a build that fails late leaves
+/// files of an app that no session describes. Putting the copy back makes them the session's again.
 ///
-/// The copy also says that the originals cannot be trusted: it exists from before the rebuild's first write until the
+/// The copy also says that the originals cannot be trusted: it exists from before the build's first write until the
 /// originals are one whole build again, whichever step stoke ends at. `docs/proofs/KeptBuild.lean` states the rule.
 public struct KeptBuild {
     /// Where the copy is kept, on the originals' volume.
@@ -20,8 +20,31 @@ public struct KeptBuild {
         self.originals = originals
     }
 
-    /// Whether a rebuild is under way or was stopped halfway, so the originals may be part of another build.
+    /// Whether a build is under way or was stopped halfway, so the originals may be part of another build.
     public var exists: Bool { FileManager.default.fileExists(atPath: folder) }
+
+    /// Runs `start`'s build, whose work ends with saving the session's state. When it fails, the originals are the last
+    /// build's again, or the copy stays and says that they are not.
+    public func during<Result>(_ build: () throws -> Result) throws -> Result {
+        // An earlier build stopped halfway, or someone deleted the build folder: a copy taken now would not be the
+        // session's build, and putting it back would pass it off as one.
+        let whole = !exists && originals.allSatisfy { FileManager.default.fileExists(atPath: $0) }
+        if !exists { try keep() }
+        let result: Result
+        do {
+            result = try build()
+        } catch {
+            guard whole else { throw error }
+            do {
+                try restore()
+            } catch let restoreError {
+                throw StokeError("\(error)\nthe last build was not put back: \(restoreError)")
+            }
+            throw error
+        }
+        try discard()
+        return result
+    }
 
     /// Copies the originals. On APFS the copy shares their storage, so it costs neither their size nor their time.
     public func keep() throws {

@@ -3,11 +3,13 @@ import XCTest
 
 @testable import StokeCore
 
-/// Bug: a fresh rebuild that failed late left another build's Swift module for the next edits to compile against. The
-/// rule is that of `docs/proofs/KeptBuild.lean`: wherever stoke ends, either the build is whole and the session's, or
-/// the kept copy exists and says it may not be. Each test stops the real code before every change it makes to the disk.
+/// Bugs: a fresh rebuild that failed late left another build's Swift module for the next edits to compile against, and
+/// a `start` that failed late left another build's app for `relaunch` to install. The rule is that of
+/// `docs/proofs/KeptBuild.lean`: wherever stoke ends, either the build is whole and the session's, or the kept copy
+/// exists and says it may not be. The tests stop the real code before every change it makes to the disk.
 final class KeptBuildTests: XCTestCase {
     private struct Stopped: Error {}
+    private struct BuildFailed: Error {}
 
     private let app = ["build/Module.swiftmodule": "app", "build/App.app/App": "app", "built/A.swift": "app"]
     private let rebuilt = ["build/Module.swiftmodule": "new", "build/App.app/App": "new", "built/A.swift": "new"]
@@ -21,9 +23,7 @@ final class KeptBuildTests: XCTestCase {
     func testARebuildThatFailsLeavesTheAppsBuildWhereverStokeEnds() throws {
         let stops = try stopAtEveryStep { kept in
             try kept.keep()
-            // What a failed xcodebuild leaves: a new module, a file of its own, and the executable gone.
-            try write(["build/Module.swiftmodule": "new", "build/Extra.o": "new", "built/A.swift": "new"])
-            try FileManager.default.removeItem(at: root.appendingPathComponent("build/App.app"))
+            try writeHalfABuild()
             try kept.restore()
         } check: { kept, stopped in
             let files = try files()
@@ -55,6 +55,55 @@ final class KeptBuildTests: XCTestCase {
         }
     }
 
+    func testAStartThatFailsLeavesTheSessionsBuildWhereverStokeEnds() throws {
+        _ = try stopAtEveryStep { kept in
+            do {
+                try kept.during {
+                    XCTAssertTrue(whole(kept).exists, "a stop during the build must show")
+                    try writeHalfABuild()
+                    throw BuildFailed()
+                }
+                XCTFail("the build's error did not come through")
+            } catch is BuildFailed {}
+        } check: { kept, stopped in
+            if !kept.exists { XCTAssertEqual(try files(), app, "stopped: \(stopped)") }
+            if !stopped { XCTAssertFalse(kept.exists) }
+        }
+    }
+
+    func testAStartThatWorksLeavesItsOwnBuildWhereverStokeEnds() throws {
+        _ = try stopAtEveryStep { kept in
+            try kept.during { try write(rebuilt) }
+        } check: { kept, stopped in
+            if !kept.exists { XCTAssertEqual(try files(), stopped ? app : rebuilt) }
+            if !stopped { XCTAssertFalse(kept.exists) }
+        }
+    }
+
+    /// The folder is not the session's build before such a start, so one that fails has nothing to put back.
+    func testAFailedStartKeepsSayingThatTheBuildIsNotWhole() throws {
+        let damages: [(String, (KeptBuild) throws -> Void)] = [
+            ("a build stopped halfway", { try $0.keep() }),
+            ("a deleted build folder", { try FileManager.default.removeItem(atPath: $0.originals[0]) }),
+        ]
+        for (name, damage) in damages {
+            try? FileManager.default.removeItem(at: root)
+            try write(app)
+            try damage(keptBuild)
+            for attempt in 1...2 {
+                XCTAssertThrowsError(
+                    try keptBuild.during {
+                        try writeHalfABuild()
+                        throw BuildFailed()
+                    }
+                ) { XCTAssertTrue($0 is BuildFailed, "\($0)") }
+                XCTAssertTrue(keptBuild.exists, "\(name), failed start \(attempt)")
+            }
+            try keptBuild.during { try write(rebuilt) }
+            XCTAssertFalse(keptBuild.exists, name)
+        }
+    }
+
     /// Runs `work` once per change to the disk, stopping before that change, and once to its end; returns the number
     /// of changes.
     private func stopAtEveryStep(
@@ -64,22 +113,34 @@ final class KeptBuildTests: XCTestCase {
             try? FileManager.default.removeItem(at: root)
             try write(app)
             var steps = 0
-            var kept = KeptBuild(
-                folder: root.appendingPathComponent("kept-build").path,
-                originals: ["build", "built"].map { root.appendingPathComponent($0).path })
+            var kept = keptBuild
             kept.beforeStep = {
                 if steps == stop { throw Stopped() }
                 steps += 1
             }
             do {
                 try work(kept)
-                try check(whole(kept), false)
-                return steps
-            } catch is Stopped {
+            } catch  where steps == stop {
+                // The stop itself, or the error that `during` made of it.
                 try check(whole(kept), true)
+                continue
             }
+            try check(whole(kept), false)
+            return steps
         }
         return 0
+    }
+
+    private var keptBuild: KeptBuild {
+        KeptBuild(
+            folder: root.appendingPathComponent("kept-build").path,
+            originals: ["build", "built"].map { root.appendingPathComponent($0).path })
+    }
+
+    /// What a failed xcodebuild leaves: a new module, a file of its own, and the executable gone.
+    private func writeHalfABuild() throws {
+        try write(["build/Module.swiftmodule": "new", "build/Extra.o": "new", "built/A.swift": "new"])
+        try? FileManager.default.removeItem(at: root.appendingPathComponent("build/App.app"))
     }
 
     /// The same copy, for a process that is not stopped.

@@ -11,11 +11,13 @@ enum Commands {
         // Each start begins a new log, so it stays as long as one session; `wait` reads only after the last ready.
         try? FileManager.default.removeItem(atPath: context.paths.events)
         let device = try chooseDevice(requested)
-        let state = try HotBuild.build(context, device: device, appArguments: appArguments)
-        let warmUp = try GenerationBuilder(context: context, state: state).warmUp()
-        try state.save(context.paths)
-        // A fresh rebuild stopped halfway leaves its copy, which `relaunch` refuses until this build replaced both.
-        try context.paths.keptBuild.discard()
+        // `relaunch` installs from the folder this build writes to, so a build that fails must not leave its files there.
+        let (state, warmUp) = try context.paths.keptBuild.during {
+            let state = try HotBuild.build(context, device: device, appArguments: appArguments)
+            let warmUp = try GenerationBuilder(context: context, state: state).warmUp()
+            try state.save(context.paths)
+            return (state, warmUp)
+        }
         let ready = try HotBuild.launch(context, state: state)
         warmUp.waitUntilExit()
         try startWatcher(context, fromDisk: false)
@@ -45,7 +47,7 @@ enum Commands {
         guard context.paths.keptBuild.exists else { return }
         throw StokeError(
             WatcherLock.holder(context.paths.watcherLock) == nil
-                ? "a fresh rebuild was stopped halfway: run stoke start"
+                ? "the last build did not finish: run stoke start"
                 : "a fresh rebuild is under way, which relaunches the app itself")
     }
 

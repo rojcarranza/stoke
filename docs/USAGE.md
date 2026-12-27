@@ -29,7 +29,8 @@ Words after `--` go to the app as launch arguments, such as `stoke start -- -scr
 `stoke relaunch` starts the same build again with no loaded edits.
 After 50 loads stoke rebuilds and relaunches the app by itself.
 When that fails, `wait` prints `fresh rebuild failed:` and the reason under its answer, whatever the exit code: fix it, then run `stoke start`.
-When stoke is stopped during that rebuild, `stoke relaunch` exits 1 and `stoke start` builds the app again.
+When `stoke start` fails to build, `stoke relaunch` still runs the last build that worked.
+When stoke is stopped during `stoke start` or that rebuild, `stoke relaunch` exits 1 until a `stoke start` works.
 The session's files, including `events.jsonl`, live in `.stoke/<scheme>/` beside `.stoke.json`, which the app repository should ignore.
 `history.jsonl` there keeps each start and `wait` answer across sessions; `stoke totals` adds them up for a report on how a task used hot reload.
 
