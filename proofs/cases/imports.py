@@ -83,6 +83,12 @@ with ScratchFolder() as folder:
         save("a call in a second file", "Tag.swift", TAG_CALLS, 0, "reloaded")
         save("an import that breaks the second file", "Card.swift", card("lifts", "MoreLifts"), 1, TAG_BREAKS)
         save("the second file mended", "Tag.swift", TAG_CALLS.replace("lift()", "lift(first: 2)"), 0, "reloaded")
+        # `wait` answers from the log, so the first file's error may not be its last word there any more once the second
+        # file has its answer.
+        log = [(event["event"], os.path.basename(event.get("file", ""))) for event in hot.events()]
+        answered = len(log) - log[::-1].index(("reloaded", "Tag.swift"))
+        if [event for event, file in log[:answered] if file == "Card.swift"][-1] == "failed":
+            raise SystemExit("the second file is mended and answered, and the first still has its old error")
         check("the import, not saved again", "Card.swift", 0, "reloaded", "lifts")
         save("the call that breaks, after the import", "Tag.swift", TAG_CALLS, 1, TAG_BREAKS)
         save("the import gone", "Card.swift", card("as built"), 0, "reloaded", "as built")
