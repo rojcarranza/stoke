@@ -54,8 +54,10 @@ final class ScreenTreeTests: SimulatorSessionCase {
 
     /// No findings must never read as a clean screen when the screen could not be read.
     func test7ChecksThatCannotRunSaySo() throws {
-        XCTAssertEqual(
-            Self.run("/usr/bin/xcrun", ["simctl", "terminate", Self.device, "dev.stoke.testapp"]).status, 0)
+        let pid = pid_t(try XCTUnwrap(readyPids().last))
+        // A stopped app still runs, so `wait` exits 0, but it cannot answer a request for its screen.
+        XCTAssertEqual(kill(pid, SIGSTOP), 0)
+        defer { kill(pid, SIGCONT) }
         let answer = Self.stoke(["wait", "--check", Self.rootView])
         XCTAssertEqual(answer.status, 0, answer.output)
         XCTAssertTrue(answer.output.contains("layout checks did not run"), answer.output)
