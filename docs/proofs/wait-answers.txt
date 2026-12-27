@@ -1,15 +1,16 @@
 3333333333333333 
-................ building
-................ building building
-................ building watching
-................ building unchanged-built
-................ building unchanged-edited
-................ building refused-built
-................ building refused-edited
-................ building compiling-built-1
-................ building compiling-edited-1
+..33..33..33..33 building
+..33..33..33..33 building building
+3333333333333333 building rebuild-failed
+..33..33..33..33 building watching
+..33..33..33..33 building unchanged-built
+..33..33..33..33 building unchanged-edited
+..33..33..33..33 building refused-built
+..33..33..33..33 building refused-edited
+..33..33..33..33 building compiling-built-1
+..33..33..33..33 building compiling-edited-1
 3333333333333333 watching
-................ watching building
+..33..33..33..33 watching building
 3333333333333333 watching watching
 3333333333333333 watching unchanged-built
 3333333333333333 watching unchanged-edited
@@ -18,7 +19,7 @@
 3333333333333333 watching compiling-built-1
 3333333333333333 watching compiling-edited-1
 3333333333333333 unchanged-built
-................ unchanged-built building
+..33..33..33..33 unchanged-built building
 3333333333333333 unchanged-built watching
 3333333333333333 unchanged-built unchanged-built
 3333333333333333 unchanged-built unchanged-edited
@@ -27,7 +28,7 @@
 3333333333333333 unchanged-built compiling-built-1
 3333333333333333 unchanged-built compiling-edited-1
 3333333333333333 unchanged-edited
-................ unchanged-edited building
+..33..33..33..33 unchanged-edited building
 3333333333333333 unchanged-edited watching
 3333333333333333 unchanged-edited unchanged-built
 3333333333333333 unchanged-edited unchanged-edited
@@ -36,7 +37,7 @@
 3333333333333333 unchanged-edited compiling-built-1
 3333333333333333 unchanged-edited compiling-edited-1
 3333333333333333 refused-built
-................ refused-built building
+..33..33..33..33 refused-built building
 3333333333333333 refused-built watching
 3333333333333333 refused-built unchanged-built
 3333333333333333 refused-built unchanged-edited
@@ -45,7 +46,7 @@
 3333333333333333 refused-built compiling-built-1
 3333333333333333 refused-built compiling-edited-1
 3333333333333333 refused-edited
-................ refused-edited building
+..33..33..33..33 refused-edited building
 3333333333333333 refused-edited watching
 3333333333333333 refused-edited unchanged-built
 3333333333333333 refused-edited unchanged-edited
@@ -54,7 +55,7 @@
 3333333333333333 refused-edited compiling-built-1
 3333333333333333 refused-edited compiling-edited-1
 3333333333333333 compiling-built-1
-................ compiling-built-1 building
+..33..33..33..33 compiling-built-1 building
 3333333333333333 compiling-built-1 watching
 3333333333333333 compiling-built-1 unchanged-built
 3333333333333333 compiling-built-1 unchanged-edited
@@ -66,7 +67,7 @@
 3333333333333333 compiling-built-1 failed-1
 3333333333333333 compiling-built-1 load-failed-1
 3333333333333333 compiling-edited-1
-................ compiling-edited-1 building
+..33..33..33..33 compiling-edited-1 building
 3333333333333333 compiling-edited-1 watching
 3333333333333333 compiling-edited-1 unchanged-built
 3333333333333333 compiling-edited-1 unchanged-edited
@@ -82,7 +83,7 @@ UUUU3333..333333 ready ready
 UUUU3333..333333 ready ready ready
 UUUU3333..333333 ready ready ready ready
 3333333333333333 ready ready ready ready-other-build
-................ ready ready ready building
+..UU..33..33..33 ready ready ready building
 UUUU33333.333333 ready ready ready watching
 UUUU3333..333333 ready ready ready unchanged-built
 ..333333UUUU3333 ready ready ready unchanged-edited
@@ -93,7 +94,7 @@ UUUU3333..333333 ready ready ready unchanged-built
 3333333333333333 ready ready ready-other-build
 UUUU3333..333333 ready ready ready-other-build ready
 3333333333333333 ready ready ready-other-build ready-other-build
-................ ready ready ready-other-build building
+..33..33..33..33 ready ready ready-other-build building
 3333333333333333 ready ready ready-other-build watching
 3333333333333333 ready ready ready-other-build unchanged-built
 3333333333333333 ready ready ready-other-build unchanged-edited
@@ -101,21 +102,22 @@ UUUU3333..333333 ready ready ready-other-build ready
 3333333333333333 ready ready ready-other-build refused-edited
 3333333333333333 ready ready ready-other-build compiling-built-1
 3333333333333333 ready ready ready-other-build compiling-edited-1
-................ ready ready building
+..UU..33..33..33 ready ready building
 UUUU3333..333333 ready ready building ready
 3333333333333333 ready ready building ready-other-build
-................ ready ready building building
-................ ready ready building watching
-UUUU............ ready ready building unchanged-built
-........UUUU.... ready ready building unchanged-edited
-22222222........ ready ready building refused-built
-........22222222 ready ready building refused-edited
-................ ready ready building compiling-built-1
-................ ready ready building compiling-edited-1
+..UU..33..33..33 ready ready building building
+UUUU3333..333333 ready ready building rebuild-failed
+..UU..33..33..33 ready ready building watching
+UUUU..33..33..33 ready ready building unchanged-built
+..33..33UUUU..33 ready ready building unchanged-edited
+22222222..33..33 ready ready building refused-built
+..33..3322222222 ready ready building refused-edited
+..33..33..33..33 ready ready building compiling-built-1
+..33..33..33..33 ready ready building compiling-edited-1
 UUUU33333.333333 ready ready watching
 UUUU3333..333333 ready ready watching ready
 3333333333333333 ready ready watching ready-other-build
-................ ready ready watching building
+..UU..33..33..33 ready ready watching building
 UUUU33333.333333 ready ready watching watching
 UUUU33333.333333 ready ready watching unchanged-built
 3.333333UUUU3333 ready ready watching unchanged-edited
@@ -126,7 +128,7 @@ UUUU33333.333333 ready ready watching unchanged-built
 UUUU3333..333333 ready ready unchanged-built
 UUUU3333..333333 ready ready unchanged-built ready
 3333333333333333 ready ready unchanged-built ready-other-build
-UUUU............ ready ready unchanged-built building
+UUUU..33..33..33 ready ready unchanged-built building
 UUUU33333.333333 ready ready unchanged-built watching
 UUUU3333..333333 ready ready unchanged-built unchanged-built
 ..333333UUUU3333 ready ready unchanged-built unchanged-edited
@@ -137,7 +139,7 @@ UUUU3333..333333 ready ready unchanged-built unchanged-built
 ..333333UUUU3333 ready ready unchanged-edited
 UUUU3333..333333 ready ready unchanged-edited ready
 3333333333333333 ready ready unchanged-edited ready-other-build
-........UUUU.... ready ready unchanged-edited building
+..33..33UUUU..33 ready ready unchanged-edited building
 3.333333UUUU3333 ready ready unchanged-edited watching
 UUUU3333..333333 ready ready unchanged-edited unchanged-built
 ..333333UUUU3333 ready ready unchanged-edited unchanged-edited
@@ -148,7 +150,7 @@ UUUU3333..333333 ready ready unchanged-edited unchanged-built
 22222222..333333 ready ready refused-built
 UUUU3333..333333 ready ready refused-built ready
 3333333333333333 ready ready refused-built ready-other-build
-22222222........ ready ready refused-built building
+22222222..33..33 ready ready refused-built building
 222222223.333333 ready ready refused-built watching
 UUUU3333..333333 ready ready refused-built unchanged-built
 ..333333UUUU3333 ready ready refused-built unchanged-edited
@@ -159,7 +161,7 @@ UUUU3333..333333 ready ready refused-built unchanged-built
 ..33333322222222 ready ready refused-edited
 UUUU3333..333333 ready ready refused-edited ready
 3333333333333333 ready ready refused-edited ready-other-build
-........22222222 ready ready refused-edited building
+..33..3322222222 ready ready refused-edited building
 3.33333322222222 ready ready refused-edited watching
 UUUU3333..333333 ready ready refused-edited unchanged-built
 ..333333UUUU3333 ready ready refused-edited unchanged-edited
@@ -170,7 +172,7 @@ UUUU3333..333333 ready ready refused-edited unchanged-built
 ..333333..333333 ready ready compiling-built-1
 UUUU3333..333333 ready ready compiling-built-1 ready
 3333333333333333 ready ready compiling-built-1 ready-other-build
-................ ready ready compiling-built-1 building
+..33..33..33..33 ready ready compiling-built-1 building
 ..3333333.333333 ready ready compiling-built-1 watching
 UUUU3333..333333 ready ready compiling-built-1 unchanged-built
 ..333333UUUU3333 ready ready compiling-built-1 unchanged-edited
@@ -184,7 +186,7 @@ RRRR3333..333333 ready ready compiling-built-1 reloaded-1
 ..333333..333333 ready ready compiling-edited-1
 UUUU3333..333333 ready ready compiling-edited-1 ready
 3333333333333333 ready ready compiling-edited-1 ready-other-build
-................ ready ready compiling-edited-1 building
+..33..33..33..33 ready ready compiling-edited-1 building
 3.333333..333333 ready ready compiling-edited-1 watching
 UUUU3333..333333 ready ready compiling-edited-1 unchanged-built
 ..333333UUUU3333 ready ready compiling-edited-1 unchanged-edited
@@ -199,7 +201,7 @@ UUUU3333..333333 ready ready compiling-edited-1 unchanged-built
 UUUU3333..333333 ready ready-other-build ready
 UUUU3333..333333 ready ready-other-build ready ready
 3333333333333333 ready ready-other-build ready ready-other-build
-................ ready ready-other-build ready building
+..UU..33..33..33 ready ready-other-build ready building
 UUUU33333.333333 ready ready-other-build ready watching
 UUUU3333..333333 ready ready-other-build ready unchanged-built
 ..333333UUUU3333 ready ready-other-build ready unchanged-edited
@@ -210,7 +212,7 @@ UUUU3333..333333 ready ready-other-build ready unchanged-built
 3333333333333333 ready ready-other-build ready-other-build
 UUUU3333..333333 ready ready-other-build ready-other-build ready
 3333333333333333 ready ready-other-build ready-other-build ready-other-build
-................ ready ready-other-build ready-other-build building
+..33..33..33..33 ready ready-other-build ready-other-build building
 3333333333333333 ready ready-other-build ready-other-build watching
 3333333333333333 ready ready-other-build ready-other-build unchanged-built
 3333333333333333 ready ready-other-build ready-other-build unchanged-edited
@@ -218,21 +220,22 @@ UUUU3333..333333 ready ready-other-build ready-other-build ready
 3333333333333333 ready ready-other-build ready-other-build refused-edited
 3333333333333333 ready ready-other-build ready-other-build compiling-built-1
 3333333333333333 ready ready-other-build ready-other-build compiling-edited-1
-................ ready ready-other-build building
+..33..33..33..33 ready ready-other-build building
 UUUU3333..333333 ready ready-other-build building ready
 3333333333333333 ready ready-other-build building ready-other-build
-................ ready ready-other-build building building
-................ ready ready-other-build building watching
-UUUU............ ready ready-other-build building unchanged-built
-........UUUU.... ready ready-other-build building unchanged-edited
-22222222........ ready ready-other-build building refused-built
-........22222222 ready ready-other-build building refused-edited
-................ ready ready-other-build building compiling-built-1
-................ ready ready-other-build building compiling-edited-1
+..33..33..33..33 ready ready-other-build building building
+3333333333333333 ready ready-other-build building rebuild-failed
+..33..33..33..33 ready ready-other-build building watching
+UU33..33..33..33 ready ready-other-build building unchanged-built
+..33..33UU33..33 ready ready-other-build building unchanged-edited
+22332233..33..33 ready ready-other-build building refused-built
+..33..3322332233 ready ready-other-build building refused-edited
+..33..33..33..33 ready ready-other-build building compiling-built-1
+..33..33..33..33 ready ready-other-build building compiling-edited-1
 3333333333333333 ready ready-other-build watching
 UUUU3333..333333 ready ready-other-build watching ready
 3333333333333333 ready ready-other-build watching ready-other-build
-................ ready ready-other-build watching building
+..33..33..33..33 ready ready-other-build watching building
 3333333333333333 ready ready-other-build watching watching
 3333333333333333 ready ready-other-build watching unchanged-built
 3333333333333333 ready ready-other-build watching unchanged-edited
@@ -243,7 +246,7 @@ UUUU3333..333333 ready ready-other-build watching ready
 3333333333333333 ready ready-other-build unchanged-built
 UUUU3333..333333 ready ready-other-build unchanged-built ready
 3333333333333333 ready ready-other-build unchanged-built ready-other-build
-UUUU............ ready ready-other-build unchanged-built building
+UU33..33..33..33 ready ready-other-build unchanged-built building
 3333333333333333 ready ready-other-build unchanged-built watching
 3333333333333333 ready ready-other-build unchanged-built unchanged-built
 3333333333333333 ready ready-other-build unchanged-built unchanged-edited
@@ -254,7 +257,7 @@ UUUU............ ready ready-other-build unchanged-built building
 3333333333333333 ready ready-other-build unchanged-edited
 UUUU3333..333333 ready ready-other-build unchanged-edited ready
 3333333333333333 ready ready-other-build unchanged-edited ready-other-build
-........UUUU.... ready ready-other-build unchanged-edited building
+..33..33UU33..33 ready ready-other-build unchanged-edited building
 3333333333333333 ready ready-other-build unchanged-edited watching
 3333333333333333 ready ready-other-build unchanged-edited unchanged-built
 3333333333333333 ready ready-other-build unchanged-edited unchanged-edited
@@ -265,7 +268,7 @@ UUUU3333..333333 ready ready-other-build unchanged-edited ready
 3333333333333333 ready ready-other-build refused-built
 UUUU3333..333333 ready ready-other-build refused-built ready
 3333333333333333 ready ready-other-build refused-built ready-other-build
-22222222........ ready ready-other-build refused-built building
+22332233..33..33 ready ready-other-build refused-built building
 3333333333333333 ready ready-other-build refused-built watching
 3333333333333333 ready ready-other-build refused-built unchanged-built
 3333333333333333 ready ready-other-build refused-built unchanged-edited
@@ -276,7 +279,7 @@ UUUU3333..333333 ready ready-other-build refused-built ready
 3333333333333333 ready ready-other-build refused-edited
 UUUU3333..333333 ready ready-other-build refused-edited ready
 3333333333333333 ready ready-other-build refused-edited ready-other-build
-........22222222 ready ready-other-build refused-edited building
+..33..3322332233 ready ready-other-build refused-edited building
 3333333333333333 ready ready-other-build refused-edited watching
 3333333333333333 ready ready-other-build refused-edited unchanged-built
 3333333333333333 ready ready-other-build refused-edited unchanged-edited
@@ -287,7 +290,7 @@ UUUU3333..333333 ready ready-other-build refused-edited ready
 3333333333333333 ready ready-other-build compiling-built-1
 UUUU3333..333333 ready ready-other-build compiling-built-1 ready
 3333333333333333 ready ready-other-build compiling-built-1 ready-other-build
-................ ready ready-other-build compiling-built-1 building
+..33..33..33..33 ready ready-other-build compiling-built-1 building
 3333333333333333 ready ready-other-build compiling-built-1 watching
 3333333333333333 ready ready-other-build compiling-built-1 unchanged-built
 3333333333333333 ready ready-other-build compiling-built-1 unchanged-edited
@@ -301,7 +304,7 @@ UUUU3333..333333 ready ready-other-build compiling-built-1 ready
 3333333333333333 ready ready-other-build compiling-edited-1
 UUUU3333..333333 ready ready-other-build compiling-edited-1 ready
 3333333333333333 ready ready-other-build compiling-edited-1 ready-other-build
-................ ready ready-other-build compiling-edited-1 building
+..33..33..33..33 ready ready-other-build compiling-edited-1 building
 3333333333333333 ready ready-other-build compiling-edited-1 watching
 3333333333333333 ready ready-other-build compiling-edited-1 unchanged-built
 3333333333333333 ready ready-other-build compiling-edited-1 unchanged-edited
@@ -312,11 +315,11 @@ UUUU3333..333333 ready ready-other-build compiling-edited-1 ready
 3333333333333333 ready ready-other-build compiling-edited-1 reloaded-1
 3333333333333333 ready ready-other-build compiling-edited-1 failed-1
 3333333333333333 ready ready-other-build compiling-edited-1 load-failed-1
-................ ready building
+..UU..33..33..33 ready building
 UUUU3333..333333 ready building ready
 UUUU3333..333333 ready building ready ready
 3333333333333333 ready building ready ready-other-build
-................ ready building ready building
+..UU..33..33..33 ready building ready building
 UUUU33333.333333 ready building ready watching
 UUUU3333..333333 ready building ready unchanged-built
 ..333333UUUU3333 ready building ready unchanged-edited
@@ -327,7 +330,7 @@ UUUU3333..333333 ready building ready unchanged-built
 3333333333333333 ready building ready-other-build
 UUUU3333..333333 ready building ready-other-build ready
 3333333333333333 ready building ready-other-build ready-other-build
-................ ready building ready-other-build building
+..33..33..33..33 ready building ready-other-build building
 3333333333333333 ready building ready-other-build watching
 3333333333333333 ready building ready-other-build unchanged-built
 3333333333333333 ready building ready-other-build unchanged-edited
@@ -335,105 +338,124 @@ UUUU3333..333333 ready building ready-other-build ready
 3333333333333333 ready building ready-other-build refused-edited
 3333333333333333 ready building ready-other-build compiling-built-1
 3333333333333333 ready building ready-other-build compiling-edited-1
-................ ready building building
+..UU..33..33..33 ready building building
 UUUU3333..333333 ready building building ready
 3333333333333333 ready building building ready-other-build
-................ ready building building building
-................ ready building building watching
-UUUU............ ready building building unchanged-built
-........UUUU.... ready building building unchanged-edited
-22222222........ ready building building refused-built
-........22222222 ready building building refused-edited
-................ ready building building compiling-built-1
-................ ready building building compiling-edited-1
-................ ready building watching
+..UU..33..33..33 ready building building building
+UUUU3333..333333 ready building building rebuild-failed
+..UU..33..33..33 ready building building watching
+UUUU..33..33..33 ready building building unchanged-built
+..33..33UUUU..33 ready building building unchanged-edited
+22222222..33..33 ready building building refused-built
+..33..3322222222 ready building building refused-edited
+..33..33..33..33 ready building building compiling-built-1
+..33..33..33..33 ready building building compiling-edited-1
+UUUU3333..333333 ready building rebuild-failed
+UUUU3333..333333 ready building rebuild-failed ready
+3333333333333333 ready building rebuild-failed ready-other-build
+..UU..33..33..33 ready building rebuild-failed building
+UUUU33333.333333 ready building rebuild-failed watching
+UUUU3333..333333 ready building rebuild-failed unchanged-built
+..333333UUUU3333 ready building rebuild-failed unchanged-edited
+22222222..333333 ready building rebuild-failed refused-built
+..33333322222222 ready building rebuild-failed refused-edited
+..333333..333333 ready building rebuild-failed compiling-built-1
+..333333..333333 ready building rebuild-failed compiling-edited-1
+..UU..33..33..33 ready building watching
 UUUU3333..333333 ready building watching ready
 3333333333333333 ready building watching ready-other-build
-................ ready building watching building
-................ ready building watching watching
-UUUU............ ready building watching unchanged-built
-........UUUU.... ready building watching unchanged-edited
-22222222........ ready building watching refused-built
-........22222222 ready building watching refused-edited
-................ ready building watching compiling-built-1
-................ ready building watching compiling-edited-1
-UUUU............ ready building unchanged-built
+..UU..33..33..33 ready building watching building
+UUUU33333.333333 ready building watching rebuild-failed
+..UU..33..33..33 ready building watching watching
+UUUU..33..33..33 ready building watching unchanged-built
+..33..33UUUU..33 ready building watching unchanged-edited
+22222222..33..33 ready building watching refused-built
+..33..3322222222 ready building watching refused-edited
+..33..33..33..33 ready building watching compiling-built-1
+..33..33..33..33 ready building watching compiling-edited-1
+UUUU..33..33..33 ready building unchanged-built
 UUUU3333..333333 ready building unchanged-built ready
 3333333333333333 ready building unchanged-built ready-other-build
-UUUU............ ready building unchanged-built building
-UUUU............ ready building unchanged-built watching
-UUUU............ ready building unchanged-built unchanged-built
-........UUUU.... ready building unchanged-built unchanged-edited
-22222222........ ready building unchanged-built refused-built
-........22222222 ready building unchanged-built refused-edited
-................ ready building unchanged-built compiling-built-1
-................ ready building unchanged-built compiling-edited-1
-........UUUU.... ready building unchanged-edited
+UUUU..33..33..33 ready building unchanged-built building
+UUUU3333..333333 ready building unchanged-built rebuild-failed
+UUUU..33..33..33 ready building unchanged-built watching
+UUUU..33..33..33 ready building unchanged-built unchanged-built
+..33..33UUUU..33 ready building unchanged-built unchanged-edited
+22222222..33..33 ready building unchanged-built refused-built
+..33..3322222222 ready building unchanged-built refused-edited
+..33..33..33..33 ready building unchanged-built compiling-built-1
+..33..33..33..33 ready building unchanged-built compiling-edited-1
+..33..33UUUU..33 ready building unchanged-edited
 UUUU3333..333333 ready building unchanged-edited ready
 3333333333333333 ready building unchanged-edited ready-other-build
-........UUUU.... ready building unchanged-edited building
-........UUUU.... ready building unchanged-edited watching
-UUUU............ ready building unchanged-edited unchanged-built
-........UUUU.... ready building unchanged-edited unchanged-edited
-22222222........ ready building unchanged-edited refused-built
-........22222222 ready building unchanged-edited refused-edited
-................ ready building unchanged-edited compiling-built-1
-................ ready building unchanged-edited compiling-edited-1
-22222222........ ready building refused-built
+..33..33UUUU..33 ready building unchanged-edited building
+..333333UUUU3333 ready building unchanged-edited rebuild-failed
+..33..33UUUU..33 ready building unchanged-edited watching
+UUUU..33..33..33 ready building unchanged-edited unchanged-built
+..33..33UUUU..33 ready building unchanged-edited unchanged-edited
+22222222..33..33 ready building unchanged-edited refused-built
+..33..3322222222 ready building unchanged-edited refused-edited
+..33..33..33..33 ready building unchanged-edited compiling-built-1
+..33..33..33..33 ready building unchanged-edited compiling-edited-1
+22222222..33..33 ready building refused-built
 UUUU3333..333333 ready building refused-built ready
 3333333333333333 ready building refused-built ready-other-build
-22222222........ ready building refused-built building
-22222222........ ready building refused-built watching
-UUUU............ ready building refused-built unchanged-built
-........UUUU.... ready building refused-built unchanged-edited
-22222222........ ready building refused-built refused-built
-........22222222 ready building refused-built refused-edited
-................ ready building refused-built compiling-built-1
-................ ready building refused-built compiling-edited-1
-........22222222 ready building refused-edited
+22222222..33..33 ready building refused-built building
+22222222..333333 ready building refused-built rebuild-failed
+22222222..33..33 ready building refused-built watching
+UUUU..33..33..33 ready building refused-built unchanged-built
+..33..33UUUU..33 ready building refused-built unchanged-edited
+22222222..33..33 ready building refused-built refused-built
+..33..3322222222 ready building refused-built refused-edited
+..33..33..33..33 ready building refused-built compiling-built-1
+..33..33..33..33 ready building refused-built compiling-edited-1
+..33..3322222222 ready building refused-edited
 UUUU3333..333333 ready building refused-edited ready
 3333333333333333 ready building refused-edited ready-other-build
-........22222222 ready building refused-edited building
-........22222222 ready building refused-edited watching
-UUUU............ ready building refused-edited unchanged-built
-........UUUU.... ready building refused-edited unchanged-edited
-22222222........ ready building refused-edited refused-built
-........22222222 ready building refused-edited refused-edited
-................ ready building refused-edited compiling-built-1
-................ ready building refused-edited compiling-edited-1
-................ ready building compiling-built-1
+..33..3322222222 ready building refused-edited building
+..33333322222222 ready building refused-edited rebuild-failed
+..33..3322222222 ready building refused-edited watching
+UUUU..33..33..33 ready building refused-edited unchanged-built
+..33..33UUUU..33 ready building refused-edited unchanged-edited
+22222222..33..33 ready building refused-edited refused-built
+..33..3322222222 ready building refused-edited refused-edited
+..33..33..33..33 ready building refused-edited compiling-built-1
+..33..33..33..33 ready building refused-edited compiling-edited-1
+..33..33..33..33 ready building compiling-built-1
 UUUU3333..333333 ready building compiling-built-1 ready
 3333333333333333 ready building compiling-built-1 ready-other-build
-................ ready building compiling-built-1 building
-................ ready building compiling-built-1 watching
-UUUU............ ready building compiling-built-1 unchanged-built
-........UUUU.... ready building compiling-built-1 unchanged-edited
-22222222........ ready building compiling-built-1 refused-built
-........22222222 ready building compiling-built-1 refused-edited
-................ ready building compiling-built-1 compiling-built-2
-................ ready building compiling-built-1 compiling-edited-2
-RRRR............ ready building compiling-built-1 reloaded-1
-11111111........ ready building compiling-built-1 failed-1
-22222222........ ready building compiling-built-1 load-failed-1
-................ ready building compiling-edited-1
+..33..33..33..33 ready building compiling-built-1 building
+..333333..333333 ready building compiling-built-1 rebuild-failed
+..33..33..33..33 ready building compiling-built-1 watching
+UUUU..33..33..33 ready building compiling-built-1 unchanged-built
+..33..33UUUU..33 ready building compiling-built-1 unchanged-edited
+22222222..33..33 ready building compiling-built-1 refused-built
+..33..3322222222 ready building compiling-built-1 refused-edited
+..33..33..33..33 ready building compiling-built-1 compiling-built-2
+..33..33..33..33 ready building compiling-built-1 compiling-edited-2
+RRRR..33..33..33 ready building compiling-built-1 reloaded-1
+11111111..33..33 ready building compiling-built-1 failed-1
+22222222..33..33 ready building compiling-built-1 load-failed-1
+..33..33..33..33 ready building compiling-edited-1
 UUUU3333..333333 ready building compiling-edited-1 ready
 3333333333333333 ready building compiling-edited-1 ready-other-build
-................ ready building compiling-edited-1 building
-................ ready building compiling-edited-1 watching
-UUUU............ ready building compiling-edited-1 unchanged-built
-........UUUU.... ready building compiling-edited-1 unchanged-edited
-22222222........ ready building compiling-edited-1 refused-built
-........22222222 ready building compiling-edited-1 refused-edited
-................ ready building compiling-edited-1 compiling-built-2
-................ ready building compiling-edited-1 compiling-edited-2
-........RRRR.... ready building compiling-edited-1 reloaded-1
-........11111111 ready building compiling-edited-1 failed-1
-........22222222 ready building compiling-edited-1 load-failed-1
+..33..33..33..33 ready building compiling-edited-1 building
+..333333..333333 ready building compiling-edited-1 rebuild-failed
+..33..33..33..33 ready building compiling-edited-1 watching
+UUUU..33..33..33 ready building compiling-edited-1 unchanged-built
+..33..33UUUU..33 ready building compiling-edited-1 unchanged-edited
+22222222..33..33 ready building compiling-edited-1 refused-built
+..33..3322222222 ready building compiling-edited-1 refused-edited
+..33..33..33..33 ready building compiling-edited-1 compiling-built-2
+..33..33..33..33 ready building compiling-edited-1 compiling-edited-2
+..33..33RRRR..33 ready building compiling-edited-1 reloaded-1
+..33..3311111111 ready building compiling-edited-1 failed-1
+..33..3322222222 ready building compiling-edited-1 load-failed-1
 UUUU33333.333333 ready watching
 UUUU3333..333333 ready watching ready
 UUUU3333..333333 ready watching ready ready
 3333333333333333 ready watching ready ready-other-build
-................ ready watching ready building
+..UU..33..33..33 ready watching ready building
 UUUU33333.333333 ready watching ready watching
 UUUU3333..333333 ready watching ready unchanged-built
 ..333333UUUU3333 ready watching ready unchanged-edited
@@ -444,7 +466,7 @@ UUUU3333..333333 ready watching ready unchanged-built
 3333333333333333 ready watching ready-other-build
 UUUU3333..333333 ready watching ready-other-build ready
 3333333333333333 ready watching ready-other-build ready-other-build
-................ ready watching ready-other-build building
+..33..33..33..33 ready watching ready-other-build building
 3333333333333333 ready watching ready-other-build watching
 3333333333333333 ready watching ready-other-build unchanged-built
 3333333333333333 ready watching ready-other-build unchanged-edited
@@ -452,21 +474,22 @@ UUUU3333..333333 ready watching ready-other-build ready
 3333333333333333 ready watching ready-other-build refused-edited
 3333333333333333 ready watching ready-other-build compiling-built-1
 3333333333333333 ready watching ready-other-build compiling-edited-1
-................ ready watching building
+..UU..33..33..33 ready watching building
 UUUU3333..333333 ready watching building ready
 3333333333333333 ready watching building ready-other-build
-................ ready watching building building
-................ ready watching building watching
-UUUU............ ready watching building unchanged-built
-........UUUU.... ready watching building unchanged-edited
-22222222........ ready watching building refused-built
-........22222222 ready watching building refused-edited
-................ ready watching building compiling-built-1
-................ ready watching building compiling-edited-1
+..UU..33..33..33 ready watching building building
+UUUU33333.333333 ready watching building rebuild-failed
+..UU..33..33..33 ready watching building watching
+UUUU..33..33..33 ready watching building unchanged-built
+..33..33UUUU..33 ready watching building unchanged-edited
+22222222..33..33 ready watching building refused-built
+..33..3322222222 ready watching building refused-edited
+..33..33..33..33 ready watching building compiling-built-1
+..33..33..33..33 ready watching building compiling-edited-1
 UUUU33333.333333 ready watching watching
 UUUU3333..333333 ready watching watching ready
 3333333333333333 ready watching watching ready-other-build
-................ ready watching watching building
+..UU..33..33..33 ready watching watching building
 UUUU33333.333333 ready watching watching watching
 UUUU33333.333333 ready watching watching unchanged-built
 3.333333UUUU3333 ready watching watching unchanged-edited
@@ -477,7 +500,7 @@ UUUU33333.333333 ready watching watching unchanged-built
 UUUU33333.333333 ready watching unchanged-built
 UUUU3333..333333 ready watching unchanged-built ready
 3333333333333333 ready watching unchanged-built ready-other-build
-UUUU............ ready watching unchanged-built building
+UUUU..33..33..33 ready watching unchanged-built building
 UUUU33333.333333 ready watching unchanged-built watching
 UUUU33333.333333 ready watching unchanged-built unchanged-built
 ..333333UUUU3333 ready watching unchanged-built unchanged-edited
@@ -488,7 +511,7 @@ UUUU33333.333333 ready watching unchanged-built unchanged-built
 3.333333UUUU3333 ready watching unchanged-edited
 UUUU3333..333333 ready watching unchanged-edited ready
 3333333333333333 ready watching unchanged-edited ready-other-build
-........UUUU.... ready watching unchanged-edited building
+..33..33UUUU..33 ready watching unchanged-edited building
 3.333333UUUU3333 ready watching unchanged-edited watching
 UUUU3333..333333 ready watching unchanged-edited unchanged-built
 3.333333UUUU3333 ready watching unchanged-edited unchanged-edited
@@ -499,7 +522,7 @@ UUUU3333..333333 ready watching unchanged-edited unchanged-built
 222222223.333333 ready watching refused-built
 UUUU3333..333333 ready watching refused-built ready
 3333333333333333 ready watching refused-built ready-other-build
-22222222........ ready watching refused-built building
+22222222..33..33 ready watching refused-built building
 222222223.333333 ready watching refused-built watching
 UUUU33333.333333 ready watching refused-built unchanged-built
 ..333333UUUU3333 ready watching refused-built unchanged-edited
@@ -510,7 +533,7 @@ UUUU33333.333333 ready watching refused-built unchanged-built
 3.33333322222222 ready watching refused-edited
 UUUU3333..333333 ready watching refused-edited ready
 3333333333333333 ready watching refused-edited ready-other-build
-........22222222 ready watching refused-edited building
+..33..3322222222 ready watching refused-edited building
 3.33333322222222 ready watching refused-edited watching
 UUUU3333..333333 ready watching refused-edited unchanged-built
 3.333333UUUU3333 ready watching refused-edited unchanged-edited
@@ -521,7 +544,7 @@ UUUU3333..333333 ready watching refused-edited unchanged-built
 ..3333333.333333 ready watching compiling-built-1
 UUUU3333..333333 ready watching compiling-built-1 ready
 3333333333333333 ready watching compiling-built-1 ready-other-build
-................ ready watching compiling-built-1 building
+..33..33..33..33 ready watching compiling-built-1 building
 ..3333333.333333 ready watching compiling-built-1 watching
 UUUU33333.333333 ready watching compiling-built-1 unchanged-built
 ..333333UUUU3333 ready watching compiling-built-1 unchanged-edited
@@ -535,7 +558,7 @@ RRRR33333.333333 ready watching compiling-built-1 reloaded-1
 3.333333..333333 ready watching compiling-edited-1
 UUUU3333..333333 ready watching compiling-edited-1 ready
 3333333333333333 ready watching compiling-edited-1 ready-other-build
-................ ready watching compiling-edited-1 building
+..33..33..33..33 ready watching compiling-edited-1 building
 3.333333..333333 ready watching compiling-edited-1 watching
 UUUU3333..333333 ready watching compiling-edited-1 unchanged-built
 3.333333UUUU3333 ready watching compiling-edited-1 unchanged-edited
@@ -550,7 +573,7 @@ UUUU3333..333333 ready unchanged-built
 UUUU3333..333333 ready unchanged-built ready
 UUUU3333..333333 ready unchanged-built ready ready
 3333333333333333 ready unchanged-built ready ready-other-build
-................ ready unchanged-built ready building
+..UU..33..33..33 ready unchanged-built ready building
 UUUU33333.333333 ready unchanged-built ready watching
 UUUU3333..333333 ready unchanged-built ready unchanged-built
 ..333333UUUU3333 ready unchanged-built ready unchanged-edited
@@ -561,7 +584,7 @@ UUUU3333..333333 ready unchanged-built ready unchanged-built
 3333333333333333 ready unchanged-built ready-other-build
 UUUU3333..333333 ready unchanged-built ready-other-build ready
 3333333333333333 ready unchanged-built ready-other-build ready-other-build
-................ ready unchanged-built ready-other-build building
+..33..33..33..33 ready unchanged-built ready-other-build building
 3333333333333333 ready unchanged-built ready-other-build watching
 3333333333333333 ready unchanged-built ready-other-build unchanged-built
 3333333333333333 ready unchanged-built ready-other-build unchanged-edited
@@ -569,21 +592,22 @@ UUUU3333..333333 ready unchanged-built ready-other-build ready
 3333333333333333 ready unchanged-built ready-other-build refused-edited
 3333333333333333 ready unchanged-built ready-other-build compiling-built-1
 3333333333333333 ready unchanged-built ready-other-build compiling-edited-1
-UUUU............ ready unchanged-built building
+UUUU..33..33..33 ready unchanged-built building
 UUUU3333..333333 ready unchanged-built building ready
 3333333333333333 ready unchanged-built building ready-other-build
-UUUU............ ready unchanged-built building building
-UUUU............ ready unchanged-built building watching
-UUUU............ ready unchanged-built building unchanged-built
-........UUUU.... ready unchanged-built building unchanged-edited
-22222222........ ready unchanged-built building refused-built
-........22222222 ready unchanged-built building refused-edited
-................ ready unchanged-built building compiling-built-1
-................ ready unchanged-built building compiling-edited-1
+UUUU..33..33..33 ready unchanged-built building building
+UUUU3333..333333 ready unchanged-built building rebuild-failed
+UUUU..33..33..33 ready unchanged-built building watching
+UUUU..33..33..33 ready unchanged-built building unchanged-built
+..33..33UUUU..33 ready unchanged-built building unchanged-edited
+22222222..33..33 ready unchanged-built building refused-built
+..33..3322222222 ready unchanged-built building refused-edited
+..33..33..33..33 ready unchanged-built building compiling-built-1
+..33..33..33..33 ready unchanged-built building compiling-edited-1
 UUUU33333.333333 ready unchanged-built watching
 UUUU3333..333333 ready unchanged-built watching ready
 3333333333333333 ready unchanged-built watching ready-other-build
-UUUU............ ready unchanged-built watching building
+UUUU..33..33..33 ready unchanged-built watching building
 UUUU33333.333333 ready unchanged-built watching watching
 UUUU33333.333333 ready unchanged-built watching unchanged-built
 ..333333UUUU3333 ready unchanged-built watching unchanged-edited
@@ -594,7 +618,7 @@ UUUU33333.333333 ready unchanged-built watching unchanged-built
 UUUU3333..333333 ready unchanged-built unchanged-built
 UUUU3333..333333 ready unchanged-built unchanged-built ready
 3333333333333333 ready unchanged-built unchanged-built ready-other-build
-UUUU............ ready unchanged-built unchanged-built building
+UUUU..33..33..33 ready unchanged-built unchanged-built building
 UUUU33333.333333 ready unchanged-built unchanged-built watching
 UUUU3333..333333 ready unchanged-built unchanged-built unchanged-built
 ..333333UUUU3333 ready unchanged-built unchanged-built unchanged-edited
@@ -605,7 +629,7 @@ UUUU3333..333333 ready unchanged-built unchanged-built unchanged-built
 ..333333UUUU3333 ready unchanged-built unchanged-edited
 UUUU3333..333333 ready unchanged-built unchanged-edited ready
 3333333333333333 ready unchanged-built unchanged-edited ready-other-build
-........UUUU.... ready unchanged-built unchanged-edited building
+..33..33UUUU..33 ready unchanged-built unchanged-edited building
 ..333333UUUU3333 ready unchanged-built unchanged-edited watching
 UUUU3333..333333 ready unchanged-built unchanged-edited unchanged-built
 ..333333UUUU3333 ready unchanged-built unchanged-edited unchanged-edited
@@ -616,7 +640,7 @@ UUUU3333..333333 ready unchanged-built unchanged-edited unchanged-built
 22222222..333333 ready unchanged-built refused-built
 UUUU3333..333333 ready unchanged-built refused-built ready
 3333333333333333 ready unchanged-built refused-built ready-other-build
-22222222........ ready unchanged-built refused-built building
+22222222..33..33 ready unchanged-built refused-built building
 222222223.333333 ready unchanged-built refused-built watching
 UUUU3333..333333 ready unchanged-built refused-built unchanged-built
 ..333333UUUU3333 ready unchanged-built refused-built unchanged-edited
@@ -627,7 +651,7 @@ UUUU3333..333333 ready unchanged-built refused-built unchanged-built
 ..33333322222222 ready unchanged-built refused-edited
 UUUU3333..333333 ready unchanged-built refused-edited ready
 3333333333333333 ready unchanged-built refused-edited ready-other-build
-........22222222 ready unchanged-built refused-edited building
+..33..3322222222 ready unchanged-built refused-edited building
 ..33333322222222 ready unchanged-built refused-edited watching
 UUUU3333..333333 ready unchanged-built refused-edited unchanged-built
 ..333333UUUU3333 ready unchanged-built refused-edited unchanged-edited
@@ -638,7 +662,7 @@ UUUU3333..333333 ready unchanged-built refused-edited unchanged-built
 ..333333..333333 ready unchanged-built compiling-built-1
 UUUU3333..333333 ready unchanged-built compiling-built-1 ready
 3333333333333333 ready unchanged-built compiling-built-1 ready-other-build
-................ ready unchanged-built compiling-built-1 building
+..33..33..33..33 ready unchanged-built compiling-built-1 building
 ..3333333.333333 ready unchanged-built compiling-built-1 watching
 UUUU3333..333333 ready unchanged-built compiling-built-1 unchanged-built
 ..333333UUUU3333 ready unchanged-built compiling-built-1 unchanged-edited
@@ -652,7 +676,7 @@ RRRR3333..333333 ready unchanged-built compiling-built-1 reloaded-1
 ..333333..333333 ready unchanged-built compiling-edited-1
 UUUU3333..333333 ready unchanged-built compiling-edited-1 ready
 3333333333333333 ready unchanged-built compiling-edited-1 ready-other-build
-................ ready unchanged-built compiling-edited-1 building
+..33..33..33..33 ready unchanged-built compiling-edited-1 building
 ..333333..333333 ready unchanged-built compiling-edited-1 watching
 UUUU3333..333333 ready unchanged-built compiling-edited-1 unchanged-built
 ..333333UUUU3333 ready unchanged-built compiling-edited-1 unchanged-edited
@@ -667,7 +691,7 @@ UUUU3333..333333 ready unchanged-built compiling-edited-1 unchanged-built
 UUUU3333..333333 ready unchanged-edited ready
 UUUU3333..333333 ready unchanged-edited ready ready
 3333333333333333 ready unchanged-edited ready ready-other-build
-................ ready unchanged-edited ready building
+..UU..33..33..33 ready unchanged-edited ready building
 UUUU33333.333333 ready unchanged-edited ready watching
 UUUU3333..333333 ready unchanged-edited ready unchanged-built
 ..333333UUUU3333 ready unchanged-edited ready unchanged-edited
@@ -678,7 +702,7 @@ UUUU3333..333333 ready unchanged-edited ready unchanged-built
 3333333333333333 ready unchanged-edited ready-other-build
 UUUU3333..333333 ready unchanged-edited ready-other-build ready
 3333333333333333 ready unchanged-edited ready-other-build ready-other-build
-................ ready unchanged-edited ready-other-build building
+..33..33..33..33 ready unchanged-edited ready-other-build building
 3333333333333333 ready unchanged-edited ready-other-build watching
 3333333333333333 ready unchanged-edited ready-other-build unchanged-built
 3333333333333333 ready unchanged-edited ready-other-build unchanged-edited
@@ -686,21 +710,22 @@ UUUU3333..333333 ready unchanged-edited ready-other-build ready
 3333333333333333 ready unchanged-edited ready-other-build refused-edited
 3333333333333333 ready unchanged-edited ready-other-build compiling-built-1
 3333333333333333 ready unchanged-edited ready-other-build compiling-edited-1
-........UUUU.... ready unchanged-edited building
+..33..33UUUU..33 ready unchanged-edited building
 UUUU3333..333333 ready unchanged-edited building ready
 3333333333333333 ready unchanged-edited building ready-other-build
-........UUUU.... ready unchanged-edited building building
-........UUUU.... ready unchanged-edited building watching
-UUUU............ ready unchanged-edited building unchanged-built
-........UUUU.... ready unchanged-edited building unchanged-edited
-22222222........ ready unchanged-edited building refused-built
-........22222222 ready unchanged-edited building refused-edited
-................ ready unchanged-edited building compiling-built-1
-................ ready unchanged-edited building compiling-edited-1
+..33..33UUUU..33 ready unchanged-edited building building
+..333333UUUU3333 ready unchanged-edited building rebuild-failed
+..33..33UUUU..33 ready unchanged-edited building watching
+UUUU..33..33..33 ready unchanged-edited building unchanged-built
+..33..33UUUU..33 ready unchanged-edited building unchanged-edited
+22222222..33..33 ready unchanged-edited building refused-built
+..33..3322222222 ready unchanged-edited building refused-edited
+..33..33..33..33 ready unchanged-edited building compiling-built-1
+..33..33..33..33 ready unchanged-edited building compiling-edited-1
 3.333333UUUU3333 ready unchanged-edited watching
 UUUU3333..333333 ready unchanged-edited watching ready
 3333333333333333 ready unchanged-edited watching ready-other-build
-........UUUU.... ready unchanged-edited watching building
+..33..33UUUU..33 ready unchanged-edited watching building
 3.333333UUUU3333 ready unchanged-edited watching watching
 UUUU3333..333333 ready unchanged-edited watching unchanged-built
 3.333333UUUU3333 ready unchanged-edited watching unchanged-edited
@@ -711,7 +736,7 @@ UUUU3333..333333 ready unchanged-edited watching unchanged-built
 UUUU3333..333333 ready unchanged-edited unchanged-built
 UUUU3333..333333 ready unchanged-edited unchanged-built ready
 3333333333333333 ready unchanged-edited unchanged-built ready-other-build
-UUUU............ ready unchanged-edited unchanged-built building
+UUUU..33..33..33 ready unchanged-edited unchanged-built building
 UUUU3333..333333 ready unchanged-edited unchanged-built watching
 UUUU3333..333333 ready unchanged-edited unchanged-built unchanged-built
 ..333333UUUU3333 ready unchanged-edited unchanged-built unchanged-edited
@@ -722,7 +747,7 @@ UUUU3333..333333 ready unchanged-edited unchanged-built unchanged-built
 ..333333UUUU3333 ready unchanged-edited unchanged-edited
 UUUU3333..333333 ready unchanged-edited unchanged-edited ready
 3333333333333333 ready unchanged-edited unchanged-edited ready-other-build
-........UUUU.... ready unchanged-edited unchanged-edited building
+..33..33UUUU..33 ready unchanged-edited unchanged-edited building
 3.333333UUUU3333 ready unchanged-edited unchanged-edited watching
 UUUU3333..333333 ready unchanged-edited unchanged-edited unchanged-built
 ..333333UUUU3333 ready unchanged-edited unchanged-edited unchanged-edited
@@ -733,7 +758,7 @@ UUUU3333..333333 ready unchanged-edited unchanged-edited unchanged-built
 22222222..333333 ready unchanged-edited refused-built
 UUUU3333..333333 ready unchanged-edited refused-built ready
 3333333333333333 ready unchanged-edited refused-built ready-other-build
-22222222........ ready unchanged-edited refused-built building
+22222222..33..33 ready unchanged-edited refused-built building
 22222222..333333 ready unchanged-edited refused-built watching
 UUUU3333..333333 ready unchanged-edited refused-built unchanged-built
 ..333333UUUU3333 ready unchanged-edited refused-built unchanged-edited
@@ -744,7 +769,7 @@ UUUU3333..333333 ready unchanged-edited refused-built unchanged-built
 ..33333322222222 ready unchanged-edited refused-edited
 UUUU3333..333333 ready unchanged-edited refused-edited ready
 3333333333333333 ready unchanged-edited refused-edited ready-other-build
-........22222222 ready unchanged-edited refused-edited building
+..33..3322222222 ready unchanged-edited refused-edited building
 3.33333322222222 ready unchanged-edited refused-edited watching
 UUUU3333..333333 ready unchanged-edited refused-edited unchanged-built
 ..333333UUUU3333 ready unchanged-edited refused-edited unchanged-edited
@@ -755,7 +780,7 @@ UUUU3333..333333 ready unchanged-edited refused-edited unchanged-built
 ..333333..333333 ready unchanged-edited compiling-built-1
 UUUU3333..333333 ready unchanged-edited compiling-built-1 ready
 3333333333333333 ready unchanged-edited compiling-built-1 ready-other-build
-................ ready unchanged-edited compiling-built-1 building
+..33..33..33..33 ready unchanged-edited compiling-built-1 building
 ..333333..333333 ready unchanged-edited compiling-built-1 watching
 UUUU3333..333333 ready unchanged-edited compiling-built-1 unchanged-built
 ..333333UUUU3333 ready unchanged-edited compiling-built-1 unchanged-edited
@@ -769,7 +794,7 @@ RRRR3333..333333 ready unchanged-edited compiling-built-1 reloaded-1
 ..333333..333333 ready unchanged-edited compiling-edited-1
 UUUU3333..333333 ready unchanged-edited compiling-edited-1 ready
 3333333333333333 ready unchanged-edited compiling-edited-1 ready-other-build
-................ ready unchanged-edited compiling-edited-1 building
+..33..33..33..33 ready unchanged-edited compiling-edited-1 building
 3.333333..333333 ready unchanged-edited compiling-edited-1 watching
 UUUU3333..333333 ready unchanged-edited compiling-edited-1 unchanged-built
 ..333333UUUU3333 ready unchanged-edited compiling-edited-1 unchanged-edited
@@ -784,7 +809,7 @@ UUUU3333..333333 ready unchanged-edited compiling-edited-1 unchanged-built
 UUUU3333..333333 ready refused-built ready
 UUUU3333..333333 ready refused-built ready ready
 3333333333333333 ready refused-built ready ready-other-build
-................ ready refused-built ready building
+..UU..33..33..33 ready refused-built ready building
 UUUU33333.333333 ready refused-built ready watching
 UUUU3333..333333 ready refused-built ready unchanged-built
 ..333333UUUU3333 ready refused-built ready unchanged-edited
@@ -795,7 +820,7 @@ UUUU3333..333333 ready refused-built ready unchanged-built
 3333333333333333 ready refused-built ready-other-build
 UUUU3333..333333 ready refused-built ready-other-build ready
 3333333333333333 ready refused-built ready-other-build ready-other-build
-................ ready refused-built ready-other-build building
+..33..33..33..33 ready refused-built ready-other-build building
 3333333333333333 ready refused-built ready-other-build watching
 3333333333333333 ready refused-built ready-other-build unchanged-built
 3333333333333333 ready refused-built ready-other-build unchanged-edited
@@ -803,21 +828,22 @@ UUUU3333..333333 ready refused-built ready-other-build ready
 3333333333333333 ready refused-built ready-other-build refused-edited
 3333333333333333 ready refused-built ready-other-build compiling-built-1
 3333333333333333 ready refused-built ready-other-build compiling-edited-1
-22222222........ ready refused-built building
+22222222..33..33 ready refused-built building
 UUUU3333..333333 ready refused-built building ready
 3333333333333333 ready refused-built building ready-other-build
-22222222........ ready refused-built building building
-22222222........ ready refused-built building watching
-UUUU............ ready refused-built building unchanged-built
-........UUUU.... ready refused-built building unchanged-edited
-22222222........ ready refused-built building refused-built
-........22222222 ready refused-built building refused-edited
-................ ready refused-built building compiling-built-1
-................ ready refused-built building compiling-edited-1
+22222222..33..33 ready refused-built building building
+22222222..333333 ready refused-built building rebuild-failed
+22222222..33..33 ready refused-built building watching
+UUUU..33..33..33 ready refused-built building unchanged-built
+..33..33UUUU..33 ready refused-built building unchanged-edited
+22222222..33..33 ready refused-built building refused-built
+..33..3322222222 ready refused-built building refused-edited
+..33..33..33..33 ready refused-built building compiling-built-1
+..33..33..33..33 ready refused-built building compiling-edited-1
 222222223.333333 ready refused-built watching
 UUUU3333..333333 ready refused-built watching ready
 3333333333333333 ready refused-built watching ready-other-build
-22222222........ ready refused-built watching building
+22222222..33..33 ready refused-built watching building
 222222223.333333 ready refused-built watching watching
 UUUU33333.333333 ready refused-built watching unchanged-built
 ..333333UUUU3333 ready refused-built watching unchanged-edited
@@ -828,7 +854,7 @@ UUUU33333.333333 ready refused-built watching unchanged-built
 UUUU3333..333333 ready refused-built unchanged-built
 UUUU3333..333333 ready refused-built unchanged-built ready
 3333333333333333 ready refused-built unchanged-built ready-other-build
-UUUU............ ready refused-built unchanged-built building
+UUUU..33..33..33 ready refused-built unchanged-built building
 UUUU33333.333333 ready refused-built unchanged-built watching
 UUUU3333..333333 ready refused-built unchanged-built unchanged-built
 ..333333UUUU3333 ready refused-built unchanged-built unchanged-edited
@@ -839,7 +865,7 @@ UUUU3333..333333 ready refused-built unchanged-built unchanged-built
 ..333333UUUU3333 ready refused-built unchanged-edited
 UUUU3333..333333 ready refused-built unchanged-edited ready
 3333333333333333 ready refused-built unchanged-edited ready-other-build
-........UUUU.... ready refused-built unchanged-edited building
+..33..33UUUU..33 ready refused-built unchanged-edited building
 ..333333UUUU3333 ready refused-built unchanged-edited watching
 UUUU3333..333333 ready refused-built unchanged-edited unchanged-built
 ..333333UUUU3333 ready refused-built unchanged-edited unchanged-edited
@@ -850,7 +876,7 @@ UUUU3333..333333 ready refused-built unchanged-edited unchanged-built
 22222222..333333 ready refused-built refused-built
 UUUU3333..333333 ready refused-built refused-built ready
 3333333333333333 ready refused-built refused-built ready-other-build
-22222222........ ready refused-built refused-built building
+22222222..33..33 ready refused-built refused-built building
 222222223.333333 ready refused-built refused-built watching
 UUUU3333..333333 ready refused-built refused-built unchanged-built
 ..333333UUUU3333 ready refused-built refused-built unchanged-edited
@@ -861,7 +887,7 @@ UUUU3333..333333 ready refused-built refused-built unchanged-built
 ..33333322222222 ready refused-built refused-edited
 UUUU3333..333333 ready refused-built refused-edited ready
 3333333333333333 ready refused-built refused-edited ready-other-build
-........22222222 ready refused-built refused-edited building
+..33..3322222222 ready refused-built refused-edited building
 ..33333322222222 ready refused-built refused-edited watching
 UUUU3333..333333 ready refused-built refused-edited unchanged-built
 ..333333UUUU3333 ready refused-built refused-edited unchanged-edited
@@ -872,7 +898,7 @@ UUUU3333..333333 ready refused-built refused-edited unchanged-built
 ..333333..333333 ready refused-built compiling-built-1
 UUUU3333..333333 ready refused-built compiling-built-1 ready
 3333333333333333 ready refused-built compiling-built-1 ready-other-build
-................ ready refused-built compiling-built-1 building
+..33..33..33..33 ready refused-built compiling-built-1 building
 ..3333333.333333 ready refused-built compiling-built-1 watching
 UUUU3333..333333 ready refused-built compiling-built-1 unchanged-built
 ..333333UUUU3333 ready refused-built compiling-built-1 unchanged-edited
@@ -886,7 +912,7 @@ RRRR3333..333333 ready refused-built compiling-built-1 reloaded-1
 ..333333..333333 ready refused-built compiling-edited-1
 UUUU3333..333333 ready refused-built compiling-edited-1 ready
 3333333333333333 ready refused-built compiling-edited-1 ready-other-build
-................ ready refused-built compiling-edited-1 building
+..33..33..33..33 ready refused-built compiling-edited-1 building
 ..333333..333333 ready refused-built compiling-edited-1 watching
 UUUU3333..333333 ready refused-built compiling-edited-1 unchanged-built
 ..333333UUUU3333 ready refused-built compiling-edited-1 unchanged-edited
@@ -901,7 +927,7 @@ UUUU3333..333333 ready refused-built compiling-edited-1 unchanged-built
 UUUU3333..333333 ready refused-edited ready
 UUUU3333..333333 ready refused-edited ready ready
 3333333333333333 ready refused-edited ready ready-other-build
-................ ready refused-edited ready building
+..UU..33..33..33 ready refused-edited ready building
 UUUU33333.333333 ready refused-edited ready watching
 UUUU3333..333333 ready refused-edited ready unchanged-built
 ..333333UUUU3333 ready refused-edited ready unchanged-edited
@@ -912,7 +938,7 @@ UUUU3333..333333 ready refused-edited ready unchanged-built
 3333333333333333 ready refused-edited ready-other-build
 UUUU3333..333333 ready refused-edited ready-other-build ready
 3333333333333333 ready refused-edited ready-other-build ready-other-build
-................ ready refused-edited ready-other-build building
+..33..33..33..33 ready refused-edited ready-other-build building
 3333333333333333 ready refused-edited ready-other-build watching
 3333333333333333 ready refused-edited ready-other-build unchanged-built
 3333333333333333 ready refused-edited ready-other-build unchanged-edited
@@ -920,21 +946,22 @@ UUUU3333..333333 ready refused-edited ready-other-build ready
 3333333333333333 ready refused-edited ready-other-build refused-edited
 3333333333333333 ready refused-edited ready-other-build compiling-built-1
 3333333333333333 ready refused-edited ready-other-build compiling-edited-1
-........22222222 ready refused-edited building
+..33..3322222222 ready refused-edited building
 UUUU3333..333333 ready refused-edited building ready
 3333333333333333 ready refused-edited building ready-other-build
-........22222222 ready refused-edited building building
-........22222222 ready refused-edited building watching
-UUUU............ ready refused-edited building unchanged-built
-........UUUU.... ready refused-edited building unchanged-edited
-22222222........ ready refused-edited building refused-built
-........22222222 ready refused-edited building refused-edited
-................ ready refused-edited building compiling-built-1
-................ ready refused-edited building compiling-edited-1
+..33..3322222222 ready refused-edited building building
+..33333322222222 ready refused-edited building rebuild-failed
+..33..3322222222 ready refused-edited building watching
+UUUU..33..33..33 ready refused-edited building unchanged-built
+..33..33UUUU..33 ready refused-edited building unchanged-edited
+22222222..33..33 ready refused-edited building refused-built
+..33..3322222222 ready refused-edited building refused-edited
+..33..33..33..33 ready refused-edited building compiling-built-1
+..33..33..33..33 ready refused-edited building compiling-edited-1
 3.33333322222222 ready refused-edited watching
 UUUU3333..333333 ready refused-edited watching ready
 3333333333333333 ready refused-edited watching ready-other-build
-........22222222 ready refused-edited watching building
+..33..3322222222 ready refused-edited watching building
 3.33333322222222 ready refused-edited watching watching
 UUUU3333..333333 ready refused-edited watching unchanged-built
 3.333333UUUU3333 ready refused-edited watching unchanged-edited
@@ -945,7 +972,7 @@ UUUU3333..333333 ready refused-edited watching unchanged-built
 UUUU3333..333333 ready refused-edited unchanged-built
 UUUU3333..333333 ready refused-edited unchanged-built ready
 3333333333333333 ready refused-edited unchanged-built ready-other-build
-UUUU............ ready refused-edited unchanged-built building
+UUUU..33..33..33 ready refused-edited unchanged-built building
 UUUU3333..333333 ready refused-edited unchanged-built watching
 UUUU3333..333333 ready refused-edited unchanged-built unchanged-built
 ..333333UUUU3333 ready refused-edited unchanged-built unchanged-edited
@@ -956,7 +983,7 @@ UUUU3333..333333 ready refused-edited unchanged-built unchanged-built
 ..333333UUUU3333 ready refused-edited unchanged-edited
 UUUU3333..333333 ready refused-edited unchanged-edited ready
 3333333333333333 ready refused-edited unchanged-edited ready-other-build
-........UUUU.... ready refused-edited unchanged-edited building
+..33..33UUUU..33 ready refused-edited unchanged-edited building
 3.333333UUUU3333 ready refused-edited unchanged-edited watching
 UUUU3333..333333 ready refused-edited unchanged-edited unchanged-built
 ..333333UUUU3333 ready refused-edited unchanged-edited unchanged-edited
@@ -967,7 +994,7 @@ UUUU3333..333333 ready refused-edited unchanged-edited unchanged-built
 22222222..333333 ready refused-edited refused-built
 UUUU3333..333333 ready refused-edited refused-built ready
 3333333333333333 ready refused-edited refused-built ready-other-build
-22222222........ ready refused-edited refused-built building
+22222222..33..33 ready refused-edited refused-built building
 22222222..333333 ready refused-edited refused-built watching
 UUUU3333..333333 ready refused-edited refused-built unchanged-built
 ..333333UUUU3333 ready refused-edited refused-built unchanged-edited
@@ -978,7 +1005,7 @@ UUUU3333..333333 ready refused-edited refused-built unchanged-built
 ..33333322222222 ready refused-edited refused-edited
 UUUU3333..333333 ready refused-edited refused-edited ready
 3333333333333333 ready refused-edited refused-edited ready-other-build
-........22222222 ready refused-edited refused-edited building
+..33..3322222222 ready refused-edited refused-edited building
 3.33333322222222 ready refused-edited refused-edited watching
 UUUU3333..333333 ready refused-edited refused-edited unchanged-built
 ..333333UUUU3333 ready refused-edited refused-edited unchanged-edited
@@ -989,7 +1016,7 @@ UUUU3333..333333 ready refused-edited refused-edited unchanged-built
 ..333333..333333 ready refused-edited compiling-built-1
 UUUU3333..333333 ready refused-edited compiling-built-1 ready
 3333333333333333 ready refused-edited compiling-built-1 ready-other-build
-................ ready refused-edited compiling-built-1 building
+..33..33..33..33 ready refused-edited compiling-built-1 building
 ..333333..333333 ready refused-edited compiling-built-1 watching
 UUUU3333..333333 ready refused-edited compiling-built-1 unchanged-built
 ..333333UUUU3333 ready refused-edited compiling-built-1 unchanged-edited
@@ -1003,7 +1030,7 @@ RRRR3333..333333 ready refused-edited compiling-built-1 reloaded-1
 ..333333..333333 ready refused-edited compiling-edited-1
 UUUU3333..333333 ready refused-edited compiling-edited-1 ready
 3333333333333333 ready refused-edited compiling-edited-1 ready-other-build
-................ ready refused-edited compiling-edited-1 building
+..33..33..33..33 ready refused-edited compiling-edited-1 building
 3.333333..333333 ready refused-edited compiling-edited-1 watching
 UUUU3333..333333 ready refused-edited compiling-edited-1 unchanged-built
 ..333333UUUU3333 ready refused-edited compiling-edited-1 unchanged-edited
@@ -1018,7 +1045,7 @@ UUUU3333..333333 ready refused-edited compiling-edited-1 unchanged-built
 UUUU3333..333333 ready compiling-built-1 ready
 UUUU3333..333333 ready compiling-built-1 ready ready
 3333333333333333 ready compiling-built-1 ready ready-other-build
-................ ready compiling-built-1 ready building
+..UU..33..33..33 ready compiling-built-1 ready building
 UUUU33333.333333 ready compiling-built-1 ready watching
 UUUU3333..333333 ready compiling-built-1 ready unchanged-built
 ..333333UUUU3333 ready compiling-built-1 ready unchanged-edited
@@ -1029,7 +1056,7 @@ UUUU3333..333333 ready compiling-built-1 ready unchanged-built
 3333333333333333 ready compiling-built-1 ready-other-build
 UUUU3333..333333 ready compiling-built-1 ready-other-build ready
 3333333333333333 ready compiling-built-1 ready-other-build ready-other-build
-................ ready compiling-built-1 ready-other-build building
+..33..33..33..33 ready compiling-built-1 ready-other-build building
 3333333333333333 ready compiling-built-1 ready-other-build watching
 3333333333333333 ready compiling-built-1 ready-other-build unchanged-built
 3333333333333333 ready compiling-built-1 ready-other-build unchanged-edited
@@ -1037,24 +1064,25 @@ UUUU3333..333333 ready compiling-built-1 ready-other-build ready
 3333333333333333 ready compiling-built-1 ready-other-build refused-edited
 3333333333333333 ready compiling-built-1 ready-other-build compiling-built-1
 3333333333333333 ready compiling-built-1 ready-other-build compiling-edited-1
-................ ready compiling-built-1 building
+..33..33..33..33 ready compiling-built-1 building
 UUUU3333..333333 ready compiling-built-1 building ready
 3333333333333333 ready compiling-built-1 building ready-other-build
-................ ready compiling-built-1 building building
-................ ready compiling-built-1 building watching
-UUUU............ ready compiling-built-1 building unchanged-built
-........UUUU.... ready compiling-built-1 building unchanged-edited
-22222222........ ready compiling-built-1 building refused-built
-........22222222 ready compiling-built-1 building refused-edited
-................ ready compiling-built-1 building compiling-built-2
-................ ready compiling-built-1 building compiling-edited-2
-RRRR............ ready compiling-built-1 building reloaded-1
-11111111........ ready compiling-built-1 building failed-1
-22222222........ ready compiling-built-1 building load-failed-1
+..33..33..33..33 ready compiling-built-1 building building
+..333333..333333 ready compiling-built-1 building rebuild-failed
+..33..33..33..33 ready compiling-built-1 building watching
+UUUU..33..33..33 ready compiling-built-1 building unchanged-built
+..33..33UUUU..33 ready compiling-built-1 building unchanged-edited
+22222222..33..33 ready compiling-built-1 building refused-built
+..33..3322222222 ready compiling-built-1 building refused-edited
+..33..33..33..33 ready compiling-built-1 building compiling-built-2
+..33..33..33..33 ready compiling-built-1 building compiling-edited-2
+RRRR..33..33..33 ready compiling-built-1 building reloaded-1
+11111111..33..33 ready compiling-built-1 building failed-1
+22222222..33..33 ready compiling-built-1 building load-failed-1
 ..3333333.333333 ready compiling-built-1 watching
 UUUU3333..333333 ready compiling-built-1 watching ready
 3333333333333333 ready compiling-built-1 watching ready-other-build
-................ ready compiling-built-1 watching building
+..33..33..33..33 ready compiling-built-1 watching building
 ..3333333.333333 ready compiling-built-1 watching watching
 UUUU33333.333333 ready compiling-built-1 watching unchanged-built
 ..333333UUUU3333 ready compiling-built-1 watching unchanged-edited
@@ -1068,7 +1096,7 @@ RRRR33333.333333 ready compiling-built-1 watching reloaded-1
 UUUU3333..333333 ready compiling-built-1 unchanged-built
 UUUU3333..333333 ready compiling-built-1 unchanged-built ready
 3333333333333333 ready compiling-built-1 unchanged-built ready-other-build
-UUUU............ ready compiling-built-1 unchanged-built building
+UUUU..33..33..33 ready compiling-built-1 unchanged-built building
 UUUU33333.333333 ready compiling-built-1 unchanged-built watching
 UUUU3333..333333 ready compiling-built-1 unchanged-built unchanged-built
 ..333333UUUU3333 ready compiling-built-1 unchanged-built unchanged-edited
@@ -1082,7 +1110,7 @@ UUUU3333..333333 ready compiling-built-1 unchanged-built load-failed-1
 ..333333UUUU3333 ready compiling-built-1 unchanged-edited
 UUUU3333..333333 ready compiling-built-1 unchanged-edited ready
 3333333333333333 ready compiling-built-1 unchanged-edited ready-other-build
-........UUUU.... ready compiling-built-1 unchanged-edited building
+..33..33UUUU..33 ready compiling-built-1 unchanged-edited building
 ..333333UUUU3333 ready compiling-built-1 unchanged-edited watching
 UUUU3333..333333 ready compiling-built-1 unchanged-edited unchanged-built
 ..333333UUUU3333 ready compiling-built-1 unchanged-edited unchanged-edited
@@ -1096,7 +1124,7 @@ UUUU3333..333333 ready compiling-built-1 unchanged-edited unchanged-built
 22222222..333333 ready compiling-built-1 refused-built
 UUUU3333..333333 ready compiling-built-1 refused-built ready
 3333333333333333 ready compiling-built-1 refused-built ready-other-build
-22222222........ ready compiling-built-1 refused-built building
+22222222..33..33 ready compiling-built-1 refused-built building
 222222223.333333 ready compiling-built-1 refused-built watching
 UUUU3333..333333 ready compiling-built-1 refused-built unchanged-built
 ..333333UUUU3333 ready compiling-built-1 refused-built unchanged-edited
@@ -1110,7 +1138,7 @@ UUUU3333..333333 ready compiling-built-1 refused-built unchanged-built
 ..33333322222222 ready compiling-built-1 refused-edited
 UUUU3333..333333 ready compiling-built-1 refused-edited ready
 3333333333333333 ready compiling-built-1 refused-edited ready-other-build
-........22222222 ready compiling-built-1 refused-edited building
+..33..3322222222 ready compiling-built-1 refused-edited building
 ..33333322222222 ready compiling-built-1 refused-edited watching
 UUUU3333..333333 ready compiling-built-1 refused-edited unchanged-built
 ..333333UUUU3333 ready compiling-built-1 refused-edited unchanged-edited
@@ -1124,7 +1152,7 @@ UUUU3333..333333 ready compiling-built-1 refused-edited unchanged-built
 ..333333..333333 ready compiling-built-1 compiling-built-2
 UUUU3333..333333 ready compiling-built-1 compiling-built-2 ready
 3333333333333333 ready compiling-built-1 compiling-built-2 ready-other-build
-................ ready compiling-built-1 compiling-built-2 building
+..33..33..33..33 ready compiling-built-1 compiling-built-2 building
 ..3333333.333333 ready compiling-built-1 compiling-built-2 watching
 UUUU3333..333333 ready compiling-built-1 compiling-built-2 unchanged-built
 ..333333UUUU3333 ready compiling-built-1 compiling-built-2 unchanged-edited
@@ -1141,7 +1169,7 @@ RRRR3333..333333 ready compiling-built-1 compiling-built-2 reloaded-2
 ..333333..333333 ready compiling-built-1 compiling-edited-2
 UUUU3333..333333 ready compiling-built-1 compiling-edited-2 ready
 3333333333333333 ready compiling-built-1 compiling-edited-2 ready-other-build
-................ ready compiling-built-1 compiling-edited-2 building
+..33..33..33..33 ready compiling-built-1 compiling-edited-2 building
 ..333333..333333 ready compiling-built-1 compiling-edited-2 watching
 UUUU3333..333333 ready compiling-built-1 compiling-edited-2 unchanged-built
 ..333333UUUU3333 ready compiling-built-1 compiling-edited-2 unchanged-edited
@@ -1158,7 +1186,7 @@ UUUU3333..333333 ready compiling-built-1 compiling-edited-2 unchanged-built
 RRRR3333..333333 ready compiling-built-1 reloaded-1
 UUUU3333..333333 ready compiling-built-1 reloaded-1 ready
 3333333333333333 ready compiling-built-1 reloaded-1 ready-other-build
-RRRR............ ready compiling-built-1 reloaded-1 building
+RRRR..33..33..33 ready compiling-built-1 reloaded-1 building
 RRRR33333.333333 ready compiling-built-1 reloaded-1 watching
 UUUU3333..333333 ready compiling-built-1 reloaded-1 unchanged-built
 ..333333UUUU3333 ready compiling-built-1 reloaded-1 unchanged-edited
@@ -1169,7 +1197,7 @@ UUUU3333..333333 ready compiling-built-1 reloaded-1 unchanged-built
 11111111..333333 ready compiling-built-1 failed-1
 UUUU3333..333333 ready compiling-built-1 failed-1 ready
 3333333333333333 ready compiling-built-1 failed-1 ready-other-build
-11111111........ ready compiling-built-1 failed-1 building
+11111111..33..33 ready compiling-built-1 failed-1 building
 111111113.333333 ready compiling-built-1 failed-1 watching
 UUUU3333..333333 ready compiling-built-1 failed-1 unchanged-built
 ..333333UUUU3333 ready compiling-built-1 failed-1 unchanged-edited
@@ -1180,7 +1208,7 @@ UUUU3333..333333 ready compiling-built-1 failed-1 unchanged-built
 22222222..333333 ready compiling-built-1 load-failed-1
 UUUU3333..333333 ready compiling-built-1 load-failed-1 ready
 3333333333333333 ready compiling-built-1 load-failed-1 ready-other-build
-22222222........ ready compiling-built-1 load-failed-1 building
+22222222..33..33 ready compiling-built-1 load-failed-1 building
 222222223.333333 ready compiling-built-1 load-failed-1 watching
 UUUU3333..333333 ready compiling-built-1 load-failed-1 unchanged-built
 ..333333UUUU3333 ready compiling-built-1 load-failed-1 unchanged-edited
@@ -1192,7 +1220,7 @@ UUUU3333..333333 ready compiling-built-1 load-failed-1 unchanged-built
 UUUU3333..333333 ready compiling-edited-1 ready
 UUUU3333..333333 ready compiling-edited-1 ready ready
 3333333333333333 ready compiling-edited-1 ready ready-other-build
-................ ready compiling-edited-1 ready building
+..UU..33..33..33 ready compiling-edited-1 ready building
 UUUU33333.333333 ready compiling-edited-1 ready watching
 UUUU3333..333333 ready compiling-edited-1 ready unchanged-built
 ..333333UUUU3333 ready compiling-edited-1 ready unchanged-edited
@@ -1203,7 +1231,7 @@ UUUU3333..333333 ready compiling-edited-1 ready unchanged-built
 3333333333333333 ready compiling-edited-1 ready-other-build
 UUUU3333..333333 ready compiling-edited-1 ready-other-build ready
 3333333333333333 ready compiling-edited-1 ready-other-build ready-other-build
-................ ready compiling-edited-1 ready-other-build building
+..33..33..33..33 ready compiling-edited-1 ready-other-build building
 3333333333333333 ready compiling-edited-1 ready-other-build watching
 3333333333333333 ready compiling-edited-1 ready-other-build unchanged-built
 3333333333333333 ready compiling-edited-1 ready-other-build unchanged-edited
@@ -1211,24 +1239,25 @@ UUUU3333..333333 ready compiling-edited-1 ready-other-build ready
 3333333333333333 ready compiling-edited-1 ready-other-build refused-edited
 3333333333333333 ready compiling-edited-1 ready-other-build compiling-built-1
 3333333333333333 ready compiling-edited-1 ready-other-build compiling-edited-1
-................ ready compiling-edited-1 building
+..33..33..33..33 ready compiling-edited-1 building
 UUUU3333..333333 ready compiling-edited-1 building ready
 3333333333333333 ready compiling-edited-1 building ready-other-build
-................ ready compiling-edited-1 building building
-................ ready compiling-edited-1 building watching
-UUUU............ ready compiling-edited-1 building unchanged-built
-........UUUU.... ready compiling-edited-1 building unchanged-edited
-22222222........ ready compiling-edited-1 building refused-built
-........22222222 ready compiling-edited-1 building refused-edited
-................ ready compiling-edited-1 building compiling-built-2
-................ ready compiling-edited-1 building compiling-edited-2
-........RRRR.... ready compiling-edited-1 building reloaded-1
-........11111111 ready compiling-edited-1 building failed-1
-........22222222 ready compiling-edited-1 building load-failed-1
+..33..33..33..33 ready compiling-edited-1 building building
+..333333..333333 ready compiling-edited-1 building rebuild-failed
+..33..33..33..33 ready compiling-edited-1 building watching
+UUUU..33..33..33 ready compiling-edited-1 building unchanged-built
+..33..33UUUU..33 ready compiling-edited-1 building unchanged-edited
+22222222..33..33 ready compiling-edited-1 building refused-built
+..33..3322222222 ready compiling-edited-1 building refused-edited
+..33..33..33..33 ready compiling-edited-1 building compiling-built-2
+..33..33..33..33 ready compiling-edited-1 building compiling-edited-2
+..33..33RRRR..33 ready compiling-edited-1 building reloaded-1
+..33..3311111111 ready compiling-edited-1 building failed-1
+..33..3322222222 ready compiling-edited-1 building load-failed-1
 3.333333..333333 ready compiling-edited-1 watching
 UUUU3333..333333 ready compiling-edited-1 watching ready
 3333333333333333 ready compiling-edited-1 watching ready-other-build
-................ ready compiling-edited-1 watching building
+..33..33..33..33 ready compiling-edited-1 watching building
 3.333333..333333 ready compiling-edited-1 watching watching
 UUUU3333..333333 ready compiling-edited-1 watching unchanged-built
 3.333333UUUU3333 ready compiling-edited-1 watching unchanged-edited
@@ -1242,7 +1271,7 @@ UUUU3333..333333 ready compiling-edited-1 watching unchanged-built
 UUUU3333..333333 ready compiling-edited-1 unchanged-built
 UUUU3333..333333 ready compiling-edited-1 unchanged-built ready
 3333333333333333 ready compiling-edited-1 unchanged-built ready-other-build
-UUUU............ ready compiling-edited-1 unchanged-built building
+UUUU..33..33..33 ready compiling-edited-1 unchanged-built building
 UUUU3333..333333 ready compiling-edited-1 unchanged-built watching
 UUUU3333..333333 ready compiling-edited-1 unchanged-built unchanged-built
 ..333333UUUU3333 ready compiling-edited-1 unchanged-built unchanged-edited
@@ -1256,7 +1285,7 @@ UUUU3333..333333 ready compiling-edited-1 unchanged-built load-failed-1
 ..333333UUUU3333 ready compiling-edited-1 unchanged-edited
 UUUU3333..333333 ready compiling-edited-1 unchanged-edited ready
 3333333333333333 ready compiling-edited-1 unchanged-edited ready-other-build
-........UUUU.... ready compiling-edited-1 unchanged-edited building
+..33..33UUUU..33 ready compiling-edited-1 unchanged-edited building
 3.333333UUUU3333 ready compiling-edited-1 unchanged-edited watching
 UUUU3333..333333 ready compiling-edited-1 unchanged-edited unchanged-built
 ..333333UUUU3333 ready compiling-edited-1 unchanged-edited unchanged-edited
@@ -1270,7 +1299,7 @@ UUUU3333..333333 ready compiling-edited-1 unchanged-edited unchanged-built
 22222222..333333 ready compiling-edited-1 refused-built
 UUUU3333..333333 ready compiling-edited-1 refused-built ready
 3333333333333333 ready compiling-edited-1 refused-built ready-other-build
-22222222........ ready compiling-edited-1 refused-built building
+22222222..33..33 ready compiling-edited-1 refused-built building
 22222222..333333 ready compiling-edited-1 refused-built watching
 UUUU3333..333333 ready compiling-edited-1 refused-built unchanged-built
 ..333333UUUU3333 ready compiling-edited-1 refused-built unchanged-edited
@@ -1284,7 +1313,7 @@ UUUU3333..333333 ready compiling-edited-1 refused-built unchanged-built
 ..33333322222222 ready compiling-edited-1 refused-edited
 UUUU3333..333333 ready compiling-edited-1 refused-edited ready
 3333333333333333 ready compiling-edited-1 refused-edited ready-other-build
-........22222222 ready compiling-edited-1 refused-edited building
+..33..3322222222 ready compiling-edited-1 refused-edited building
 3.33333322222222 ready compiling-edited-1 refused-edited watching
 UUUU3333..333333 ready compiling-edited-1 refused-edited unchanged-built
 ..333333UUUU3333 ready compiling-edited-1 refused-edited unchanged-edited
@@ -1298,7 +1327,7 @@ UUUU3333..333333 ready compiling-edited-1 refused-edited unchanged-built
 ..333333..333333 ready compiling-edited-1 compiling-built-2
 UUUU3333..333333 ready compiling-edited-1 compiling-built-2 ready
 3333333333333333 ready compiling-edited-1 compiling-built-2 ready-other-build
-................ ready compiling-edited-1 compiling-built-2 building
+..33..33..33..33 ready compiling-edited-1 compiling-built-2 building
 ..333333..333333 ready compiling-edited-1 compiling-built-2 watching
 UUUU3333..333333 ready compiling-edited-1 compiling-built-2 unchanged-built
 ..333333UUUU3333 ready compiling-edited-1 compiling-built-2 unchanged-edited
@@ -1315,7 +1344,7 @@ RRRR3333..333333 ready compiling-edited-1 compiling-built-2 reloaded-2
 ..333333..333333 ready compiling-edited-1 compiling-edited-2
 UUUU3333..333333 ready compiling-edited-1 compiling-edited-2 ready
 3333333333333333 ready compiling-edited-1 compiling-edited-2 ready-other-build
-................ ready compiling-edited-1 compiling-edited-2 building
+..33..33..33..33 ready compiling-edited-1 compiling-edited-2 building
 3.333333..333333 ready compiling-edited-1 compiling-edited-2 watching
 UUUU3333..333333 ready compiling-edited-1 compiling-edited-2 unchanged-built
 ..333333UUUU3333 ready compiling-edited-1 compiling-edited-2 unchanged-edited
@@ -1332,7 +1361,7 @@ UUUU3333..333333 ready compiling-edited-1 compiling-edited-2 unchanged-built
 ..333333RRRR3333 ready compiling-edited-1 reloaded-1
 UUUU3333..333333 ready compiling-edited-1 reloaded-1 ready
 3333333333333333 ready compiling-edited-1 reloaded-1 ready-other-build
-........RRRR.... ready compiling-edited-1 reloaded-1 building
+..33..33RRRR..33 ready compiling-edited-1 reloaded-1 building
 3.333333RRRR3333 ready compiling-edited-1 reloaded-1 watching
 UUUU3333..333333 ready compiling-edited-1 reloaded-1 unchanged-built
 ..333333UUUU3333 ready compiling-edited-1 reloaded-1 unchanged-edited
@@ -1343,7 +1372,7 @@ UUUU3333..333333 ready compiling-edited-1 reloaded-1 unchanged-built
 ..33333311111111 ready compiling-edited-1 failed-1
 UUUU3333..333333 ready compiling-edited-1 failed-1 ready
 3333333333333333 ready compiling-edited-1 failed-1 ready-other-build
-........11111111 ready compiling-edited-1 failed-1 building
+..33..3311111111 ready compiling-edited-1 failed-1 building
 3.33333311111111 ready compiling-edited-1 failed-1 watching
 UUUU3333..333333 ready compiling-edited-1 failed-1 unchanged-built
 ..333333UUUU3333 ready compiling-edited-1 failed-1 unchanged-edited
@@ -1354,7 +1383,7 @@ UUUU3333..333333 ready compiling-edited-1 failed-1 unchanged-built
 ..33333322222222 ready compiling-edited-1 load-failed-1
 UUUU3333..333333 ready compiling-edited-1 load-failed-1 ready
 3333333333333333 ready compiling-edited-1 load-failed-1 ready-other-build
-........22222222 ready compiling-edited-1 load-failed-1 building
+..33..3322222222 ready compiling-edited-1 load-failed-1 building
 3.33333322222222 ready compiling-edited-1 load-failed-1 watching
 UUUU3333..333333 ready compiling-edited-1 load-failed-1 unchanged-built
 ..333333UUUU3333 ready compiling-edited-1 load-failed-1 unchanged-edited
@@ -1366,7 +1395,7 @@ UUUU3333..333333 ready compiling-edited-1 load-failed-1 unchanged-built
 UUUU3333..333333 ready-other-build ready
 UUUU3333..333333 ready-other-build ready ready
 3333333333333333 ready-other-build ready ready-other-build
-................ ready-other-build ready building
+..UU..33..33..33 ready-other-build ready building
 UUUU33333.333333 ready-other-build ready watching
 UUUU3333..333333 ready-other-build ready unchanged-built
 ..333333UUUU3333 ready-other-build ready unchanged-edited
@@ -1377,7 +1406,7 @@ UUUU3333..333333 ready-other-build ready unchanged-built
 3333333333333333 ready-other-build ready-other-build
 UUUU3333..333333 ready-other-build ready-other-build ready
 3333333333333333 ready-other-build ready-other-build ready-other-build
-................ ready-other-build ready-other-build building
+..33..33..33..33 ready-other-build ready-other-build building
 3333333333333333 ready-other-build ready-other-build watching
 3333333333333333 ready-other-build ready-other-build unchanged-built
 3333333333333333 ready-other-build ready-other-build unchanged-edited
@@ -1385,21 +1414,22 @@ UUUU3333..333333 ready-other-build ready-other-build ready
 3333333333333333 ready-other-build ready-other-build refused-edited
 3333333333333333 ready-other-build ready-other-build compiling-built-1
 3333333333333333 ready-other-build ready-other-build compiling-edited-1
-................ ready-other-build building
+..33..33..33..33 ready-other-build building
 UUUU3333..333333 ready-other-build building ready
 3333333333333333 ready-other-build building ready-other-build
-................ ready-other-build building building
-................ ready-other-build building watching
-UUUU............ ready-other-build building unchanged-built
-........UUUU.... ready-other-build building unchanged-edited
-22222222........ ready-other-build building refused-built
-........22222222 ready-other-build building refused-edited
-................ ready-other-build building compiling-built-1
-................ ready-other-build building compiling-edited-1
+..33..33..33..33 ready-other-build building building
+3333333333333333 ready-other-build building rebuild-failed
+..33..33..33..33 ready-other-build building watching
+UU33..33..33..33 ready-other-build building unchanged-built
+..33..33UU33..33 ready-other-build building unchanged-edited
+22332233..33..33 ready-other-build building refused-built
+..33..3322332233 ready-other-build building refused-edited
+..33..33..33..33 ready-other-build building compiling-built-1
+..33..33..33..33 ready-other-build building compiling-edited-1
 3333333333333333 ready-other-build watching
 UUUU3333..333333 ready-other-build watching ready
 3333333333333333 ready-other-build watching ready-other-build
-................ ready-other-build watching building
+..33..33..33..33 ready-other-build watching building
 3333333333333333 ready-other-build watching watching
 3333333333333333 ready-other-build watching unchanged-built
 3333333333333333 ready-other-build watching unchanged-edited
@@ -1410,7 +1440,7 @@ UUUU3333..333333 ready-other-build watching ready
 3333333333333333 ready-other-build unchanged-built
 UUUU3333..333333 ready-other-build unchanged-built ready
 3333333333333333 ready-other-build unchanged-built ready-other-build
-UUUU............ ready-other-build unchanged-built building
+UU33..33..33..33 ready-other-build unchanged-built building
 3333333333333333 ready-other-build unchanged-built watching
 3333333333333333 ready-other-build unchanged-built unchanged-built
 3333333333333333 ready-other-build unchanged-built unchanged-edited
@@ -1421,7 +1451,7 @@ UUUU............ ready-other-build unchanged-built building
 3333333333333333 ready-other-build unchanged-edited
 UUUU3333..333333 ready-other-build unchanged-edited ready
 3333333333333333 ready-other-build unchanged-edited ready-other-build
-........UUUU.... ready-other-build unchanged-edited building
+..33..33UU33..33 ready-other-build unchanged-edited building
 3333333333333333 ready-other-build unchanged-edited watching
 3333333333333333 ready-other-build unchanged-edited unchanged-built
 3333333333333333 ready-other-build unchanged-edited unchanged-edited
@@ -1432,7 +1462,7 @@ UUUU3333..333333 ready-other-build unchanged-edited ready
 3333333333333333 ready-other-build refused-built
 UUUU3333..333333 ready-other-build refused-built ready
 3333333333333333 ready-other-build refused-built ready-other-build
-22222222........ ready-other-build refused-built building
+22332233..33..33 ready-other-build refused-built building
 3333333333333333 ready-other-build refused-built watching
 3333333333333333 ready-other-build refused-built unchanged-built
 3333333333333333 ready-other-build refused-built unchanged-edited
@@ -1443,7 +1473,7 @@ UUUU3333..333333 ready-other-build refused-built ready
 3333333333333333 ready-other-build refused-edited
 UUUU3333..333333 ready-other-build refused-edited ready
 3333333333333333 ready-other-build refused-edited ready-other-build
-........22222222 ready-other-build refused-edited building
+..33..3322332233 ready-other-build refused-edited building
 3333333333333333 ready-other-build refused-edited watching
 3333333333333333 ready-other-build refused-edited unchanged-built
 3333333333333333 ready-other-build refused-edited unchanged-edited
@@ -1454,7 +1484,7 @@ UUUU3333..333333 ready-other-build refused-edited ready
 3333333333333333 ready-other-build compiling-built-1
 UUUU3333..333333 ready-other-build compiling-built-1 ready
 3333333333333333 ready-other-build compiling-built-1 ready-other-build
-................ ready-other-build compiling-built-1 building
+..33..33..33..33 ready-other-build compiling-built-1 building
 3333333333333333 ready-other-build compiling-built-1 watching
 3333333333333333 ready-other-build compiling-built-1 unchanged-built
 3333333333333333 ready-other-build compiling-built-1 unchanged-edited
@@ -1468,7 +1498,7 @@ UUUU3333..333333 ready-other-build compiling-built-1 ready
 3333333333333333 ready-other-build compiling-edited-1
 UUUU3333..333333 ready-other-build compiling-edited-1 ready
 3333333333333333 ready-other-build compiling-edited-1 ready-other-build
-................ ready-other-build compiling-edited-1 building
+..33..33..33..33 ready-other-build compiling-edited-1 building
 3333333333333333 ready-other-build compiling-edited-1 watching
 3333333333333333 ready-other-build compiling-edited-1 unchanged-built
 3333333333333333 ready-other-build compiling-edited-1 unchanged-edited
@@ -1479,3 +1509,110 @@ UUUU3333..333333 ready-other-build compiling-edited-1 ready
 3333333333333333 ready-other-build compiling-edited-1 reloaded-1
 3333333333333333 ready-other-build compiling-edited-1 failed-1
 3333333333333333 ready-other-build compiling-edited-1 load-failed-1
+UUUU3333..333333 ready ready ready building rebuild-failed
+3333333333333333 ready ready ready-other-build building rebuild-failed
+UUUU3333..333333 ready ready building building rebuild-failed
+UUUU33333.333333 ready ready watching building rebuild-failed
+UUUU3333..333333 ready ready unchanged-built building rebuild-failed
+..333333UUUU3333 ready ready unchanged-edited building rebuild-failed
+22222222..333333 ready ready refused-built building rebuild-failed
+..33333322222222 ready ready refused-edited building rebuild-failed
+..333333..333333 ready ready compiling-built-1 building rebuild-failed
+..333333..333333 ready ready compiling-edited-1 building rebuild-failed
+UUUU3333..333333 ready ready-other-build ready building rebuild-failed
+3333333333333333 ready ready-other-build ready-other-build building rebuild-failed
+3333333333333333 ready ready-other-build building building rebuild-failed
+3333333333333333 ready ready-other-build watching building rebuild-failed
+3333333333333333 ready ready-other-build unchanged-built building rebuild-failed
+3333333333333333 ready ready-other-build unchanged-edited building rebuild-failed
+3333333333333333 ready ready-other-build refused-built building rebuild-failed
+3333333333333333 ready ready-other-build refused-edited building rebuild-failed
+3333333333333333 ready ready-other-build compiling-built-1 building rebuild-failed
+3333333333333333 ready ready-other-build compiling-edited-1 building rebuild-failed
+UUUU3333..333333 ready building ready building rebuild-failed
+3333333333333333 ready building ready-other-build building rebuild-failed
+UUUU3333..333333 ready building building building rebuild-failed
+UUUU3333..333333 ready building rebuild-failed building rebuild-failed
+UUUU33333.333333 ready building watching building rebuild-failed
+UUUU3333..333333 ready building unchanged-built building rebuild-failed
+..333333UUUU3333 ready building unchanged-edited building rebuild-failed
+22222222..333333 ready building refused-built building rebuild-failed
+..33333322222222 ready building refused-edited building rebuild-failed
+..333333..333333 ready building compiling-built-1 building rebuild-failed
+..333333..333333 ready building compiling-edited-1 building rebuild-failed
+UUUU3333..333333 ready watching ready building rebuild-failed
+3333333333333333 ready watching ready-other-build building rebuild-failed
+UUUU33333.333333 ready watching building building rebuild-failed
+UUUU33333.333333 ready watching watching building rebuild-failed
+UUUU33333.333333 ready watching unchanged-built building rebuild-failed
+3.333333UUUU3333 ready watching unchanged-edited building rebuild-failed
+222222223.333333 ready watching refused-built building rebuild-failed
+3.33333322222222 ready watching refused-edited building rebuild-failed
+..3333333.333333 ready watching compiling-built-1 building rebuild-failed
+3.333333..333333 ready watching compiling-edited-1 building rebuild-failed
+UUUU3333..333333 ready unchanged-built ready building rebuild-failed
+3333333333333333 ready unchanged-built ready-other-build building rebuild-failed
+UUUU3333..333333 ready unchanged-built building building rebuild-failed
+UUUU33333.333333 ready unchanged-built watching building rebuild-failed
+UUUU3333..333333 ready unchanged-built unchanged-built building rebuild-failed
+..333333UUUU3333 ready unchanged-built unchanged-edited building rebuild-failed
+22222222..333333 ready unchanged-built refused-built building rebuild-failed
+..33333322222222 ready unchanged-built refused-edited building rebuild-failed
+..333333..333333 ready unchanged-built compiling-built-1 building rebuild-failed
+..333333..333333 ready unchanged-built compiling-edited-1 building rebuild-failed
+UUUU3333..333333 ready unchanged-edited ready building rebuild-failed
+3333333333333333 ready unchanged-edited ready-other-build building rebuild-failed
+..333333UUUU3333 ready unchanged-edited building building rebuild-failed
+3.333333UUUU3333 ready unchanged-edited watching building rebuild-failed
+UUUU3333..333333 ready unchanged-edited unchanged-built building rebuild-failed
+..333333UUUU3333 ready unchanged-edited unchanged-edited building rebuild-failed
+22222222..333333 ready unchanged-edited refused-built building rebuild-failed
+..33333322222222 ready unchanged-edited refused-edited building rebuild-failed
+..333333..333333 ready unchanged-edited compiling-built-1 building rebuild-failed
+..333333..333333 ready unchanged-edited compiling-edited-1 building rebuild-failed
+UUUU3333..333333 ready refused-built ready building rebuild-failed
+3333333333333333 ready refused-built ready-other-build building rebuild-failed
+22222222..333333 ready refused-built building building rebuild-failed
+222222223.333333 ready refused-built watching building rebuild-failed
+UUUU3333..333333 ready refused-built unchanged-built building rebuild-failed
+..333333UUUU3333 ready refused-built unchanged-edited building rebuild-failed
+22222222..333333 ready refused-built refused-built building rebuild-failed
+..33333322222222 ready refused-built refused-edited building rebuild-failed
+..333333..333333 ready refused-built compiling-built-1 building rebuild-failed
+..333333..333333 ready refused-built compiling-edited-1 building rebuild-failed
+UUUU3333..333333 ready refused-edited ready building rebuild-failed
+3333333333333333 ready refused-edited ready-other-build building rebuild-failed
+..33333322222222 ready refused-edited building building rebuild-failed
+3.33333322222222 ready refused-edited watching building rebuild-failed
+UUUU3333..333333 ready refused-edited unchanged-built building rebuild-failed
+..333333UUUU3333 ready refused-edited unchanged-edited building rebuild-failed
+22222222..333333 ready refused-edited refused-built building rebuild-failed
+..33333322222222 ready refused-edited refused-edited building rebuild-failed
+..333333..333333 ready refused-edited compiling-built-1 building rebuild-failed
+..333333..333333 ready refused-edited compiling-edited-1 building rebuild-failed
+UUUU3333..333333 ready compiling-built-1 ready building rebuild-failed
+3333333333333333 ready compiling-built-1 ready-other-build building rebuild-failed
+..333333..333333 ready compiling-built-1 building building rebuild-failed
+..3333333.333333 ready compiling-built-1 watching building rebuild-failed
+UUUU3333..333333 ready compiling-built-1 unchanged-built building rebuild-failed
+..333333UUUU3333 ready compiling-built-1 unchanged-edited building rebuild-failed
+22222222..333333 ready compiling-built-1 refused-built building rebuild-failed
+..33333322222222 ready compiling-built-1 refused-edited building rebuild-failed
+..333333..333333 ready compiling-built-1 compiling-built-2 building rebuild-failed
+..333333..333333 ready compiling-built-1 compiling-edited-2 building rebuild-failed
+RRRR3333..333333 ready compiling-built-1 reloaded-1 building rebuild-failed
+11111111..333333 ready compiling-built-1 failed-1 building rebuild-failed
+22222222..333333 ready compiling-built-1 load-failed-1 building rebuild-failed
+UUUU3333..333333 ready compiling-edited-1 ready building rebuild-failed
+3333333333333333 ready compiling-edited-1 ready-other-build building rebuild-failed
+..333333..333333 ready compiling-edited-1 building building rebuild-failed
+3.333333..333333 ready compiling-edited-1 watching building rebuild-failed
+UUUU3333..333333 ready compiling-edited-1 unchanged-built building rebuild-failed
+..333333UUUU3333 ready compiling-edited-1 unchanged-edited building rebuild-failed
+22222222..333333 ready compiling-edited-1 refused-built building rebuild-failed
+..33333322222222 ready compiling-edited-1 refused-edited building rebuild-failed
+..333333..333333 ready compiling-edited-1 compiling-built-2 building rebuild-failed
+..333333..333333 ready compiling-edited-1 compiling-edited-2 building rebuild-failed
+..333333RRRR3333 ready compiling-edited-1 reloaded-1 building rebuild-failed
+..33333311111111 ready compiling-edited-1 failed-1 building rebuild-failed
+..33333322222222 ready compiling-edited-1 load-failed-1 building rebuild-failed

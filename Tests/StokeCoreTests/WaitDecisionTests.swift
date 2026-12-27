@@ -72,6 +72,77 @@ final class WaitDecisionTests: XCTestCase {
         XCTAssertEqual(decideEnded(try Self.events(rebuilding)), .pending)
     }
 
+    /// The events a test app session wrote when the 50th load came while another file on disk did not compile.
+    static let failedRebuildSession = #"""
+        {"event":"ready","generation":0,"pid":11914,"sourceId":"3815985c4886412c","t":1798366013.0100181}
+        {"event":"watching","generation":49,"t":1798366014.290956}
+        {"digest":"fc5de4dcdedb9a254364186258f098872e9f9cc1d03adab01a60f1b33c789a31","event":"rebuild","file":"/Users/dev/StokeTestApp/StokeTestApp/CatalogView.swift","reason":"CatalogView.broken: stored property added","t":1798366014.665406}
+        {"digest":"0363a94ce39d2fcc31dc15fd5b9485cbeb3ee2627431249c3b2f2550503ab955","event":"compiling","file":"/Users/dev/StokeTestApp/StokeTestApp/ContentView.swift","generation":50,"t":1798366014.8311172}
+        {"digest":"0363a94ce39d2fcc31dc15fd5b9485cbeb3ee2627431249c3b2f2550503ab955","event":"reloaded","file":"/Users/dev/StokeTestApp/StokeTestApp/ContentView.swift","generation":50,"ms":7.1,"t":1798366016.6305561,"views":["ContentView"]}
+        {"event":"building","reason":"50 loads reached the reload limit of 50","t":1798366016.635499}
+        """#
+    static let failedBuild =
+        #"{"event":"rebuild-failed","reason":"the hot build failed; the log is /Users/dev/StokeTestApp/.stoke/StokeTestApp/build.log\n/Users/dev/StokeTestApp/StokeTestApp/CatalogView.swift:6:23: error: cannot convert value of type 'String' to specified type 'Int'","t":1798366022.538612}"#
+    static let failedLaunch =
+        #"{"event":"rebuild-failed","reason":"the app ended at launch (pid 13241), before the loader reported ready","t":1798366039.246893}"#
+
+    /// Bug: once the fresh rebuild had failed, `wait` still waited for the new app and never said why none came. The
+    /// old app runs on, so its answers hold again.
+    func testAFailedFreshRebuildIsNamedAndTheRunningAppAnswers() throws {
+        let building = try Self.events(Self.failedRebuildSession)
+        XCTAssertEqual(decideRebuilt(building, "CounterModel.swift"), .pending)
+        XCTAssertNil(WaitDecision.failedRebuild(events: building, watcherRunning: true))
+
+        let failed = building + (try Self.events(Self.failedBuild))
+        XCTAssertEqual(
+            decideRebuilt(failed, "CounterModel.swift"),
+            .unchanged("/Users/dev/StokeTestApp/StokeTestApp/CounterModel.swift has not changed since the hot build"))
+        XCTAssertEqual(decideRebuilt(failed, "ContentView.swift"), .reloaded(building[4]))
+        XCTAssertEqual(
+            WaitDecision.failedRebuild(events: failed, watcherRunning: true),
+            "the hot build failed; the log is /Users/dev/StokeTestApp/.stoke/StokeTestApp/build.log\n"
+                + "/Users/dev/StokeTestApp/StokeTestApp/CatalogView.swift:6:23: error: "
+                + "cannot convert value of type 'String' to specified type 'Int'")
+    }
+
+    /// The same bug when the new build came up in no app: `launch` had ended the old one.
+    func testAFreshRebuildThatEndedAtLaunchIsStaleSayingTheAppEnded() throws {
+        let failed = try Self.events(Self.failedRebuildSession + "\n" + Self.failedLaunch)
+        XCTAssertEqual(
+            decideRebuilt(
+                failed, "CounterModel.swift", sourceId: "fe96b1a401f9b29b", watcherRunning: false, appRunning: false),
+            .stale(
+                "the app ended (pid 11914), so nothing runs /Users/dev/StokeTestApp/StokeTestApp/CounterModel.swift"))
+        XCTAssertEqual(
+            WaitDecision.failedRebuild(events: failed, watcherRunning: false),
+            "the app ended at launch (pid 13241), before the loader reported ready")
+    }
+
+    /// The same bug when the watcher, which runs the rebuild, stopped during it and so wrote no failure.
+    func testAFreshRebuildWhoseWatcherStoppedIsNamed() throws {
+        let building = try Self.events(Self.failedRebuildSession)
+        XCTAssertEqual(
+            decideRebuilt(building, "ContentView.swift", watcherRunning: false), .reloaded(building[4]))
+        XCTAssertEqual(
+            WaitDecision.failedRebuild(events: building, watcherRunning: false),
+            "the watcher stopped before the rebuild finished")
+    }
+
+    func decideRebuilt(
+        _ events: [Event], _ name: String, sourceId: String = "3815985c4886412c", watcherRunning: Bool = true,
+        appRunning: Bool = true
+    ) -> WaitAnswer {
+        // CounterModel.swift as committed, and ContentView.swift as the 50th load left it.
+        let digests = [
+            "CounterModel.swift": "77164ed23755156181df57e0219f2c477bd6b1d761a6354bb6194f6aea7060ce",
+            "ContentView.swift": "0363a94ce39d2fcc31dc15fd5b9485cbeb3ee2627431249c3b2f2550503ab955",
+        ]
+        return WaitDecision.decide(
+            events: events, file: "/Users/dev/StokeTestApp/StokeTestApp/\(name)", digest: digests[name]!,
+            builtDigest: digests["CounterModel.swift"], sourceId: sourceId, modified: 1_798_366_014.7,
+            watcherRunning: watcherRunning, appRunning: appRunning)
+    }
+
     /// Bug: `wait` answered unchanged with exit 0 for a file nobody edited since the hot build, though the app had
     /// ended and nothing ran.
     func testAnUneditedFileAfterTheAppEndedIsStale() throws {

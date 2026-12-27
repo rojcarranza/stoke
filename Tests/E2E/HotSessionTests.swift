@@ -201,6 +201,63 @@ final class HotSessionTests: SimulatorSessionCase {
         XCTAssertLessThan(saved, try XCTUnwrap(ready["t"] as? Double), "saved before the app was ready")
     }
 
+    // MARK: a fresh rebuild that fails
+
+    /// Bug: when another file on disk did not compile at the 50th load, the fresh rebuild failed and `wait` for a file
+    /// with no answer of its own waited out its timeout, exited 3 and did not say why.
+    func testZAFailedRebuildIsAnsweredAtOnce() throws {
+        let unedited = Self.app.appendingPathComponent("StokeTestApp/PushedDetailScreen.swift").path
+        try makeTheNextLoadThe50th()
+        let builds = eventCount("building")
+        let pid = try XCTUnwrap(readyPids().last)
+        try edit(Self.model, #""\(count) taps so far""#, "count")
+        XCTAssertEqual(wait(Self.model).status, 1)
+        try replaceLine(containing: "Text(\"Hot reload", with: "                    Text(\"Hot reload the 50th\")")
+        XCTAssertEqual(wait(Self.contentView).status, 0)
+        try waitForEvent("building", after: builds)
+        let answer = wait(unedited)
+        XCTAssertEqual(answer.status, 0, answer.output)
+        XCTAssertTrue(answer.output.contains("fresh rebuild failed: the hot build failed"), answer.output)
+        XCTAssertTrue(answer.output.contains("CounterModel.swift:"), answer.output)
+        XCTAssertEqual(readyPids().last, pid, "the app was not relaunched")
+
+        // The next load tries again, and now every file compiles.
+        try edit(Self.model, "        count\n", "        \"\\(count) taps\"\n")
+        XCTAssertEqual(wait(Self.model).status, 0)
+        try waitUntilEnded(pid)
+        let rebuilt = wait(unedited)
+        XCTAssertEqual(rebuilt.status, 0, rebuilt.output)
+        XCTAssertFalse(rebuilt.output.contains("fresh rebuild failed"), rebuilt.output)
+        XCTAssertNotEqual(readyPids().last, pid, "the app was rebuilt and relaunched")
+    }
+
+    /// The same bug when the files on disk build into an app that crashes at launch: the old app has ended by then, so
+    /// nothing runs, and a later edit cannot load either.
+    func testZBuildThatCrashesAtLaunchIsAnsweredAtOnce() throws {
+        let main = Self.app.appendingPathComponent("StokeTestApp/StokeTestApp.swift").path
+        try makeTheNextLoadThe50th()
+        let builds = eventCount("building")
+        let start = "struct StokeTestApp: App {\n"
+        let crash = "    init() { fatalError() }\n"
+        try edit(main, start, start + crash)
+        XCTAssertEqual(wait(main).status, 2)
+        try replaceLine(containing: "Text(\"Hot reload", with: "                    Text(\"Hot reload a crash\")")
+        XCTAssertEqual(wait(Self.contentView).status, 0)
+        try waitForEvent("building", after: builds)
+        let answer = wait(Self.model)
+        XCTAssertEqual(answer.status, 3, answer.output)
+        XCTAssertTrue(answer.output.contains("fresh rebuild failed: the app ended at launch"), answer.output)
+
+        try replaceLine(containing: "Text(\"Hot reload", with: "                    Text(\"Hot reload no app\")")
+        let later = wait(Self.contentView)
+        XCTAssertEqual(later.status, 3, later.output)
+        XCTAssertTrue(later.output.contains("fresh rebuild failed: the app ended at launch"), later.output)
+
+        try edit(main, start + crash, start)
+        let started = Self.stoke(["start", "--device", Self.device])
+        XCTAssertEqual(started.status, 0, started.output)
+    }
+
     // MARK: PRD 6.1: stale answers
 
     func testZRelaunchedAppAnswersStale() throws {
@@ -230,6 +287,50 @@ final class HotSessionTests: SimulatorSessionCase {
     }
 
     // MARK: Helpers
+
+    /// Starts the watcher again with 49 loads counted, so a test of the fresh rebuild needs no 49 edits of its own; the
+    /// watcher takes its count from state.json. test9FiftiethLoadRebuildsAndRelaunches makes all 50.
+    func makeTheNextLoadThe50th() throws {
+        let watcher = ["-f", "watch-session.*\(Self.app.lastPathComponent)"]
+        XCTAssertEqual(Self.run("/usr/bin/pkill", watcher).status, 0, "no watcher ran")
+        let deadline = Date() + 10
+        while Self.run("/usr/bin/pgrep", watcher).status == 0 {
+            guard Date() < deadline else { return XCTFail("the watcher still runs after 10 s") }
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        let path = Self.app.appendingPathComponent(".stoke/StokeTestApp/state.json")
+        var state = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: path)) as? [String: Any])
+        state["generation"] = 49
+        try JSONSerialization.data(withJSONObject: state).write(to: path)
+        let started = eventCount("watching")
+        let again = Process()
+        again.executableURL = Self.stokeExecutable
+        again.arguments = [
+            "watch-session", "--from-disk", "--settings", Self.app.appendingPathComponent(".stoke.json").path,
+        ]
+        // It outlives the test process if a test stops short, and would keep the test's output open.
+        again.standardOutput = FileHandle.nullDevice
+        again.standardError = FileHandle.nullDevice
+        try again.run()
+        try waitForEvent("watching", after: started)
+    }
+
+    func eventCount(_ name: String) -> Int {
+        Self.readEvents().filter { $0["event"] as? String == name }.count
+    }
+
+    /// Waits until the log holds more than `count` events of this name.
+    func waitForEvent(_ name: String, after count: Int) throws {
+        let deadline = Date() + 30
+        while eventCount(name) <= count {
+            guard Date() < deadline else {
+                throw NSError(
+                    domain: "HotSessionTests", code: 3,
+                    userInfo: [NSLocalizedDescriptionKey: "no \(name) event after 30 s"])
+            }
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+    }
 
     func replaceLine(containing marker: String, with line: String) throws {
         let lines = try String(contentsOfFile: Self.contentView, encoding: .utf8).components(separatedBy: "\n")
