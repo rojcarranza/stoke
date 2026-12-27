@@ -1,9 +1,9 @@
 /// Decides, before any compile, whether an edited file can be swapped into the running app.
 ///
 /// It compares the file as the hot build compiled it with the file as edited, declaration by declaration. Only the
-/// bodies of functions and computed properties of non-generic top-level types may change; everything else needs a
-/// rebuild. The check is conservative on purpose: a wrong allow is a reload that looks done and is not, while a
-/// wrong refusal costs one rebuild.
+/// bodies of functions and computed properties of non-generic top-level types may change, with imports added for them;
+/// everything else needs a rebuild. The check is conservative on purpose: a wrong allow is a reload that looks done and
+/// is not, while a wrong refusal costs one rebuild.
 ///
 /// The approach follows the replacement planner of HotReloadKit (MIT); no code was copied from it.
 public enum EditCheck {
