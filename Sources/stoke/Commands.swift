@@ -102,17 +102,18 @@ enum Commands {
         }
         while true {
             let state = try SessionState.load(context.paths)
+            // Asked before the log is read: a watcher that has ended wrote all its events by then, such as why the
+            // fresh rebuild failed.
+            let watcherRunning = WatcherLock.holder(context.paths.watcherLock) != nil
+            let events = context.log.read()
+            // Set before the first answer below, since every answer names a failed rebuild.
+            failedRebuild = WaitDecision.failedRebuild(events: events, watcherRunning: watcherRunning)
             guard state.builtDigests[path] != nil else {
                 return answered(2, "rebuild needed: \(path) is not part of the hot build")
             }
             guard let data = FileManager.default.contents(atPath: path) else {
                 throw StokeError("cannot read \(path)")
             }
-            // Asked before the log is read: a watcher that has ended wrote all its events by then, such as why the
-            // fresh rebuild failed.
-            let watcherRunning = WatcherLock.holder(context.paths.watcherLock) != nil
-            let events = context.log.read()
-            failedRebuild = WaitDecision.failedRebuild(events: events, watcherRunning: watcherRunning)
             let ready = events.last { $0.event == "ready" }
             let modified = modificationTime(path)
             let answer = WaitDecision.decide(

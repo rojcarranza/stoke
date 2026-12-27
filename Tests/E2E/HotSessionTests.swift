@@ -329,6 +329,62 @@ final class HotSessionTests: SimulatorSessionCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: kept))
     }
 
+    /// Bug: `wait` for a file that is not part of the hot build, here one added with a compile error, exited 2 without
+    /// saying that the fresh rebuild had failed on it. The earlier tests asked only for answers 0 and 3, so this one
+    /// asks for each kind of answer while one failure stands, all but the one at the timeout.
+    func testZDFailedRebuildIsNamedUnderEveryAnswer() throws {
+        let sources = Self.app.appendingPathComponent("StokeTestApp")
+        let added = sources.appendingPathComponent("Legend.swift").path
+        let style = sources.appendingPathComponent("StripeStyle.swift").path
+        let unedited = sources.appendingPathComponent("PushedDetailScreen.swift").path
+        func assertAnswer(
+            _ file: String, _ exit: Int32, _ expected: String, hint: String, line: UInt = #line
+        ) {
+            let answer = wait(file)
+            XCTAssertEqual(answer.status, exit, answer.output, line: line)
+            for text in [expected, "fresh rebuild failed: the hot build failed", "Legend.swift:1:24: error: ", hint] {
+                XCTAssertTrue(answer.output.contains(text), "no \"\(text)\" in: \(answer.output)", line: line)
+            }
+        }
+
+        try "let legendWidth: Int = \"wide\"\n".write(toFile: added, atomically: true, encoding: .utf8)
+        let before = wait(added)
+        XCTAssertEqual(before.status, 2, before.output)
+        XCTAssertTrue(before.output.contains("Legend.swift is not part of the hot build"), before.output)
+        XCTAssertFalse(before.output.contains("fresh rebuild failed"), before.output)
+
+        try makeTheNextLoadThe50th()
+        let failures = eventCount("rebuild-failed")
+        try replaceLine(containing: "Text(\"Hot reload", with: "                    Text(\"Hot reload a legend\")")
+        XCTAssertEqual(wait(Self.contentView).status, 0)
+        try waitForEvent("rebuild-failed", after: failures, timeout: 120)
+        let fixIt = "hint: fix what stopped it, then run stoke start"
+        assertAnswer(added, 2, "Legend.swift is not part of the hot build", hint: fixIt)
+        assertAnswer(Self.contentView, 0, "reloaded: ", hint: fixIt)
+        assertAnswer(unedited, 0, "unchanged: ", hint: fixIt)
+        // Neither edit loads, so neither starts another rebuild.
+        let property = "    var added = 0.0\n"
+        try edit(style, "struct StripeStyle {\n", "struct StripeStyle {\n" + property)
+        assertAnswer(style, 2, "stored property added", hint: "hint: run stoke start to rebuild with this change")
+        try edit(Self.model, "count += 1\n", "count += \"1\"\n")
+        assertAnswer(Self.model, 1, "CounterModel.swift:", hint: fixIt)
+        let pid = try XCTUnwrap(readyPids().last)
+        XCTAssertEqual(kill(pid_t(pid), SIGKILL), 0)
+        try waitUntilEnded(pid)
+        assertAnswer(unedited, 3, "stale: the app ended", hint: "hint: run stoke start to rebuild and launch the app")
+        assertAnswer(added, 2, "Legend.swift is not part of the hot build", hint: fixIt)
+
+        // What the hint says to do: the added file is then part of the build, and the failure is no longer named.
+        try edit(added, "\"wide\"", "320")
+        try edit(style, property, "")
+        try edit(Self.model, "count += \"1\"\n", "count += 1\n")
+        let started = Self.stoke(["start", "--device", Self.device])
+        XCTAssertEqual(started.status, 0, started.output)
+        let after = wait(added)
+        XCTAssertEqual(after.status, 0, after.output)
+        XCTAssertFalse(after.output.contains("fresh rebuild failed"), after.output)
+    }
+
     /// `wait` waited out its timeout too when the files on disk build into an app that crashes at launch: the old app has ended by then, so
     /// nothing runs, and a later edit cannot load either.
     func testZBuildThatCrashesAtLaunchIsAnsweredAtOnce() throws {

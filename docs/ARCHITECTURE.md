@@ -411,7 +411,8 @@ Both hold only while the app that last reported `ready` still runs: once it has 
 Once the rebuild after the 50th load failed, or the watcher that ran it stopped, `wait` answers as if it had never been tried.
 While the old app runs, that is 0 for a file version it runs, and an edit still loads.
 When the app has ended or the watcher is gone, it is 3 as the stale check below says.
-Under every such answer `wait` prints `fresh rebuild failed:` with the reason, such as the compile errors, until an app reports `ready` again.
+Under every answer `wait` then prints `fresh rebuild failed:` with the reason, such as the compile errors, until an app reports `ready` again.
+That includes the 2 for a file that is not part of the hot build, such as an added file that stopped the rebuild itself.
 
 **events.jsonl.**
 One JSON object per line, written by the loader and the CLI, with today's names and fields kept: `event`, `t`, `file`, `ms`, `reason` and `views`.
@@ -613,6 +614,7 @@ Apps never copy them.
   - the 50th load triggers the fresh rebuild and relaunch
   - when another file does not compile at the 50th load, a file nobody edited answers 0 and names the failure, and the next load rebuilds once every file compiles
   - when the rebuilt app crashes at launch, `wait` answers 3 and names the failure, also for a later edit
+  - when an added file does not compile at the 50th load, `wait` names the failure under each kind of answer but the one at the timeout, also under the 2 for that file
   - after `relaunch`, an edit made before it answers 3
   - after the app ended, a file nobody edited answers 3
 - A written spec of what `wait` answers, `docs/proofs/WaitExit.lean`, in Lean 4.
