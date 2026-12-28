@@ -13,25 +13,12 @@ enum Shell {
     static func run(
         _ program: String, _ arguments: [String], environment: [String: String]? = nil, logPath: String? = nil
     ) throws -> CommandResult {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: program)
-        process.arguments = arguments
-        if let environment {
-            process.environment = ProcessInfo.processInfo.environment.merging(environment) { _, new in new }
-        }
-        process.standardInput = FileHandle.nullDevice
         if let logPath {
-            FileManager.default.createFile(atPath: logPath, contents: nil)
-            guard let handle = FileHandle(forWritingAtPath: logPath) else {
-                throw StokeError("cannot write \(logPath)")
-            }
-            defer { try? handle.close() }
-            process.standardOutput = handle
-            process.standardError = handle
-            try process.run()
+            let process = try start(program, arguments, environment: environment, logPath: logPath)
             process.waitUntilExit()
             return CommandResult(status: process.terminationStatus, output: "")
         }
+        let process = prepared(program, arguments, environment)
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = pipe
@@ -40,6 +27,36 @@ enum Shell {
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         return CommandResult(status: process.terminationStatus, output: String(decoding: data, as: UTF8.self))
+    }
+
+    /// Starts a program and returns while it runs. Its output goes to the file at `logPath`, because a pipe that nobody
+    /// reads yet would stop the program once it is full.
+    static func start(
+        _ program: String, _ arguments: [String], environment: [String: String]? = nil, logPath: String
+    ) throws -> Process {
+        FileManager.default.createFile(atPath: logPath, contents: nil)
+        guard let handle = FileHandle(forWritingAtPath: logPath) else {
+            throw StokeError("cannot write \(logPath)")
+        }
+        defer { try? handle.close() }
+        let process = prepared(program, arguments, environment)
+        process.standardOutput = handle
+        process.standardError = handle
+        try process.run()
+        return process
+    }
+
+    private static func prepared(
+        _ program: String, _ arguments: [String], _ environment: [String: String]?
+    ) -> Process {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: program)
+        process.arguments = arguments
+        if let environment {
+            process.environment = ProcessInfo.processInfo.environment.merging(environment) { _, new in new }
+        }
+        process.standardInput = FileHandle.nullDevice
+        return process
     }
 
     static func xcrun(_ arguments: [String], environment: [String: String]? = nil) throws -> CommandResult {

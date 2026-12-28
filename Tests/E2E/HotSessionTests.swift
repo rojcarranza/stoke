@@ -121,6 +121,43 @@ final class HotSessionTests: SimulatorSessionCase {
         XCTAssertEqual(wait(Self.contentView).status, 0)
     }
 
+    /// Bug: an import added beside a changed body was answered with exit 0 when it broke code that the edit did not
+    /// touch, since only the changed body was compiled. RealityKit has a `Scene` too, so the one in this file's `App`
+    /// became ambiguous. No other test edits StokeTestApp.swift.
+    func test7AddedImportMustFitTheWholeFile() throws {
+        let file = Self.app.appendingPathComponent("StokeTestApp/StokeTestApp.swift").path
+        let built = try String(contentsOfFile: file, encoding: .utf8)
+        func save(importing module: String, showing view: String) throws {
+            try built.replacingOccurrences(of: "import SwiftUI\n", with: "import \(module)\nimport SwiftUI\n")
+                .replacingOccurrences(
+                    of: "            ContentView(counter: counter)\n",
+                    with: """
+                                    ContentView(counter: counter)
+                                        .overlay(alignment: .bottomLeading) { \(view) }
+
+                        """
+                )
+                .write(toFile: file, atomically: true, encoding: .utf8)
+        }
+        try save(importing: "RealityKit", showing: "Color.black.frame(width: 60, height: 60)")
+        // The first compile with RealityKit builds its module, which can take minutes on a busy Mac.
+        let broken = wait(file, timeout: 600)
+        XCTAssertEqual(broken.status, 1, broken.output)
+        XCTAssertTrue(broken.output.contains("\(file):8:20: error: 'Scene' is ambiguous"), broken.output)
+        assertColor(try screenshot(), x: 30, y: 810, (255, 255, 255), "the last good code keeps running")
+
+        // The body needs its import, and nothing else in the file minds it.
+        try save(
+            importing: "Charts",
+            showing: "Chart {}.frame(width: 60, height: 60).background(Color(red: 0.10, green: 0.30, blue: 0.90))")
+        let loaded = wait(file, timeout: 600)
+        XCTAssertEqual(loaded.status, 0, loaded.output)
+        XCTAssertTrue(loaded.output.contains("reloaded"), loaded.output)
+        assertColor(try screenshot(), x: 30, y: 810, (26, 77, 230), "the chart's background")
+        try built.write(toFile: file, atomically: true, encoding: .utf8)
+        XCTAssertEqual(wait(file).status, 0)
+    }
+
     // MARK: PRD 6.1: status pill and shot
 
     func test8ShotLeavesThePillOut() throws {

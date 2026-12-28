@@ -56,7 +56,7 @@ The first edit is fast because `start` compiles a warm-up file while the app lau
 | A number, color or text inside a view body | reloads live |
 | A modifier added to or removed from a view | reloads live |
 | The body of a function or computed property on a non-generic top-level type, `private` ones included | reloads live |
-| An import added in the same file as a changed body | reloads live |
+| An import added in the same file as a changed body | reloads live when the whole file compiles with it |
 | Only import lines changed, or an import removed or changed | exit 2: rebuild needed |
 | A stored property added, removed or changed | exit 2 |
 | A member added or removed, or a signature changed | exit 2 |
@@ -64,7 +64,7 @@ The first edit is fast because `start` compiles a warm-up file while the app lau
 | A generic type or generic function, or top-level code | exit 2 |
 | Stored properties or enum cases in another order | exit 2 |
 | A file that was not part of the hot build | exit 2 |
-| Code that does not compile | exit 1: `path:line:column: error: message`; exit 2 when the syntax error is outside the changed bodies |
+| Code that does not compile, also unchanged code that an added import breaks | exit 1: `path:line:column: error: message`; exit 2 when the syntax error is outside the changed bodies |
 | A change that compiles but fails to load | exit 2, with the load error |
 
 Every exit 2 says why: a refused edit names the declaration or file and the reason, and a failed load gives the load error.

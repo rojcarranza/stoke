@@ -9,6 +9,8 @@ Release notes for each version are also on the [releases page](https://github.co
 - `stoke wait` no longer answers exit 0 for a change of layout that changes the code, such as `a - b` split into `a` and `-b` on the next line, or for enum cases or stored properties in another order.
 - A changed body of a function with a `some` parameter, a second type of a name the file already has, and a property that gains or loses a setter or begins to throw now answer exit 2.
   They used to be loaded.
+- `stoke wait` answers exit 1, with the compiler's error, when an added import breaks code in the same file that the edit did not touch, such as a name that two modules now have.
+  It used to load the changed body and answer exit 0, although the file no longer compiled.
 - `stoke wait` answers exit 2 when only a file's imports changed, or when an import was removed or changed.
   It used to answer exit 0, also for a file that no longer compiled.
 - `stoke wait` exits 3 once the app has ended, also for a file nobody edited or one it had already answered, instead of 0.
