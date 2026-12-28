@@ -6,7 +6,7 @@ rules for it. Three more rules are proved here. The first two are parts of R1 an
   - Once that app has ended and no fresh rebuild is under way, `stoke wait` answers at once: 1 or 2 when that is
     the answer to this version of the file, and 3 otherwise.
   - At its timeout, `stoke wait` says that this version of the file is still compiling exactly when the watcher began
-    to compile it last and that compile has not ended.
+    to compile it last, that compile has not ended and the watcher has begun nothing else.
 
 An edit that only a rebuild brings into the app makes `wait` ask the watcher for one, and look again. Two rules are
 proved for that, for a log of any length too:
@@ -41,6 +41,9 @@ inductive Event
   | loadFailed (generation : Nat)
   /-- `wait` asks the watcher for a rebuild. -/
   | asked
+  /-- The watcher starts on another file, and compiles it as this generation unless it refuses it or has nothing to
+  load. The one line about another file that matters here: the watcher does one thing at a time. -/
+  | other (generation : Option Nat)
 deriving DecidableEq
 
 inductive Answer | reloaded | unchanged | compileError | rebuild | stale | pending
@@ -76,11 +79,15 @@ def Event.starts : Event → Option Version
   | _ => none
 
 def Event.aboutTheFile : Event → Bool
-  | .ready _ | .building | .rebuildFailed _ | .watching | .asked => false
+  | .ready _ | .building | .rebuildFailed _ | .watching | .asked | .other _ => false
   | _ => true
 
 def Event.aboutARebuild : Event → Bool
   | .building | .rebuildFailed _ => true
+  | _ => false
+
+def Event.isOther : Event → Bool
+  | .other _ => true
   | _ => false
 
 /-- Whether the last event about a fresh rebuild is its start. -/
@@ -178,24 +185,26 @@ inductive Unanswered | compiling | notLoaded
 deriving DecidableEq
 
 /-- `dropped` holds the generations whose bundle is in drop/: the watcher writes no line when a compile ends in one. It
-does one thing at a time, so a compile is over too once it wrote about a fresh rebuild. -/
+does one thing at a time, so once it wrote about a fresh rebuild or started on another file, it does not compile this
+one. That compile is over then, or it is yet to come: before the watcher drops a bundle, it writes `compiling` for each
+file that it is about to try again. Another file may then take the generation of that line. -/
 def unanswered (log : List Event) (now : Now) (dropped : List Nat) : Option Unanswered :=
   match lastStart (current log) with
   | some (.compiling v g, rest) =>
-    if v = now.onDisk ∧ outcome g rest = none then
+    if v = now.onDisk ∧ outcome g rest = none ∧ .other (some g) ∉ rest then
       if g ∈ dropped then some .notLoaded
-      else if rest.any Event.aboutARebuild then none else some .compiling
+      else if rest.any (fun e => e.aboutARebuild || e.isOther) then none else some .compiling
     else none
   | _ => none
 
 /-- The lines that tell how a compiled generation ended: from the loader, the compiler or the linker. -/
 def Event.ends (g : Nat) (e : Event) : Prop := e = .reloaded g ∨ e = .failed g ∨ e = .loadFailed g
 
-/-- The watcher began to compile this version, and nothing after that tells that the compile ended: no app reported
-ready, the watcher started on no other version and on no rebuild, the generation has no outcome and no bundle. -/
+/-- The watcher began to compile this version, and nothing after that tells that it does something else: no app reported
+ready, the watcher started on no other version or file and on no rebuild, the generation has no outcome and no bundle. -/
 def StillCompiling (log : List Event) (v : Version) (dropped : List Nat) : Prop :=
   ∃ before g after, log = before ++ .compiling v g :: after ∧ g ∉ dropped
-    ∧ ∀ e ∈ after, (∀ b, e ≠ .ready b) ∧ e.starts = none ∧ e.aboutARebuild = false ∧ ¬ e.ends g
+    ∧ ∀ e ∈ after, (∀ b, e ≠ .ready b) ∧ e.starts = none ∧ e.aboutARebuild = false ∧ e.isOther = false ∧ ¬ e.ends g
 
 theorem standing_zero {now : Now} {building : Bool} {a : Answer}
     (h : (standing now building a).exit = some 0) : now.appRuns = true := by
@@ -322,7 +331,7 @@ theorem still_compiling_is_said_exactly_while_it_compiles (log : List Event) (no
         case isFalse absent =>
           split at said
           case isTrue => simp at said
-          case isFalse noRebuild =>
+          case isFalse nothingElse =>
             obtain ⟨⟨between, split⟩, quiet⟩ := lastStart_some found
             obtain ⟨⟨first, whole⟩, noReady⟩ : (∃ before, log = before ++ current log)
                 ∧ ∀ e ∈ current log, ∀ b, e ≠ .ready b := by
@@ -331,8 +340,10 @@ theorem still_compiling_is_said_exactly_while_it_compiles (log : List Event) (no
               | none => exact ⟨⟨[], rfl⟩, by simpa using sinceReady_none h⟩
               | some found => exact sinceReady_some h
             refine ⟨first ++ between, g, rest, by rw [← same.1, whole, split]; simp, absent, fun e inside => ?_⟩
-            exact ⟨noReady e (by simp [split, inside]), quiet e inside,
-              by simpa using List.any_eq_false.mp (by simpa using noRebuild) e inside, outcome_none.mp same.2 e inside⟩
+            simp at nothingElse
+            obtain ⟨noRebuild, notOther⟩ := nothingElse e inside
+            exact ⟨noReady e (by simp [split, inside]), quiet e inside, noRebuild, notOther,
+              outcome_none.mp same.2.1 e inside⟩
   · rintro ⟨before, g, after, rfl, absent, quiet⟩
     have noReady : ∀ e ∈ Event.compiling now.onDisk g :: after, ∀ b, e ≠ .ready b := by
       intro e inside
@@ -346,10 +357,11 @@ theorem still_compiling_is_said_exactly_while_it_compiles (log : List Event) (no
       unfold current
       rw [sinceReady_end _ _ noReady]
       cases sinceReady before <;> simp [started]
-    have none : outcome g after = none := outcome_none.mpr fun e inside => (quiet e inside).2.2.2
-    have noRebuild : after.any Event.aboutARebuild = false :=
-      List.any_eq_false.mpr fun e inside => by simp [(quiet e inside).2.2.1]
-    simp [unanswered, found, none, absent, noRebuild]
+    have none : outcome g after = none := outcome_none.mpr fun e inside => (quiet e inside).2.2.2.2
+    have nothingElse : after.any (fun e => e.aboutARebuild || e.isOther) = false :=
+      List.any_eq_false.mpr fun e inside => by simp [(quiet e inside).2.2.1, (quiet e inside).2.2.2.1]
+    have own : .other (some g) ∉ after := fun inside => by simpa [Event.isOther] using (quiet _ inside).2.2.2.1
+    simp [unanswered, found, none, absent, nothingElse, own]
 
 /-- The rules are not met by never answering 0: a file nobody edited answers 0 while the app runs. -/
 example : (waitAnswer [.ready true, .watching] ⟨.built, true, true, true⟩).exit = some 0 := by decide
@@ -466,6 +478,8 @@ def Event.word : Event → String
   | .failed g => s!"failed-{g}"
   | .loadFailed g => s!"load-failed-{g}"
   | .asked => "rebuild-asked"
+  | .other none => "other"
+  | .other (some g) => s!"other-{g}"
 
 def Version.read : String → Except String Version
   | "built" => .ok .built
@@ -489,6 +503,8 @@ def Event.read (place : Nat) (word : String) : Except String Event :=
   | ["reloaded", g] => return .reloaded (← readNumber g)
   | ["failed", g] => return .failed (← readNumber g)
   | ["load", "failed", g] => return .loadFailed (← readNumber g)
+  | ["other"] => .ok (.other none)
+  | ["other", g] => return .other (some (← readNumber g))
   | _ => .error s!"{word} is no event"
 
 def readLog (place : Nat) : List String → Except String (List Event)

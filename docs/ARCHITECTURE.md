@@ -494,7 +494,10 @@ The exit code is 3 whatever became of the edit, and the words after `no answer:`
 
 - the watcher still compiles this version: `is still compiling: its compile began N s ago and goes on`, with the hint to run `wait` again;
 - its bundle is in `drop/` and the app has not loaded it: `compiled as generation N, and the app has not loaded it yet`;
-- anything else, such as an edit the watcher has not started on because it still compiles an earlier one: `nothing came back`.
+- anything else, such as an edit the watcher has not started on because it still compiles another one: `nothing came back`.
+
+The watcher does one thing at a time, so its compile of a version is over, or yet to come, once it has started on another file or a fresh rebuild.
+An edit about to be tried again (section 7) counts as compiling from the event that says so until the watcher starts on something else.
 
 **events.jsonl.**
 One JSON object per line, written by the loader and the CLI, with that earlier tool's names and fields kept: `event`, `t`, `file`, `ms`, `reason` and `views`.
@@ -797,7 +800,7 @@ Apps never copy them.
   - R9 and R10: `proofs/Rules/R9.lean` and `proofs/Rules/R10.lean` prove them for the spec of `wait` above, for every event log.
     `proofs/cases/R9.txt` and `R10.txt` list logs with what `wait` finds beside them, and the spec and `stoke wait` must answer each one alike, with what `wait` says at its timeout.
     The script writes most of these logs itself.
-    In the others stoke's own watcher loads or refuses an edit or is held up in its compile, or its fresh rebuild fails, and the log it writes must be the one in the list.
+    In the others stoke's own watcher loads or refuses an edit, is held up in its compile or tries it again later, or its fresh rebuild fails, and the log it writes must be the one in the list.
     That rebuild fails while it copies the kept build, builds, puts the kept build back, installs or launches, or because the watcher is killed, and once the next load tries it again.
     R10 is about waiting for the answer: after an exit 0, `wait --check` also waits up to 30 s for the screen's tree, which that proof leaves out.
 - `scripts/check-wait-proof.sh` checks the proof in `docs/proofs`, the five rules proved in `Wait.lean` itself and the tables.

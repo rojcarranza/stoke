@@ -8,13 +8,15 @@ A case is `<how> <file> <app> <watcher> <saved> | <events>`, in the words that p
   app      app-runs or app-ended: the app that last reported ready
   watcher  watcher-runs or watcher-stopped
   saved    saved-before or saved-after: before or after the watcher began reading the files
-  events   the lines of events.jsonl about the session or this file, a generation as a number. dropped-1 is no line: it
-           says that generation 1, which has no answer in the log, has its bundle in drop/"""
+  events   the lines of events.jsonl about the session or this file, a generation as a number. other-1 is
+           the watcher starting to compile another file as generation 1, other that it had nothing to compile there.
+           dropped-1 is no line: it says that generation 1, which has no answer in the log, has its bundle in drop/"""
 
 import fcntl
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -36,10 +38,13 @@ def write_log(session, words, pid):
         name, *rest = word.split("-")
         if word in BUILDS:
             event |= {"event": "ready", "sourceId": BUILDS[word], "pid": pid}
-        elif word in ["building", "watching"]:
+        elif word in ["building", "watching", "rebuild-asked"]:
             event |= {"event": word}
         elif word == "rebuild-failed":
             event |= {"event": word, "reason": f"reason {place}"}
+        elif name == "other":
+            event |= {"file": f"{session.folder}/Badge.swift", "digest": digest(b"")}
+            event |= {"event": "compiling", "generation": int(rest[0])} if rest else {"event": "unchanged"}
         else:
             event["file"] = path
             if name in ["compiling", "unchanged", "refused"]:
@@ -66,10 +71,12 @@ def read_log(session, path, versions):
         build = json.load(state)["sourceId"]
     words, reasons = [], []
     for event in session.events():
-        if event.get("file") not in [None, path]:
-            continue
         name, version, number = event["event"], versions.get(event.get("digest")), event.get("generation")
-        if name == "ready":
+        if event.get("file") not in [None, path]:
+            if name != "compiling" and (name not in ["unchanged", "rebuild"] or number is not None):
+                continue
+            name = f"other-{number}" if name == "compiling" else "other"
+        elif name == "ready":
             name = "ready" if event["sourceId"] == build else "ready-other-build"
         elif name == "rebuild" and number is None:
             name = f"refused-{version}"
@@ -124,6 +131,9 @@ TRACES = {
     "loads": {}, "refused": {}, "same-code": {}, "left-behind": {},
     "still-compiles": {"compile": "while :; do sleep 1; done"},
     "does-not-compile": {"compile": "echo 'Card.swift:2:27: error: no such thing'; exit 1"},
+    # The edit adds an import and does not compile, so it is tried again once another file's edit compiles. By then a
+    # third file is saved, and its compile comes first and never ends.
+    "tried-later": {"compile": "echo 'Card.swift:3:27: error: no such thing'; exit 1"},
     "build-fails": {"build": "exit 65"},
     "install-fails": {"install": "exit 1"},
     "launch-fails": {"on_launch": "exit 1"},
@@ -136,18 +146,19 @@ TRACES = {
 }
 TAKEN_UP = {
     "loads": "compiling", "still-compiles": "compiling", "refused": "rebuild", "same-code": "unchanged",
-    "does-not-compile": "failed"}
+    "does-not-compile": "failed", "tried-later": "failed"}
 REBUILDS = [
     "build-fails", "install-fails", "launch-fails", "copy-fails", "restore-fails", "watcher-killed", "tries-again"]
 EDITS = {
     "refused": CARD.replace("count = 0", "count = 1"),
     "same-code": CARD.replace("    var count", "    // A comment.\n    var count"),
+    "tried-later": f"import Added\n{TEXTS['edited']}",
 }
 
 
 def trace(folder, how, file, app, watcher):
     """Lets the shipped watcher write the log, and gives the case as it came out and what `wait` answers."""
-    built = {f"{name}.swift": CARD.replace("Card", name) for name in ["Card", "Badge", "Footer"]}
+    built = {f"{name}.swift": CARD.replace("Card", name) for name in ["Badge", "Card", "Footer"]}
     session = DeveloperSession(folder, built, generation=49 if how in REBUILDS else 0)
     outside = session.write("Outside.swift", "struct Outside {}\n")
     path = {"built": f"{folder}/Badge.swift", "edited": f"{folder}/Card.swift", "outside": outside}[file]
@@ -180,6 +191,16 @@ def trace(folder, how, file, app, watcher):
             session.until("the watcher to take the edit up", lambda: session.last(TAKEN_UP[how]))
             if how == "loads":
                 session.until("the bundle", lambda: os.path.exists(f"{session.drop}/gen-1.bundle"))
+            if how == "tried-later":
+                go = f"{folder}/go"
+                session.on("compile", 'case "$*" in *gen-2*) while :; do sleep 1; done ;; esac\n'
+                           f"while [ ! -f {shlex.quote(go)} ]; do sleep 0.05; done")
+                for name in ["Footer", "Badge"]:
+                    session.write(f"{name}.swift", built[f"{name}.swift"].replace(f'"{name}"', '"Edited"'))
+                    if name == "Footer":
+                        session.until("its compile", lambda: session.last("compiling")["file"].endswith("Footer.swift"))
+                session.write("go", "")
+                session.until("the third file", lambda: session.last("compiling")["file"].endswith("Badge.swift"))
         if app == "app-ended":
             session.end_app()
         if watcher == "watcher-stopped":

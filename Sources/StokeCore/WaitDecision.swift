@@ -98,7 +98,7 @@ public enum WaitDecision {
     }
 
     /// What the log and `drop/` tell of a version while `decide` answers `pending`, or nil when the watcher has not
-    /// started on it or a fresh rebuild came after it.
+    /// started on it, or went on to another file or a fresh rebuild first.
     ///
     /// - Parameter dropped: the generations whose bundle is in `drop/`, read after `events`: the watcher writes no event
     ///   when a compile ends in a bundle.
@@ -108,11 +108,13 @@ public enum WaitDecision {
         let started = since[index]
         let after = since[(index + 1)...]
         guard started.event == "compiling", started.digest == digest, let generation = started.generation,
-            !after.contains(where: { $0.file == file && $0.generation == generation })
+            !after.contains(where: { $0.generation == generation && ($0.file == file || startsVersion($0)) })
         else { return nil }
         if dropped.contains(generation) { return .notLoaded(started) }
-        // The watcher does one thing at a time, so a compile is over once it wrote about a rebuild.
-        return after.contains(where: isAboutRebuild) ? nil : .compiling(started)
+        // The watcher does one thing at a time, so it does not compile this version once it wrote about a rebuild or
+        // started on another file. That compile may be yet to come: before the watcher drops a bundle, it writes
+        // `compiling` for each file that it is about to try again, and another file may then take that generation.
+        return after.contains(where: { isAboutRebuild($0) || startsVersion($0) }) ? nil : .compiling(started)
     }
 
     /// Why the last fresh rebuild that failed since the app last reported ready gave no new app, or nil when none did.
