@@ -121,8 +121,9 @@ class DeveloperSession(Session):
         self.until("the app to end", lambda: not runs(pid))
 
     def stop_watcher(self):
-        # Its command line names the settings file, and so do the builds that it started.
-        subprocess.run(["pkill", "-9", "-f", re.escape(self.folder)], check=False)
+        # Its command line names the settings file, and so do the builds that it started. The slash keeps a session in
+        # `1` from ending the processes of one in `10`, which runs beside it.
+        subprocess.run(["pkill", "-9", "-f", re.escape(f"{self.folder}/")], check=False)
         if self.watcher:
             self.watcher.wait()
 

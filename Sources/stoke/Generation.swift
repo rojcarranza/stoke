@@ -12,10 +12,13 @@ struct GenerationBuilder {
         case linkError(String)
     }
 
-    /// A file of the app with the text of the save that is being answered.
-    struct EditedFile {
+    /// What to compile beside the replacement, which leaves out the code that stays as built.
+    struct AppCheck {
         let path: String
-        let text: String
+        /// The text of each file that is not as built, once the edit loads.
+        let edited: [String: String]
+        /// Whether to check every file, and not only the edited one.
+        let everyFile: Bool
     }
 
     var compile: CompileCommand { state.compile }
@@ -30,52 +33,60 @@ struct GenerationBuilder {
         ]
     }
 
-    /// The command that compiles one whole file of the app, as the hot build did, and keeps nothing.
+    /// The commands that check the app with an edit, as the hot build compiled it, and keep nothing.
     ///
-    /// `swiftc` gets that file as its only input, so it compiles no other. It reads what the others declare, and takes
-    /// them from the overlay, so an unfinished edit in one of them does not count against this file. They are passed
-    /// on to the compiler itself, since `swiftc` stops at an input that is no longer on disk.
-    func wholeFileArguments(path: String, overlay: String) -> [String] {
-        let others = compile.sources.filter { $0.hasSuffix(".swift") && $0 != path }
-        return compile.arguments + [
-            "-emit-sil", "-module-name", context.settings.module, "-module-cache-path", context.paths.moduleCache,
-            "-vfsoverlay", overlay, path, "-o", "/dev/null",
-        ] + others.flatMap { ["-Xfrontend", $0] }
+    /// `swiftc` compiles each file it is given, so for the edited file alone the others go to the compiler itself,
+    /// which reads what they declare. Every file gets a type check only, since that alone runs on all cores: a full
+    /// compile that writes nothing is a single process, four times slower on 200 files.
+    func checkArguments(_ check: AppCheck, overlay: String) -> [[String]] {
+        let files = compile.sources.filter { $0.hasSuffix(".swift") }
+        let common =
+            compile.arguments + [
+                "-module-name", context.settings.module, "-module-cache-path", context.paths.moduleCache, "-vfsoverlay",
+                overlay,
+            ]
+        let cores = String(ProcessInfo.processInfo.activeProcessorCount)
+        let editedFile =
+            ["-emit-sil", check.path, "-o", "/dev/null"]
+            + files.filter { $0 != check.path }.flatMap { ["-Xfrontend", $0] }
+        let everyFile = ["-typecheck", "-enable-batch-mode", "-j", cores] + files
+        return (check.everyFile ? [everyFile, editedFile] : [editedFile]).map { common + $0 }
     }
 
-    /// Begins to compile the whole edited file, with every other file as built. The overlay puts both texts at the
-    /// files' own paths, so an error names the file that was edited, and a later save cannot change what is compiled.
-    private func startWholeFile(_ file: EditedFile, base: String) throws -> Process {
-        let text = "\(base)-whole.swift"
-        try Data(file.text.utf8).write(to: URL(fileURLWithPath: text))
-        let roots = compile.sources.filter { $0.hasSuffix(".swift") }.map { source in
-            [
-                "type": "file", "name": source,
-                "external-contents": source == file.path ? text : context.paths.builtCopy(of: source),
-            ]
+    /// Begins those commands, each with its log. The overlay puts every text at the file's own path, so an error names
+    /// that path, and a file on disk that the app does not run, such as one with an unfinished edit or one that is
+    /// gone, changes nothing.
+    private func start(_ check: AppCheck, base: String) throws -> [(process: Process, log: String)] {
+        var roots: [[String: String]] = []
+        for (index, source) in compile.sources.enumerated() where source.hasSuffix(".swift") {
+            var contents = context.paths.builtCopy(of: source)
+            if let text = check.edited[source] {
+                contents = "\(base)-app-\(index).swift"
+                try Data(text.utf8).write(to: URL(fileURLWithPath: contents))
+            }
+            roots.append(["type": "file", "name": source, "external-contents": contents])
         }
         let overlay: [String: Any] = ["version": 0, "use-external-names": false, "roots": roots]
         try JSONSerialization.data(withJSONObject: overlay).write(to: URL(fileURLWithPath: "\(base)-overlay.json"))
-        return try Shell.start(
-            compile.swiftc, wholeFileArguments(path: file.path, overlay: "\(base)-overlay.json"),
-            logPath: "\(base)-whole.log")
+        return try checkArguments(check, overlay: "\(base)-overlay.json").enumerated().map { index, arguments in
+            let log = "\(base)-app-\(index).log"
+            return (try Shell.start(compile.swiftc, arguments, logPath: log), log)
+        }
     }
 
-    /// - Parameter wholeFile: the edited file, when its imports are not those of the build. An import can break code
-    ///   that the edit left alone, which is not in the replacement, so then the whole file has to compile too.
-    func build(generation: Int, source: String, wholeFile: EditedFile?) throws -> Outcome {
+    /// - Parameter check: needed when a file has an import that the build lacks. Such an import counts for the code of
+    ///   every file, and the replacement is compiled without the other files' imports.
+    func build(generation: Int, source: String, check: AppCheck?) throws -> Outcome {
         let folder = context.paths.generations
         let base = "\(folder)/gen-\(generation)"
         try Data(source.utf8).write(to: URL(fileURLWithPath: "\(base).swift"))
-        let whole = try wholeFile.map { try startWholeFile($0, base: base) }
+        let checks = try check.map { try start($0, base: base) } ?? []
         let moduleName = "Stoke_\(context.settings.module)_gen\(generation)"
         let compiled = try Shell.run(
             compile.swiftc, compileArguments(source: "\(base).swift", object: "\(base).o", moduleName: moduleName))
-        if let whole {
-            whole.waitUntilExit()
-            if whole.terminationStatus != 0 {
-                return compileError(try String(contentsOfFile: "\(base)-whole.log", encoding: .utf8))
-            }
+        checks.forEach { $0.process.waitUntilExit() }
+        if let failed = checks.first(where: { $0.process.terminationStatus != 0 }) {
+            return compileError(try String(contentsOfFile: failed.log, encoding: .utf8))
         }
         guard compiled.status == 0 else { return compileError(compiled.output) }
         let linked = try Shell.xcrun(linkArguments(object: "\(base).o", bundle: "\(base).bundle"))

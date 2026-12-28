@@ -245,7 +245,7 @@ On save it parses both the built copy and the edited file with SwiftSyntax and c
 | Edit | Answer |
 | --- | --- |
 | Body of a function or computed property on a non-generic top-level type, `private` ones included | allowed, replaced |
-| Import added, with a changed body in the same file | allowed: the compiler then checks the whole file with it ([section 7](#7-compile-and-link)) |
+| Import added, with a changed body in the same file | allowed: the compiler then checks the whole app with it ([section 7](#7-compile-and-link)) |
 | Only import lines changed, or an import removed or changed | exit 2, names the import |
 | Stored property added, removed or changed | exit 2, names the declaration |
 | Member added or removed | exit 2 |
@@ -264,7 +264,7 @@ On save it parses both the built copy and the edited file with SwiftSyntax and c
 Every refusal names the declaration (or the file) and the reason, before compiling.
 Refusing early is why "rebuild needed" answers in under a second: built, 0.06 to 0.13 s from the save (median 0.07 s, [product requirements, section 3](PRD.md#time-targets)).
 
-Unless an edit adds an import ([section 7](#7-compile-and-link)), only the changed bodies are compiled, so no compiler would report a syntax error outside them.
+Unless an import was added since the build ([section 7](#7-compile-and-link)), only the changed bodies are compiled, so no compiler would report a syntax error outside them.
 The check reports it instead, with the place and the words that Swift's own parser library gives.
 That library accepts two layouts that the compiler refuses, so the check looks for them itself: a `#if` on the line of the expression it follows, and code on the line of a `#warning` or `#error`.
 Such an error comes before every refusal but that of a file not in the built set: without the closing brace of one function, the next function reads as removed.
@@ -283,7 +283,7 @@ The rows that are not listed there (protocols, undeclared extensions, `App` and 
 A generation compiles only the changed bodies, with the edited file's imports.
 A declaration that stays as built is not compiled again, so nothing would notice that it needs an import that is gone, and an edit to imports alone would not be compiled at all.
 Both answer exit 2.
-An added import can also break a declaration that stays as built, for example by making a name in it ambiguous.
+An added import can also break a declaration that stays as built, in this file or another, for example by making a name in it ambiguous.
 The check cannot tell that from the text, so the compile step does.
 
 ## 7. Compile and link
@@ -320,25 +320,40 @@ swiftc <the module's flags from the hot build> -emit-object -parse-as-library \
 
 A unique module name per generation avoids symbol collisions between generations.
 
-**Whole-file compile.**
-An edit whose imports are not those of the build is compiled a second time, beside the first: the whole edited file, as part of the app's own module.
+**Whole-app check.**
+Swift lets one file use the members that another file's import adds.
+So an added import can break a file nobody edited, for example by making a call there ambiguous, or a later edit of another file.
+While the app has an import that the build lacks, or an edit adds one, each edit is therefore compiled a second time, beside the first: the whole edited file, as part of the app's own module.
 
 ```
 swiftc <the module's flags from the hot build> -emit-sil -module-name <app> \
        -vfsoverlay gen-<N>-overlay.json MyView.swift -o /dev/null -Xfrontend <each other file>
 ```
 
-The overlay gives the compiler the edited text of this file and the copy as built of every other one, each at its own path.
+An edit that changes its file's imports also gets a type check of every file, beside those two.
+A changed body can't break another file, so the later edits with the same imports skip this step.
+
+```
+swiftc <the module's flags from the hot build> -typecheck -enable-batch-mode -j <cores> -module-name <app> \
+       -vfsoverlay gen-<N>-overlay.json <every file>
+```
+
+The overlay gives the compiler each file as the app runs it, at the file's own path: the edited text of this file, the text last loaded of a file edited earlier, and the copy as built of every other one.
 So an error names the real path and line, and an unfinished edit in another file does not count against this one.
-When it fails, the edit answers exit 1 with its errors and nothing loads.
-Every later edit of the file takes this step too, until a build holds the import.
+When one of them fails, the edit answers exit 1 with its errors, also those in other files, and nothing loads.
+The cause may be in another file, so once an edit of another file compiles, the watcher tries this one again without a new save.
+It writes `compiling` for this one before it hands that other edit to the loader, so whoever has `wait`'s answer for the other file no longer gets the old error for this one.
 
-It compiles the edited file alone, which leaves two cases out:
+Two cases are left out:
 
-- Swift lets one file use the members that another file's import adds, so an added import can make a call in a file nobody edited ambiguous.
-  That edit loads, and the next full build fails.
 - An added import can change what unchanged code means and still compile, for example by bringing a closer overload.
   The unchanged code keeps running as built until the next build.
+- A type check leaves out what the compiler checks last, such as a missing `return` or a value sent to another actor and used again.
+  An import that breaks only such a check, in a file nobody edited, loads, and the next full build fails.
+
+Measured on a hosted Mac with three cores, on copies of the test app's files: the type check of every file took 0.7 to 1.1 s for 11 files, 1.3 to 2.1 s for 110 and 2.3 to 2.7 s for 220.
+The edited file alone took 0.4 to 0.8 s at each size.
+A full compile of every file that writes nothing runs in one process, and took 9.6 to 11.0 s for 220.
 
 **Link.**
 
@@ -471,7 +486,7 @@ New fields: `generation`, `sourceId`, `pid` on `ready`, `seq` on `pill-hidden` a
 | --- | --- | --- |
 | `ready` | loader | the app's first scene is active and the loader watches `drop/` |
 | `watching` | CLI | the watcher has handled every file that differed from the build and watches for saves; `t` is when it began reading the files |
-| `compiling` | CLI | an allowed edit starts compiling as generation N, or the edit check found a syntax error and `failed` follows |
+| `compiling` | CLI | an allowed edit starts compiling as generation N, or is about to be tried again (section 7), or the edit check found a syntax error and `failed` follows |
 | `reloaded` | loader | generation N loaded and two frames were drawn since the `load` notification |
 | `failed` | CLI | the edit did not compile; `errors` holds the lines |
 | `rebuild` | CLI or loader | the edit check refused the edit, the bundle did not link, or it did not load |
@@ -483,7 +498,7 @@ New fields: `generation`, `sourceId`, `pid` on `ready`, `seq` on `pill-hidden` a
 | `stopped` | CLI | `stop` ran |
 
 `wait` answers the version of the file on disk now, never an earlier one.
-The watcher handles the versions of a file in the order they were saved, and writes `compiling`, `unchanged` or a refusal's `rebuild` when it starts on one.
+The watcher handles the versions of a file in the order they were saved, and writes `compiling`, `unchanged` or a refusal's `rebuild` when it starts on one, or starts on it again.
 `wait` takes the newest of those for the file.
 When its digest is the file's digest, the answer is that event, or the outcome of its generation once the loader or linker writes it; otherwise the watcher has not reached this version yet.
 An older answer for the same text does not count: when a file goes back to text an earlier generation loaded, the app runs a later one until the watcher loads that text again.
@@ -664,7 +679,7 @@ Apps never copy them.
   - a stored-property edit answers 2 and names the property
   - a bundle with a symbol the app lacks answers 2 with the load error, and the screen keeps the last good code
   - a compile error, and a missing last brace, each answer 1 with the edited file's path and line
-  - an added import that breaks unchanged code of its file answers 1 and the screen keeps the last good code; one that a changed body needs answers 0
+  - an added import that breaks unchanged code answers 1 and the screen keeps the last good code; one that a changed body needs answers 0
   - `shot` leaves the pill out of the picture
   - the 50th load triggers the fresh rebuild and relaunch
   - when another file does not compile at the 50th load, a file nobody edited answers 0 and names the failure, and the next load rebuilds once every file compiles
@@ -693,7 +708,7 @@ Apps never copy them.
   It opens each bundle with the loader's own function, cut from `StokeLoader.m`; the rest of the loader, such as the two frames before a load, runs only in the end-to-end tests.
   For R3, R7, R9 and R10 small scripts take the place of Xcode and the simulator (`proofs/cases/developer.py`): they build, install and launch, and fail when told to.
   - R1: `proofs/tla/Wait.tla` is a written spec of a person who saves a file, the watcher, the loader, the app, `start`, `relaunch` and `wait`, each acting at any moment.
-    TLC tries every order of up to three saves, one fresh rebuild and one `start` or `relaunch`, with the app, the watcher, a compile, a load, a build and a launch failing anywhere.
+    TLC tries every order of up to three saves or new tries of the same version, one fresh rebuild and one `start` or `relaunch`, with the app, the watcher, a compile, a load, a build and a launch failing anywhere.
     `proofs/cases/R1.py` replays the orders that broke a weakened spec on `stoke`, with a small Mac program as the app, and plays the loader itself.
     The spec has one app, since a session has no more (section 8, proved under R11), and `proofs/cases/simulators.py` replays a `start` on another simulator.
     `wait` reads the log before it asks whether the app runs, so the rule holds for the code the app ran when `wait` read the log.
@@ -710,8 +725,10 @@ Apps never copy them.
     A failure leaves the app running and is noted down, the app always runs that code, and `wait` answers 1 for a version that does not compile and 2 for one that does not link or load.
     The spec takes from `dlopen` that a bundle loads whole or not at all.
     `proofs/cases/R4.py` replays edits that do not compile, link or load, among others a missing last brace, which the edit check answers itself, and two bundles that the loader takes at once, and asks the app what it runs.
-    `proofs/cases/imports.py` does the same for added imports, in every order of two out of six kinds of edit: one loads only when the whole file compiles with it.
+    `proofs/cases/imports.py` does the same for added imports, in every order of two out of seven kinds of edit: one loads only when the whole app compiles with it.
     All the while another file on disk lacks a member that the edited one uses, and that never counts against it.
+    Then two edited files break each other, in either order, and each loads once the other no longer stands in its way.
+    Last, an edit takes an added import away that a file nobody edited needs by then, and does not load.
     `wait` answers so from the moment the failure is in the log: when the app ended before that, it answers 3.
     It also answers 3 when the app runs another build than the session's (section 8).
     The spec leaves out the pill's file and `state.json`: `R4.py` tries a disk that refuses to write them, and every answer stays the same.
@@ -796,7 +813,7 @@ The failure column is inference from how Swift and the tools behave; no change w
 | `-enable-implicit-dynamic` | making all functions replaceable | Swift rejects `@_dynamicReplacement` of a declaration not marked dynamic; compile error, exit 1 |
 | `-enable-private-imports` | letting `@_private(sourceFile:) import` compile | every replacement fails to compile; exit 1 |
 | `SWIFT_ENABLE_OPAQUE_TYPE_ERASURE` | `some View` replacement | added modifiers fail to bind |
-| `swiftc -vfsoverlay`, a flag its help hides | compiling a whole edited file beside the others as built | an edit that adds an import answers exit 1; other edits load |
+| `swiftc -vfsoverlay`, a flag its help hides | checking the whole app with an edit that is not in the build | an edit that adds an import answers exit 1; other edits load |
 | `ENABLE_DEBUG_DYLIB=NO` | one executable | symbols live elsewhere; bundles fail to bind |
 | `SIMCTL_CHILD_DYLD_INSERT_LIBRARIES` | loader insertion | no loader, `start` fails |
 | the `builtin-SwiftDriver` line in `xcodebuild` output | the module's compile command | no line found, `start` fails |
