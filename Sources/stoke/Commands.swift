@@ -127,8 +127,9 @@ enum Commands {
             }
             let ready = events.last { $0.event == "ready" }
             let modified = modificationTime(path)
+            let digest = sha256Hex(data)
             let answer = WaitDecision.decide(
-                events: events, file: path, digest: sha256Hex(data), builtDigest: state.builtDigests[path],
+                events: events, file: path, digest: digest, builtDigest: state.builtDigests[path],
                 sourceId: state.sourceId, modified: modified,
                 watcherRunning: watcherRunning, appRunning: ready.map(appRuns) ?? true)
             switch answer {
@@ -152,12 +153,39 @@ enum Commands {
                     hint: "run stoke start to rebuild and launch the app with the files on disk")
             case .pending:
                 if now() > deadline {
-                    return answered(
-                        3, "no answer: nothing came back for \(path) within \(Int(timeout)) s",
-                        hint: "read \(context.paths.events) and \(context.paths.watcherLog), or run stoke start")
+                    let (answer, hint) = noAnswer(
+                        context, events: events, file: path, digest: digest, timeout: timeout)
+                    return answered(3, answer, hint: hint)
                 }
                 sleepSeconds(0.05)
             }
+        }
+    }
+
+    /// What `wait` prints at its timeout. An edit that is on its way must not read as one that stoke missed.
+    static func noAnswer(
+        _ context: Context, events: [Event], file: String, digest: String, timeout: Double
+    ) -> (answer: String, hint: String) {
+        let readLogs = "read \(context.paths.events) and \(context.paths.watcherLog), or run stoke start"
+        let dropped = try? FileManager.default.contentsOfDirectory(atPath: context.paths.drop)
+        let unanswered = dropped.flatMap {
+            WaitDecision.unanswered(events: events, file: file, digest: digest, dropped: droppedGenerations($0))
+        }
+        switch unanswered {
+        case .compiling(let event):
+            // The clock may have been set back since the compile began.
+            let seconds = max(0, Int(now() - event.t))
+            return (
+                "no answer: \(file) is still compiling: its compile began \(seconds) s ago and goes on",
+                "run stoke wait again; the file needs no new save"
+            )
+        case .notLoaded(let event):
+            return (
+                "no answer: \(file) compiled as generation \(event.generation ?? 0), and the app has not loaded it yet",
+                readLogs
+            )
+        case nil:
+            return ("no answer: nothing came back for \(file) within \(Int(timeout)) s", readLogs)
         }
     }
 

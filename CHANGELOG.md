@@ -15,6 +15,9 @@ Release notes for each version are also on the [releases page](https://github.co
 - `stoke wait` answers exit 2 when only a file's imports changed, or when an import was removed or changed.
   It used to answer exit 0, also for a file that no longer compiled.
 - `stoke wait` exits 3 once the app has ended, also for a file nobody edited or one it had already answered, instead of 0.
+- When `stoke wait` reaches its timeout, it says so when the edit is still compiling, and since when, or when it compiled and the app has not loaded it yet.
+  It used to say that nothing came back, as for an edit that stoke missed.
+  The exit code stays 3.
 - `stoke start`, `relaunch` and `stop` no longer signal the process number a past watcher left behind while a new watcher starts.
   By then it could be another program's.
 - A `stoke` command that looks for the watcher while one starts no longer makes that watcher fail with "another watcher already runs".

@@ -178,6 +178,27 @@ final class WaitDecisionTests: XCTestCase {
         }
     }
 
+    /// Bug: `wait` said that nothing came back for an edit whose compile took 114 s on a busy Mac, so it read as an edit
+    /// that stoke missed. These are the last events the test app's session wrote before the app loaded it.
+    func testAnEditOnItsWayIsNamedAtTheTimeout() throws {
+        let events = try Self.events(
+            #"""
+            {"event":"ready","generation":0,"pid":6413,"sourceId":"471246cbade615f0","t":1798426433.52333}
+            {"event":"watching","generation":0,"t":1798426446.0538259}
+            {"digest":"1e032ff91535147da17bcf72af2bafbe4a72d5ea00b1d89962c06722e5e03382","event":"compiling","file":"/Users/dev/StokeTestApp/StokeTestApp/ContentView.swift","generation":23,"t":1798426520.957382}
+            {"digest":"1e032ff91535147da17bcf72af2bafbe4a72d5ea00b1d89962c06722e5e03382","event":"reloaded","file":"/Users/dev/StokeTestApp/StokeTestApp/ContentView.swift","generation":23,"ms":21.7,"t":1798426525.7514679,"views":["ContentView"]}
+            {"digest":"898789b285d9e4b4f571847b7465cb57f9b708847fdd49397da1ba3b01b222b3","event":"compiling","file":"/Users/dev/StokeTestApp/StokeTestApp/ContentView.swift","generation":24,"t":1798426526.40359}
+            """#)
+        func unanswered(_ digest: String, dropped: ClosedRange<Int>) -> Unanswered? {
+            WaitDecision.unanswered(events: events, file: Self.file, digest: digest, dropped: Set(dropped))
+        }
+        let edit = "898789b285d9e4b4f571847b7465cb57f9b708847fdd49397da1ba3b01b222b3"
+        XCTAssertEqual(unanswered(edit, dropped: 1...23), .compiling(events[4]))
+        XCTAssertEqual(unanswered(edit, dropped: 1...24), .notLoaded(events[4]))
+        // A save that the watcher has not taken up: the compile that goes on is of the version before it.
+        XCTAssertNil(unanswered(Self.versionA, dropped: 1...23))
+    }
+
     func decideUnedited(_ events: [Event], appRunning: Bool) -> WaitAnswer {
         // The test app's ContentView.swift as committed.
         let digest = "1b06e5ac3befcedc4aff85812f47a10f19ff8916c55cb8b8eaf3ba6bcc5d54b0"

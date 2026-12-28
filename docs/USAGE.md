@@ -27,6 +27,8 @@ stoke totals                     # starts and their seconds, reloads and their m
 `start` uses the one booted iPhone simulator, or the one named by `--device <udid>` or `STOKE_DEVICE`.
 A session has one app: `start` on another simulator ends the app on the earlier one.
 Words after `--` go to the app as launch arguments, such as `stoke start -- -screen catalog`.
+`wait` stops after 120 s, or after `--timeout <seconds>`, and exits 3.
+When its answer is then `still compiling`, the edit is on its way, as on a busy Mac: run `stoke wait` again, with no new save.
 `stoke relaunch` starts the same build again with no loaded edits.
 After 50 loads stoke rebuilds and relaunches the app by itself.
 When that fails, `wait` prints `fresh rebuild failed:` and the reason under its answer, whatever the exit code: fix it, then run `stoke start`.
