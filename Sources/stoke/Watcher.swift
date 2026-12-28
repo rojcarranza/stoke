@@ -37,6 +37,14 @@ final class Watcher {
     /// - Parameter fromDisk: after `relaunch`, the app runs the build and edits already on disk are not loaded:
     ///   `wait` answers those files with exit 3. After `start`, every file that differs from the build is loaded.
     func run(fromDisk: Bool) -> Never {
+        // `start` and `relaunch` wait until the watcher they began watches, so one that has ended by now was stopped.
+        // The next `start` may have looked for a watcher before this one held the lock, and may be building. While the
+        // command that began this watcher still runs, no other has looked yet, and the next one finds the lock held.
+        // An orphan belongs to launchd, which is process 1.
+        guard getppid() != 1 else {
+            say("the command that began this watcher was stopped, so it ends: run stoke start")
+            exit(1)
+        }
         for source in sources {
             handled[source] = fromDisk ? fileDigest(source) : state.builtDigests[source]
         }
@@ -90,7 +98,7 @@ final class Watcher {
         switch EditCheck.check(fileName: name, built: built, edited: text, types: types) {
         case .refused(let refusal):
             log.append(Event("rebuild", file: path, digest: digest, reason: refusal.description))
-            try Control.showState(context.paths, "rebuild", message: refusal.description)
+            showPill("rebuild", message: refusal.description)
             return
         case .allowed(let members):
             changed = members
@@ -99,7 +107,7 @@ final class Watcher {
         if members.isEmpty {
             log.append(Event("unchanged", file: path, digest: digest))
             // An earlier version of this file may have set the pill to an error the app no longer has.
-            try Control.showState(context.paths, "current", message: nil)
+            showPill("current", message: nil)
             return
         }
         let generation = state.generation + 1
@@ -114,17 +122,32 @@ final class Watcher {
         switch try builder.build(generation: generation, source: output.source, wholeFile: wholeFile) {
         case .compileError(let errors):
             log.append(Event("failed", file: path, digest: digest, generation: generation, errors: errors))
-            try Control.showState(context.paths, "compile-error", message: errors.first)
+            showPill("compile-error", message: errors.first)
         case .linkError(let message):
             log.append(
                 Event("rebuild", file: path, digest: digest, generation: generation, reason: "link failed: \(message)"))
-            try Control.showState(context.paths, "rebuild", message: "link failed")
+            showPill("rebuild", message: "link failed")
         case .linked(let bundle):
             try drop(bundle: bundle, generation: generation, file: path, digest: digest, views: output.types)
             replaced[path] = members
             state.generation = generation
-            try state.save(context.paths)
+            do {
+                try state.save(context.paths)
+            } catch {
+                // The bundle is with the loader, so this is no answer about the edit. The count goes on in `state`, and
+                // `start` and `relaunch` begin the one on disk at 0.
+                say("state.json does not count generation \(generation): \(error)")
+            }
             if generation >= context.reloadLimit { freshRebuild(after: generation) }
+        }
+    }
+
+    /// Runs after the event that answers the edit, so a pill that cannot be written changes no answer.
+    func showPill(_ state: String, message: String?) {
+        do {
+            try Control.showState(context.paths, state, message: message)
+        } catch {
+            say("the pill does not show \(state): \(error)")
         }
     }
 
@@ -157,6 +180,8 @@ final class Watcher {
         }
         do {
             fresh = try HotBuild.build(context, device: state.device, appArguments: state.appArguments)
+            // Before the copy goes: until state.json describes the new build, the copy says that the two may differ.
+            try fresh.save(context.paths)
         } catch {
             do {
                 try kept.restore()
@@ -172,8 +197,6 @@ final class Watcher {
             return
         }
         do {
-            // The state first: until it describes the new build, the copy must say that the two may differ.
-            try fresh.save(context.paths)
             try kept.discard()
             _ = try HotBuild.launch(context, state: fresh)
         } catch {

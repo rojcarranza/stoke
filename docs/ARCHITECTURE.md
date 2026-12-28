@@ -377,11 +377,13 @@ While `kept-build` exists the build folder may hold parts of two builds, whereve
 `relaunch` then refuses with exit 1, and `start` builds again and drops the copy.
 A `start` that finds such a copy, or finds no build to copy, has nothing it may put back: when it fails too, `kept-build` stays and `relaunch` goes on refusing.
 If the copy cannot be put back, the watcher ends, so no edit loads until `start`.
+A `start` or `relaunch` that is stopped before its watcher holds the lock (section 8) leaves a watcher that the next `start` does not see.
+So a watcher first asks whether the command that began it still runs, and ends when it does not: it may have begun during the next build, or after that build was stopped halfway.
 [`proofs/Rules/R11.lean`](../proofs/Rules/R11.lean) proves the rule for this design ([section 11](#11-testing)), and `KeptBuildTests` stops the Swift code at every step.
 
 The watcher then writes `rebuild-failed` with the reason, and what holds next depends on how far the rebuild came:
 
-- The build failed, for example because another file does not compile: the app was not touched and keeps its old build with every edit loaded so far, and the build folder holds that build again.
+- The build failed, for example because another file does not compile, or `state.json` could not be written to describe it: the app was not touched and keeps its old build with every edit loaded so far, and the build folder holds that build again.
   Edits go on loading, and each load tries the rebuild again.
 - The build worked and the app did not come up, for example because the code on disk crashes at launch: no app runs the new build, so no edit can load.
   The watcher ends, and `start` begins again.
@@ -427,6 +429,7 @@ While it runs, the watcher holds a lock on `watcher.lock` in `.stoke/<scheme>/`.
 `start`, `relaunch`, `wait` and `stop` find the watcher through that lock: only while it is held do they read the watcher's process number from the file.
 A second lock, on `watcher.lock.guard`, is held while a watcher takes the first one and writes its number, and while a command looks.
 So a command never reads the number a past watcher left, and its look never makes a starting watcher fail.
+A watcher ends as it begins when the `start` or `relaunch` that began it was stopped; run `start` again then.
 Two gaps remain: a watcher can end between the look and the signal, and the watcher of stoke 0.2.1 or older does not take the second lock while it starts.
 Each `start` begins a new `events.jsonl`, so the log grows only for one session.
 
@@ -703,10 +706,12 @@ Apps never copy them.
     All the while another file on disk lacks a member that the edited one uses, and that never counts against it.
     `wait` answers so from the moment the failure is in the log: when the app ended before that, it answers 3.
     It also answers 3 when the app runs another build than the session's (section 8).
+    The spec leaves out the pill's file and `state.json`: `R4.py` tries a disk that refuses to write them, and every answer stays the same.
   - R6: `proofs/tla/Rebuild.tla` counts to 50 as `stoke` does, in every order of up to 103 loads and one `start` or `relaunch`, with the app, the watcher, a build and a launch failing anywhere.
     A load is a bundle handed to the loader, and one that did not open counts too.
+    The disk may refuse to write the count to `state.json` at the 49th to 51st load.
     The rebuild follows the 50th load, and each later one while a rebuild fails, before the watcher takes another save.
-    `proofs/cases/R6.py` loads 50 edits and more: the rebuild fails and then works, `relaunch` begins the count again, the simulator refuses the new app, and the app ended before the 50th load.
+    `proofs/cases/R6.py` loads 50 edits and more: the rebuild fails and then works, `relaunch` begins the count again, the simulator refuses the new app, the app ended before the 50th load, and the disk refuses `state.json` at the 50th load or until the build is done, or the pill's file.
     Every edit there gets the same object file in place of the compiler's, since only the number of loads counts.
   - R7: `proofs/Rules/R7.lean` proves the rule for a written spec of the watcher's lock, for any number of watchers and commands, whose file calls come in any order and which may end at any of them.
     `proofs/cases/R7.txt` lists who goes next, and `proofs/cases/steps.c`, loaded into the built `stoke`, stops its watcher, `start`, `stop`, `relaunch` and `wait` before each file call on the two locks.
@@ -767,12 +772,7 @@ Where each rule comes from: R1 PRD goal 3 and section 8 here; R2 PRD section 4; 
 
 R1 to R4 and R6 to R11 are proved in [`proofs/`](../proofs) ([section 11](#11-testing)).
 
-Two cases are outside these proofs, and there `stoke` does not keep the rules yet:
-
-- A watcher that begins late (R11): when a `start` is stopped before its watcher holds the lock, the next `start` does not see that watcher.
-  If it begins during the next build, or after that build was stopped halfway, it compiles edits against what the build folder holds then.
-- A disk that refuses a write (R4, R6): when the pill's file cannot be written after a compile error, `wait` answers 2 instead of 1.
-  When `state.json` cannot be written at the 50th load, the rebuild waits for the next load.
+What a proof takes as given or leaves out is at the top of its spec.
 
 ## 12. What stoke relies on, and what breaks
 

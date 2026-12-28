@@ -4,7 +4,8 @@
 \* The actors: a person who saves edits, the watcher that loads them and runs the fresh rebuild, the app, and the
 \* commands `start` and `relaunch`. A load is a bundle that the watcher hands to the loader: Swift cannot unload one, so
 \* each stays in the app's memory. A bundle that does not open counts too, which can only bring the rebuild forward.
-\* What goes wrong is here too: a build or a launch fails, and the app or the watcher ends at any moment.
+\* What goes wrong is here too: a build or a launch fails, the disk refuses to write state.json, and the app or the watcher
+\* ends at any moment.
 \*
 \* Left out: what `wait` answers meanwhile (Wait.tla) and which build an edit is compiled for (Rules/R11.lean).
 EXTENDS Naturals
@@ -43,13 +44,15 @@ HandsOver ==
   /\ count' = count + 1 /\ watcher' = "count"
   /\ UNCHANGED <<saved, built, command, commands>>
 
+\* A disk that refuses the write leaves an older count in state.json, and the watcher goes on with its own. It may refuse
+\* the loads around the limit here: any more of them only add states, since `start` and `relaunch` write 0 there first.
 Counts ==
-  /\ watcher = "count" /\ saved' = count
+  /\ watcher = "count" /\ saved' \in {count} \cup (IF count \in (Limit - 1)..(Limit + 1) THEN {saved} ELSE {})
   /\ watcher' = IF count >= Limit THEN "build" ELSE "idle"
   /\ tried' = (count >= Limit)
   /\ UNCHANGED <<loads, app, count, built, command, commands>>
 
-\* The app keeps its build and its loads, so the next load tries again.
+\* The app keeps its build and its loads, so the next load tries again. A build that state.json cannot describe has failed too.
 BuildFails ==
   /\ watcher = "build" /\ watcher' = "idle"
   /\ UNCHANGED <<loads, app, count, saved, built, tried, command, commands>>

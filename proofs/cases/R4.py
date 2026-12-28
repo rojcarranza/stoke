@@ -1,10 +1,11 @@
 """Replays edits that do not compile, link or load on the shipped stoke, with a small Mac program as the app. After each
-one the app says what it runs: the last good code, in the same process."""
+one the app says what it runs: the last good code, in the same process. A disk that refuses the pill's file or
+state.json changes no answer."""
 
 import os
 import signal
 
-from hotapp import HotApp, Xcode, shows
+from hotapp import FILES, HotApp, Xcode, shows
 from session import ScratchFolder
 
 BROKEN = "broken \\(nothing)"
@@ -88,6 +89,29 @@ with ScratchFolder() as folder:
         save("four")
         check("a good edit after all of these", 0, "reloaded")
         runs("a good edit after all of these", card="four", badge="two", loads=7)
+
+        # `wait` may answer before the watcher tries to write the refused file. The watcher takes one edit at a time, so
+        # each file is asked about again once the other one has its answer.
+        style, no_pill = hot.path("Style.swift"), "without the pill's file"
+        hot.refuse("session/control.json")
+        save(BROKEN)
+        check(f"an edit that does not compile, {no_pill}", 1, not_compiled)
+        hot.write("Style.swift", FILES["Style.swift"].replace("value0", "other"))
+        check(f"a stored property, {no_pill}", 2, "stored property", path=style)
+        check(f"the edit that does not compile, asked again {no_pill}", 1, not_compiled)
+        save("four")
+        check(f"a good edit {no_pill}", 0, "reloaded")
+        check(f"the stored property, asked again {no_pill}", 2, "stored property", path=style)
+        hot.write("Style.swift", FILES["Style.swift"])
+        check(f"the file as built, {no_pill}", 0, "unchanged", path=style)
+        runs(f"all of these {no_pill}", card="four", badge="two", loads=8)
+        hot.unlock()
+        hot.refuse("state.json")
+        save("five")
+        check("a good edit that state.json does not count", 0, "reloaded")
+        check("the file as built, asked again", 0, "unchanged", path=style)
+        runs("a good edit that state.json does not count", card="five", loads=9)
+        hot.unlock()
 
         # Both answers hold without the app, from the moment that the log has them. Until then `wait` says that the app ended.
         save(UNLOADABLE)

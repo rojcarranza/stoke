@@ -37,6 +37,13 @@ Release notes for each version are also on the [releases page](https://github.co
   They used to leave it out, so its faults were not reported.
 - `stoke start` on another simulator ends the session's app on the earlier one.
   That app used to go on loading edits, and `stoke wait` could exit 0 for an edit that only it had loaded.
+- An edit is no longer compiled against a half-finished build when a `stoke start` was stopped just before its watcher began.
+  That watcher could begin during the next `stoke start`, or after that one was stopped too; now it ends.
+- `stoke wait` gives the same answer when the status pill or `state.json` cannot be written, such as exit 1 for a compile error.
+  It used to exit 2 with "stoke failed".
+- The fresh rebuild after the 50th load no longer waits for the next load when `state.json` cannot be written at that moment.
+  When the new build cannot be saved either, the app keeps the old build and edits go on loading.
+- An app launches also when the status pill's file cannot be written.
 
 ## 0.2.1
 

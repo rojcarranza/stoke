@@ -20,11 +20,13 @@ import subprocess
 import sys
 import time
 
+from developer import runs
 from session import save
 
 STOKE = os.environ["STOKE"]
 NAME = "Replay"
-# What xcodebuild does: the first five are builds that fail, the next three end stoke itself while the build runs.
+# What xcodebuild does: the first five are builds that fail, the next three end stoke itself while the build runs, and the
+# last three work.
 BUILDS = [
     "compile",  # a file does not compile, so nothing is written
     "link",  # the new Swift module is there and the executable is gone
@@ -32,6 +34,8 @@ BUILDS = [
     "unrecorded",  # xcodebuild works, and stoke fails after it replaced the compile command and the copies as built
     "unrestored",  # as link, and the files of the last build cannot be put back
     "killed-early", "killed-half", "killed-late",  # before, halfway and after what the build writes
+    "met",  # the whole build is there, and xcodebuild goes on until the case removes the file `met`
+    "freed",  # the disk takes writes again, which `refuse` ended
     "works",
 ]
 
@@ -225,6 +229,25 @@ class HotApp:
     def start(self, elsewhere=False):
         return self.stoke("start", "--device", self.elsewhere if elsewhere else self.folder)
 
+    def start_unwatched(self):
+        """`stoke start`, killed after it began its watcher and before that watcher holds the lock."""
+        # stoke runs its own file again as the watcher, so this one gets a file that simctl can put another in place of.
+        shutil.copy(STOKE, self.path("stoke"))
+        self.next_launch("unwatched")
+        start = subprocess.Popen(
+            [self.path("stoke"), "start", "--device", self.folder, "--settings", self.path(".stoke.json")],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            env={**os.environ, "DEVELOPER_DIR": self.xcode.developer})
+        self.until("the watcher", lambda: self.number(self.path("late.pid")))
+        start.kill()
+        start.wait()
+
+    def late_watcher_begins(self):
+        """The watcher of `start_unwatched` goes on. Returns once it watches or has ended."""
+        watching, late = self.count("watching"), self.number(self.path("late.pid"))
+        self.write("begin", "")
+        self.until("the late watcher to watch or end", lambda: not runs(late) or self.count("watching") > watching)
+
     def next_build(self, ends):
         """What xcodebuild does the next time stoke runs it. The build after that works."""
         assert ends in BUILDS, ends
@@ -232,8 +255,8 @@ class HotApp:
 
     def next_launch(self, ends, elsewhere=False):
         """`uninstalled`: simctl does not install the app. `refused`: it does not start it. `crashes`: the app ends as it
-        starts."""
-        assert ends in ["uninstalled", "refused", "crashes"], ends
+        starts. `unwatched`: the app starts, and the watcher that stoke begins next waits for the file `begin`."""
+        assert ends in ["uninstalled", "refused", "crashes", "unwatched"], ends
         self.write("elsewhere/next-launch" if elsewhere else "next-launch", ends)
 
     def events(self):
@@ -299,10 +322,20 @@ class HotApp:
             os.kill(pid, signal.SIGKILL)
         self.unlock()
 
+    def refuse(self, name):
+        """The disk refuses every write to this file of the session, until `unlock` or the build `freed`."""
+        os.chflags(f"{self.root}/{name}", stat.UF_IMMUTABLE)
+
     def unlock(self):
-        """Undoes what the build `unrestored` did."""
-        for name in os.listdir(f"{self.root}/built") if os.path.isdir(f"{self.root}/built") else []:
-            os.chflags(f"{self.root}/built/{name}", 0)
+        unlock(self.root)
+
+
+def unlock(root):
+    """Undoes what `refuse` and the build `unrestored` did."""
+    built = os.listdir(f"{root}/built") if os.path.isdir(f"{root}/built") else []
+    for name in ["state.json", "session/control.json", *(f"built/{name}" for name in built)]:
+        if os.path.exists(f"{root}/{name}"):
+            os.chflags(f"{root}/{name}", 0)
 
 
 def asked_for(folder, name, only=""):
@@ -371,6 +404,8 @@ def xcodebuild(shared, real, words):
         sys.exit(65)
     if ends == "killed-early":
         stop_stoke()
+    if ends == "freed":
+        unlock(root)
     build = compiled(shared, folder, xcode)
     for path in [module, app]:
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -391,6 +426,11 @@ def xcodebuild(shared, real, words):
         os.mkdir(f"{app}/stoke-source-id")  # where stoke writes a file, once it has recorded the rest
     if ends == "killed-late":
         stop_stoke()
+    if ends == "met":
+        with open(f"{folder}/met", "w"):
+            pass
+        while os.path.exists(f"{folder}/met"):
+            time.sleep(0.02)
     if ends == "script":
         print("error: the last script failed")
         sys.exit(65)
@@ -422,6 +462,14 @@ def simctl(shared, real, words):
             file.write(str(app.pid))
         with open(f"{folder}/launches", "a") as file:
             file.write(f"{app.pid}\n")
+        if ends == "unwatched":
+            # The process that stoke begins as its watcher becomes one later. It ends with the folder.
+            with open(f"{folder}/stoke.new", "w") as file:
+                file.write(f"#!/bin/sh\ncd {shlex.quote(folder)}\necho $$ > late.pid\n"
+                           "while [ -e late.pid ] && [ ! -e begin ]; do sleep 0.02; done\n"
+                           f"exec {shlex.quote(os.environ['STOKE'])} \"$@\"\n")
+            os.chmod(f"{folder}/stoke.new", 0o755)
+            os.replace(f"{folder}/stoke.new", f"{folder}/stoke")
         print(f"{NAME}: {app.pid}")
     if words[0] == "terminate":
         stop(words[1])

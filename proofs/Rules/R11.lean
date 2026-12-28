@@ -8,11 +8,11 @@ launch or a restore failing and stoke or the app ending at any step.
 
 It covers `KeptBuild` in Sources/StokeCore/KeptBuild.swift and its callers: `freshRebuild` in Sources/stoke/Watcher.swift,
 and `start` and `relaunch` in Sources/stoke/Commands.swift. `KeptBuildTests` stops `KeptBuild` at every change to the disk.
+It covers too how a watcher begins, `run` in Watcher.swift: when `start` or `relaunch` is stopped before its watcher holds
+the lock, the next one does not see that watcher, which may begin at any later step.
 
 What it takes as given: a rename is one step, no xcodebuild or swiftc goes on writing after the stoke that ran it ended,
-`start` and `relaunch` do not run at the same time, and nobody else changes the build folder. It also takes as given that a
-watcher ends with the `start` that began it when that `start` is stopped halfway. Section 11.1 of that document says how
-stoke breaks the rule without this.
+`start` and `relaunch` do not run at the same time, and nobody else changes the build folder.
 -/
 
 /-- What the build folder holds: one whole build, or nothing whole, such as files of two builds. -/
@@ -53,9 +53,11 @@ structure State where
   edits : List (Folder × List App)
   /-- The build folder and the session at each launch so far, the newest first. -/
   launches : List (Folder × Option Nat)
+  /-- How many watchers have yet to begin whose `start` or `relaunch` has ended. -/
+  late : Nat
 
 /-- Before the first `start`. -/
-def first : State := ⟨.mixed, none, none, 0, 0, [], .idle, 0, [], []⟩
+def first : State := ⟨.mixed, none, none, 0, 0, [], .idle, 0, [], [], 0⟩
 
 inductive Event
   /-- The watcher compiles a saved edit. -/
@@ -76,6 +78,10 @@ inductive Event
   | endsApps
   /-- simctl ends the app on the session's simulator, and no other, and starts the build. -/
   | launches | launchFails
+  /-- The app launches, and `start` or `relaunch` is stopped before the watcher it began holds the lock. -/
+  | leaves
+  /-- A watcher begins, finds that the command that began it has ended, and ends. -/
+  | lateBegins
   /-- The watcher, `start` or `relaunch` ends at any step: `stop`, a crash, or a step that throws. -/
   | stokeEnds
   | appEnds (simulator : Nat)
@@ -130,6 +136,12 @@ def next (s : State) : Event → Option State
                     launches := (s.folder, s.session) :: s.launches }
     | _, _ => none
   | .launchFails => if s.stage = .ending ∨ s.stage = .launching then some { s with stage := .idle } else none
+  | .leaves => match s.stage, s.session with
+    | .launching, some b =>
+      some { s with apps := ⟨s.simulator, b⟩ :: elsewhere s.simulator s.apps, stage := .idle,
+                    launches := (s.folder, s.session) :: s.launches, late := s.late + 1 }
+    | _, _ => none
+  | .lateBegins => if s.late = 0 then none else some { s with late := s.late - 1 }
   | .stokeEnds => some { s with stage := .idle }
   | .appEnds simulator => some { s with apps := elsewhere simulator s.apps }
 
@@ -178,7 +190,7 @@ theorem sound_next (s t : State) (e : Event) (h : Sound s) (step : next s e = so
   have none_left := elsewhere_is_none s.simulator s.apps
   have no_longer := elsewhere_is_no_longer
   have fits : Fits (s.folder, s.apps) ↔ ∀ a ∈ s.apps, s.folder = .whole a.build := Iff.rfl
-  obtain ⟨_, _, _ | _, _, _, _, _, _, _, _⟩ := s
+  obtain ⟨_, _, _ | _, _, _, _, _, _, _, _, _⟩ := s
   all_goals cases e <;> simp only [next] at step <;> (repeat' split at step) <;> cases step <;> constructor <;> grind
 
 theorem sound (events : List Event) (s t : State) (h : Sound s) (ran : run s events = some t) : Sound t := by
@@ -224,3 +236,9 @@ example : (run first (starts 1 ++ [.start 1, .writes, .fails, .restored, .relaun
 one that works leaves only its own. -/
 example : (run first (starts 1 ++ [.start 2, .writes, .fails, .restored])).map (·.apps) = some [⟨1, 1⟩]
     ∧ (run first (starts 1 ++ starts 2 ++ [.edit])).map (·.edits) = some [(.whole 2, [⟨2, 2⟩])] := by decide
+
+/-- Nor merely because no watcher is ever late: one begins during the next build, and the edit after it is compiled for
+that build. -/
+example : (run first [.start 1, .works, .savesState, .dropsCopy, .endsApps, .leaves, .start 1, .writes, .lateBegins,
+      .works, .savesState, .dropsCopy, .endsApps, .launches, .edit]).map (fun s => (s.edits, s.late))
+    = some ([(.whole 2, [⟨1, 2⟩])], 0) := by decide

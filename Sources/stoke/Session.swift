@@ -108,8 +108,13 @@ struct Control: Codable {
         return control
     }
 
-    static func reset(_ paths: SessionPaths) throws {
-        try update(paths) { $0 = Control() }
+    /// Runs before each launch. A pill that keeps an old state is no reason to launch no app.
+    static func reset(_ paths: SessionPaths) {
+        do {
+            try update(paths) { $0 = Control() }
+        } catch {
+            say("the pill keeps its old state: \(error)")
+        }
     }
 
     static func showState(_ paths: SessionPaths, _ state: String, message: String?) throws {
