@@ -121,8 +121,9 @@ class SimulatorSessionCase: XCTestCase {
         run(stokeExecutable.path, arguments)
     }
 
-    func wait(_ file: String, timeout: Int = 120) -> (status: Int32, output: String) {
-        Self.stoke(["wait", file, "--timeout", "\(timeout)"])
+    /// With `rebuild` false, an edit that only a rebuild brings into the app answers 2 at once and the app stays as it is.
+    func wait(_ file: String, timeout: Int = 120, rebuild: Bool = true) -> (status: Int32, output: String) {
+        Self.stoke(["wait", file, "--timeout", "\(timeout)"] + (rebuild ? [] : ["--no-rebuild"]))
     }
 
     func edit(_ file: String, _ old: String, _ new: String) throws {

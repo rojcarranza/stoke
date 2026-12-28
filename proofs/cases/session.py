@@ -90,9 +90,10 @@ class Session:
             time.sleep(0.05)
 
     def wait(self, path, timeout=120, options=()):
-        """What `stoke wait` answers: its exit code and what it prints."""
+        """What `stoke wait --no-rebuild` answers: its exit code and what it prints. No app here can be rebuilt, and with
+        an edit that could be loaded or has failed `wait` answers the same without the option."""
         done = subprocess.run(
-            [STOKE, "wait", path, *options, "--timeout", str(timeout), "--settings", self.settings],
+            [STOKE, "wait", path, "--no-rebuild", *options, "--timeout", str(timeout), "--settings", self.settings],
             capture_output=True, text=True, env=self.environment)
         return done.returncode, done.stdout + done.stderr
 

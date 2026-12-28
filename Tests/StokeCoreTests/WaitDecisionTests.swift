@@ -196,6 +196,47 @@ final class WaitDecisionTests: XCTestCase {
             modified: 1_796_982_146.3, watcherRunning: true, appRunning: false)
     }
 
+    /// What a test app session wrote for two waits that asked for a rebuild, with the project folder renamed: a stored
+    /// property's worked, and a new file's failed on another file.
+    static let askedSession = """
+        {"event":"ready","generation":0,"pid":19528,"sourceId":"f11c7b4acabd7915","t":1798488642.2119319}
+        {"event":"watching","generation":0,"t":1798488647.546643}
+        {"digest":"f5dfba0b25828dd7ee571d96436e67acf78b9e940efac86922146871bdc9e5da","event":"rebuild","file":"/Users/dev/StokeTestApp/StokeTestApp/CatalogView.swift","reason":"CatalogView.accent: stored property added","t":1798488655.7278008}
+        {"event":"rebuild-asked","reason":"CatalogView.accent: stored property added","t":1798488655.734869}
+        {"event":"building","reason":"CatalogView.accent: stored property added","t":1798488655.837693}
+        {"event":"ready","generation":0,"pid":20391,"sourceId":"b218e81773e4e54b","t":1798488665.5686901}
+        {"event":"watching","generation":0,"t":1798488665.760476}
+        {"event":"rebuild-asked","reason":"/Users/dev/StokeTestApp/StokeTestApp/HeaderShade.swift is not part of the hot build","t":1798488676.431799}
+        {"event":"building","reason":"/Users/dev/StokeTestApp/StokeTestApp/HeaderShade.swift is not part of the hot build","t":1798488676.881133}
+        {"event":"rebuild-failed","reason":"the hot build failed; the log is /Users/dev/StokeTestApp/.stoke/StokeTestApp/build.log","t":1798488680.4}
+        """
+
+    /// The user's ask: the answer says how long the rebuild took. A wait that began after it must not claim it.
+    func testARebuildIsReportedWithItsSecondsToTheWaitThatWaitedForIt() throws {
+        let events = try Self.events(Self.askedSession)
+        let done = try XCTUnwrap(WaitDecision.finishedRebuild(events: events, since: 1_798_488_655.73))
+        XCTAssertEqual(done.seconds, 9.731, accuracy: 0.001)
+        XCTAssertEqual(done.at, 1_798_488_665.5686901)
+        XCTAssertNil(WaitDecision.finishedRebuild(events: events, since: 1_798_488_676.43))
+        // `start` brings up an app with no `building` in its log.
+        XCTAssertNil(WaitDecision.finishedRebuild(events: Array(events[..<2]), since: 1_798_488_640))
+    }
+
+    /// The user's ask: exit 1 keeps its meaning, so a build that fails outside the code of a file is no compile error.
+    /// The lines are xcodebuild's for the test app with a type error, a missing symbol and a failing last script.
+    func testOnlyErrorsWithAPlaceInAFileAreCompileErrors() {
+        let error =
+            "/Users/dev/Stoke Test App/ContentView.swift:29:36: error: cannot convert value of type 'Int' to expected "
+            + "argument type 'String'"
+        let output = """
+            the hot build failed; the log is /Users/dev/StokeTestApp/.stoke/StokeTestApp/build.log
+            \(error)
+            error: linker command failed with exit code 1 (use -v to see invocation)
+            error: Command PhaseScriptExecution failed with a nonzero exit code (in target 'StokeTestApp' from project 'StokeTestApp')
+            """
+        XCTAssertEqual(compileErrors(in: output), [error])
+    }
+
     static func events(_ lines: String) throws -> [Event] {
         try lines.split(separator: "\n").map { try JSONDecoder().decode(Event.self, from: Data($0.utf8)) }
     }

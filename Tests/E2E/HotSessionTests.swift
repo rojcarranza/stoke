@@ -82,7 +82,7 @@ final class HotSessionTests: SimulatorSessionCase {
         let catalog = Self.app.appendingPathComponent("StokeTestApp/CatalogView.swift").path
         let built = try String(contentsOfFile: catalog, encoding: .utf8)
         try edit(catalog, "import SwiftUI\n", "")
-        let answer = wait(catalog)
+        let answer = wait(catalog, rebuild: false)
         XCTAssertEqual(answer.status, 2, answer.output)
         XCTAssertTrue(answer.output.contains("SwiftUI: import removed"), answer.output)
         try built.write(toFile: catalog, atomically: true, encoding: .utf8)
@@ -90,7 +90,7 @@ final class HotSessionTests: SimulatorSessionCase {
 
     func test5StoredPropertyEditNeedsRebuild() throws {
         try edit(Self.contentView, "@State private var taps = 0", "@State private var taps = 1")
-        let answer = wait(Self.contentView)
+        let answer = wait(Self.contentView, rebuild: false)
         XCTAssertEqual(answer.status, 2, answer.output)
         XCTAssertTrue(answer.output.contains("ContentView.taps: stored property changed"), answer.output)
         try edit(Self.contentView, "@State private var taps = 1", "@State private var taps = 0")
@@ -303,7 +303,7 @@ final class HotSessionTests: SimulatorSessionCase {
         let pid = try XCTUnwrap(readyPids().last)
         let property = "    var added = 0.0\n"
         try edit(style, "struct StripeStyle {\n", "struct StripeStyle {\n" + property)
-        XCTAssertEqual(wait(style).status, 2)
+        XCTAssertEqual(wait(style, rebuild: false).status, 2)
 
         // Every file compiles, the app links, and the project's last script fails, as a lint check would.
         let project = try String(contentsOfFile: Self.project, encoding: .utf8)
@@ -379,7 +379,7 @@ final class HotSessionTests: SimulatorSessionCase {
         func assertAnswer(
             _ file: String, _ exit: Int32, _ expected: String, hint: String, line: UInt = #line
         ) {
-            let answer = wait(file)
+            let answer = wait(file, rebuild: false)
             XCTAssertEqual(answer.status, exit, answer.output, line: line)
             for text in [expected, "fresh rebuild failed: the hot build failed", "Legend.swift:1:24: error: ", hint] {
                 XCTAssertTrue(answer.output.contains(text), "no \"\(text)\" in: \(answer.output)", line: line)
@@ -387,7 +387,7 @@ final class HotSessionTests: SimulatorSessionCase {
         }
 
         try "let legendWidth: Int = \"wide\"\n".write(toFile: added, atomically: true, encoding: .utf8)
-        let before = wait(added)
+        let before = wait(added, rebuild: false)
         XCTAssertEqual(before.status, 2, before.output)
         XCTAssertTrue(before.output.contains("Legend.swift is not part of the hot build"), before.output)
         XCTAssertFalse(before.output.contains("fresh rebuild failed"), before.output)
@@ -506,7 +506,7 @@ final class HotSessionTests: SimulatorSessionCase {
         let start = "struct StokeTestApp: App {\n"
         let crash = "    init() { fatalError() }\n"
         try edit(main, start, start + crash)
-        XCTAssertEqual(wait(main).status, 2)
+        XCTAssertEqual(wait(main, rebuild: false).status, 2)
         try replaceLine(containing: "Text(\"Hot reload", with: "                    Text(\"Hot reload a crash\")")
         XCTAssertEqual(wait(Self.contentView).status, 0)
         try waitForEvent("building", after: builds)

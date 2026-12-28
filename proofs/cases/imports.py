@@ -66,7 +66,7 @@ with ScratchFolder() as folder:
 
         def check(what, name, exits, says, now_shows=None):
             global title
-            code, said = hot.stoke("wait", hot.path(name))
+            code, said = hot.stoke("wait", hot.path(name), "--no-rebuild")
             title = now_shows or title
             shown = hot.shown()
             if code != exits or says not in said or shown["card"] != title or shown["pid"] != pid:

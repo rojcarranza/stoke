@@ -100,6 +100,40 @@ public enum WaitDecision {
             ? last.reason ?? "unknown reason" : "the watcher stopped before the rebuild finished"
     }
 
+    /// What `wait` does next about an edit that only a rebuild brings into the app. `proofs/Rules/Wait.lean` holds the
+    /// spec, and proves that `wait` holds only while a rebuild is under way or the watcher has yet to take one up.
+    public enum RebuildStep: Equatable, Sendable {
+        case ask, hold, answer
+    }
+
+    /// - Parameter asked: the line `wait` wrote to ask for a rebuild with this very edit, or nil when it wrote none.
+    public static func rebuildStep(events: [Event], asked: Event?, watcherRunning: Bool) -> RebuildStep {
+        guard watcherRunning else { return .answer }
+        let since = events[((events.lastIndex { $0.event == "ready" } ?? -1) + 1)...]
+        if rebuildUnderWay(since, watcherRunning: watcherRunning) { return .hold }
+        guard let asked, let index = events.lastIndex(of: asked) else { return .ask }
+        let after = events[(index + 1)...]
+        if after.contains(where: { $0.event == "building" }) { return .answer }
+        // `relaunch` came in between, and its watcher takes up no older line.
+        return after.contains { $0.event == "ready" } ? .ask : .hold
+    }
+
+    /// The newest line that asks for a rebuild, unless a rebuild or a launch came after it.
+    public static func openAsk(in events: [Event]) -> Event? {
+        let last = events.last { ["rebuild-asked", "building", "ready"].contains($0.event) }
+        return last?.event == "rebuild-asked" ? last : nil
+    }
+
+    /// The fresh rebuild that brought up the app which last reported ready, when it did so after `since`: its seconds
+    /// from the build's start to `ready`, and when that was.
+    public static func finishedRebuild(events: [Event], since: Double) -> (seconds: Double, at: Double)? {
+        guard let index = events.lastIndex(where: { $0.event == "ready" }), events[index].t >= since,
+            let last = events[..<index].last(where: { isAboutRebuild($0) || $0.event == "ready" }),
+            last.event == "building"
+        else { return nil }
+        return (events[index].t - last.t, events[index].t)
+    }
+
     /// The watcher runs the fresh rebuild and writes `rebuild-failed` when it fails, so a rebuild is over once the
     /// watcher wrote that or stopped. One that worked ends in a new `ready`.
     static func rebuildUnderWay(_ events: some BidirectionalCollection<Event>, watcherRunning: Bool) -> Bool {
@@ -131,4 +165,9 @@ public func sourceID(digests: [String: String]) -> String {
 /// The error lines of compiler output, each `path:line:column: error: message`.
 public func compilerErrors(in output: String) -> [String] {
     output.split(separator: "\n").map(String.init).filter { $0.contains(": error: ") || $0.hasPrefix("error: ") }
+}
+
+/// The error lines that name a place in a source file, which a linker's or a build script's do not.
+public func compileErrors(in output: String) -> [String] {
+    compilerErrors(in: output).filter { $0.firstMatch(of: #/^/.+?:\d+:\d+: (fatal )?error: /#) != nil }
 }

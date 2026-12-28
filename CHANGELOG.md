@@ -4,6 +4,11 @@ Release notes for each version are also on the [releases page](https://github.co
 
 ## Unreleased
 
+- `stoke wait` rebuilds the app by itself when an edit cannot be loaded, such as a new type, stored property, enum case, member or file.
+  It relaunches the app with the same launch arguments and exits 0 once the new screen is up, saying why it rebuilt and how long that took.
+  It used to exit 2 and leave the rebuild to a `stoke start` by hand.
+  A compile error in any file exits 1; `--no-rebuild` exits 2 at once, as before.
+- `stoke totals` counts the rebuilds that `stoke wait` answered with and their seconds.
 - `stoke wait` answers exit 1 with `path:line:column` for a file with a syntax error outside the changed bodies, such as a missing last brace, an open comment or conflict markers.
   It used to answer exit 0, as already running, or to load the changed body beside it.
 - `stoke wait` no longer answers exit 0 when an edit only joins two lines that the compiler wants apart, such as a view and the `#if` after it.

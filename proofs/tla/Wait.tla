@@ -9,6 +9,8 @@
 \* not link or does not load, and a build or a launch fails.
 \*
 \* `wait` looks again when a look finds no answer, and its timeout ends it with 3. So "pending" is an answer here.
+\* It also looks again after it asked the watcher for a rebuild, with an edit that cannot be loaded. The ask is a line in
+\* the log that no look answers from, and what follows is the fresh rebuild below, so both need no step of their own.
 \* Time is counted in saves: a file's modification time is the number of saves so far.
 \* There is one app, whatever simulator each launch is on: `start` and `relaunch` end the session's earlier app before
 \* they launch, and Rules/R11.lean proves that no two run.
@@ -18,7 +20,7 @@ EXTENDS Naturals, Sequences
 
 CONSTANTS
   Saves,      \* how often the file is saved or tried again: the size of this check, with the next two
-  FreshRebuilds, \* how often the load limit, 50 in stoke, sets off a rebuild
+  FreshRebuilds, \* how often the load limit, 50 in stoke, or a `wait` sets off a rebuild
   Commands,   \* how often `start` or `relaunch` runs
   AskLoader,  \* TRUE is the design: 0 needs the loader's `reloaded`. FALSE takes a finished compile for a reload
   AskWatching \* TRUE is the design: an edit older than `watching` that has no line of its own is stale. FALSE waits
@@ -222,7 +224,8 @@ Drops ==
   /\ watcher' = [watcher EXCEPT !.gen = @ + 1, !.live = TRUE, !.step = Afterwards]
   /\ UNCHANGED <<touched, log>> /\ WatcherAlone
 
-\* The load that reaches the limit may be another file's, so the fresh rebuild may start whenever the watcher is idle.
+\* The load that reaches the limit may be another file's, and `wait` may ask for a rebuild with any file, so the fresh
+\* rebuild may start whenever the watcher is idle.
 \* The watcher gives the loader ten seconds to answer, and then goes on without it.
 Rebuilds ==
   /\ watcher.step = "idle" /\ rebuilds < FreshRebuilds /\ rebuilds' = rebuilds + 1

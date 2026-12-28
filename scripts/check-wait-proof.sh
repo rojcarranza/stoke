@@ -1,11 +1,10 @@
 #!/bin/sh
-# Checks what scripts/proofs.sh does not: the two rules proved in proofs/Rules/Wait.lean itself, the kept build's rules
-# in docs/proofs/KeptBuild.lean, and that docs/proofs/wait-answers.txt is the table that proofs/cases/wait-answers.lean
-# prints. `--write` writes the table anew. The first run downloads Lean (690 MB) into .build/lean.
+# Checks what scripts/proofs.sh does not: the four rules proved in proofs/Rules/Wait.lean itself, the kept build's rules
+# in docs/proofs/KeptBuild.lean, and that docs/proofs/wait-answers.txt and rebuild-steps.txt are the tables that the
+# printers of the same names in proofs/cases print. `--write` writes the tables anew. The first run downloads Lean
+# (690 MB) into .build/lean.
 set -eu
 cd "$(dirname "$0")/.."
-printer=proofs/cases/wait-answers.lean
-table=docs/proofs/wait-answers.txt
 version=$(sed -n 's/^leanprover\/lean4:v//p' docs/proofs/lean-toolchain)
 # Of lean-<version>-darwin_aarch64.tar.zst, as the release on github.com/leanprover/lean4 lists it.
 sha256=0df6123af7fc756bd9f5688afebf700f1bf6412d997e581b27e341afb45c8a75
@@ -46,20 +45,28 @@ check_rules() {
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-# Compiled for the printer, which imports it as Rules.Wait.
+# Compiled for the printers, which import it as Rules.Wait.
 mkdir "$work/Rules"
 "$lean" -o "$work/Rules/Wait.olean" proofs/Rules/Wait.lean
 export LEAN_PATH="$work"
-check_rules "$printer" exit_zero_only_while_the_app_runs an_ended_app_is_answered_at_once
+check_rules proofs/cases/wait-answers.lean exit_zero_only_while_the_app_runs an_ended_app_is_answered_at_once
+check_rules proofs/cases/rebuild-steps.lean a_held_wait_has_a_rebuild_coming \
+  a_wait_gives_up_only_on_a_rebuild_that_is_over
 check_rules docs/proofs/KeptBuild.lean an_edit_is_compiled_for_the_running_app a_relaunch_installs_the_sessions_build \
   an_edit_loads_after_a_failed_rebuild a_relaunch_works_after_a_failed_start
 
-"$lean" --run "$printer" >"$work/all"
-# The first lines repeat the axioms printed above.
-grep -v "^'" "$work/all" >"$work/table"
-if [ "${1:-}" = --write ]; then cp "$work/table" "$table"; fi
-cmp "$work/table" "$table" || {
-  echo "check-wait-proof: $table is not what $printer prints; run $0 --write and fix what the unit tests then find" >&2
-  exit 1
-}
-echo "check-wait-proof: the wait and kept build rules proved; $(wc -l <"$table" | tr -d ' ') lines in $table match"
+lines=0
+for name in wait-answers rebuild-steps; do
+  printer=proofs/cases/$name.lean
+  table=docs/proofs/$name.txt
+  "$lean" --run "$printer" >"$work/all"
+  # The first lines repeat the axioms printed above.
+  grep -v "^'" "$work/all" >"$work/table"
+  if [ "${1:-}" = --write ]; then cp "$work/table" "$table"; fi
+  cmp "$work/table" "$table" || {
+    echo "check-wait-proof: $table is not what $printer prints; run $0 --write and fix what the unit tests then find" >&2
+    exit 1
+  }
+  lines=$((lines + $(wc -l <"$table")))
+done
+echo "check-wait-proof: the wait and kept build rules proved; $lines lines in two tables match"

@@ -6,9 +6,18 @@ rules for it. Two more rules are proved here, which are parts of R1 and R3 for a
   - Once that app has ended and no fresh rebuild is under way, `stoke wait` answers at once: 1 or 2 when that is
     the answer to this version of the file, and 3 otherwise.
 
+An edit that only a rebuild brings into the app makes `wait` ask the watcher for one, and look again. Two rules are
+proved for that, for a log of any length too:
+
+  - `wait` then holds only while the watcher runs, and a rebuild is under way or is one that the watcher takes up next.
+  - It gives up on a rebuild only once the one it asked for is over, or the watcher stopped.
+
+It needs none for exit 0: that comes from `waitAnswer` alone, whether or not a rebuild came before.
+
 The proofs are about this description, not about the Swift code. Two things tie the two: `sh scripts/proofs.sh` runs
 the built `stoke` on the cases in proofs/cases, and WaitAnswerTableTests runs `WaitDecision.decide` on the table that
-proofs/cases/wait-answers.lean prints from this file. `scripts/check-wait-proof.sh` checks that table.
+proofs/cases/wait-answers.lean prints from this file, and its next steps on the one of proofs/cases/rebuild-steps.lean.
+`scripts/check-wait-proof.sh` checks both tables.
 -/
 
 /-- The versions of the file that matter: its text as built, and one edit of it. -/
@@ -28,6 +37,8 @@ inductive Event
   | reloaded (generation : Nat)
   | failed (generation : Nat)
   | loadFailed (generation : Nat)
+  /-- `wait` asks the watcher for a rebuild. -/
+  | asked
 deriving DecidableEq
 
 inductive Answer | reloaded | unchanged | compileError | rebuild | stale | pending
@@ -63,7 +74,7 @@ def Event.starts : Event → Option Version
   | _ => none
 
 def Event.aboutTheFile : Event → Bool
-  | .ready _ | .building | .rebuildFailed _ | .watching => false
+  | .ready _ | .building | .rebuildFailed _ | .watching | .asked => false
   | _ => true
 
 def Event.aboutARebuild : Event → Bool
@@ -241,6 +252,95 @@ example : waitAnswer [.ready true, .watching, .building] ⟨.built, true, true, 
     ∧ waitAnswer [.ready true, .watching, .building, .rebuildFailed 0] ⟨.built, true, true, true⟩ = .unchanged := by
   decide
 
+/-! What `wait` does about an edit that only a rebuild brings into the app, and which asks the watcher takes up. -/
+
+inductive Step | ask | hold | answer
+deriving DecidableEq
+
+def Event.isReady : Event → Bool
+  | .ready _ => true
+  | _ => false
+
+/-- `afterAsk` holds the events after the line this `wait` wrote to ask for a rebuild with this very edit, and is none
+when it wrote none. -/
+def rebuildStep (log : List Event) (afterAsk : Option (List Event)) (now : Now) : Step :=
+  if now.watcherRuns = false then .answer
+  else if rebuildUnderWay now (current log) then .hold
+  else match afterAsk with
+    | none => .ask
+    | some after =>
+      if .building ∈ after then .answer
+      else if after.any Event.isReady then .ask
+      else .hold
+
+def Event.settlesAnAsk : Event → Bool
+  | .building | .ready _ => true
+  | _ => false
+
+/-- Whether the watcher finds an ask to take up: one that no rebuild and no launch came after. -/
+def openAsk : List Event → Bool
+  | [] => false
+  | e :: rest => if rest.any fun e => e.settlesAnAsk || e = .asked then openAsk rest else e = .asked
+
+theorem an_ask_that_nothing_settled_is_open (before after : List Event)
+    (unsettled : after.any Event.settlesAnAsk = false) : openAsk (before ++ .asked :: after) = true := by
+  have here : ∀ after : List Event, after.any Event.settlesAnAsk = false → openAsk (.asked :: after) = true := by
+    intro after
+    induction after with
+    | nil => intro _; rfl
+    | cons e rest ih =>
+      intro h
+      simp only [List.any_cons, Bool.or_eq_false_iff] at h
+      have open_rest := ih h.2
+      cases asked : rest.any fun e => e.settlesAnAsk || e = .asked
+      · by_cases e = .asked <;> simp_all [openAsk]
+      · simp_all [openAsk]
+  induction before with
+  | nil => exact here after unsettled
+  | cons e rest ih => simp_all [openAsk]
+
+theorem a_held_wait_has_a_rebuild_coming (log : List Event) (now : Now) (afterAsk : Option (List Event))
+    (mine : ∀ after, afterAsk = some after → ∃ before, log = before ++ .asked :: after)
+    (held : rebuildStep log afterAsk now = .hold) :
+    now.watcherRuns = true ∧ (rebuildUnderWay now (current log) = true ∨ openAsk log = true) := by
+  unfold rebuildStep at held
+  split at held
+  · simp at held
+  · rename_i runs
+    refine ⟨by simpa using runs, ?_⟩
+    split at held
+    · rename_i underWay; exact .inl underWay
+    · split at held
+      · simp at held
+      · rename_i after
+        split at held
+        · simp at held
+        · rename_i noBuild
+          split at held
+          · simp at held
+          · rename_i noReady
+            obtain ⟨before, rfl⟩ := mine after rfl
+            refine .inr (an_ask_that_nothing_settled_is_open before after ?_)
+            simp only [List.any_eq_false]
+            intro e inside
+            simp only [List.any_eq_true, not_exists, not_and] at noReady
+            have := noReady e inside
+            cases e <;> simp_all [Event.settlesAnAsk, Event.isReady]
+
+theorem a_wait_gives_up_only_on_a_rebuild_that_is_over (log : List Event) (now : Now)
+    (afterAsk : Option (List Event)) (given_up : rebuildStep log afterAsk now = .answer) :
+    now.watcherRuns = false
+      ∨ (rebuildUnderWay now (current log) = false ∧ ∃ after, afterAsk = some after ∧ .building ∈ after) := by
+  unfold rebuildStep at given_up
+  repeat' split at given_up
+  all_goals simp_all
+
+/-- The first rule is not met by never holding, nor the second by never giving up. -/
+example : rebuildStep [.ready true, .refused .edited] none ⟨.edited, true, true, true⟩ = .ask
+    ∧ rebuildStep [.ready true, .refused .edited, .asked] (some []) ⟨.edited, true, true, true⟩ = .hold
+    ∧ rebuildStep [.ready true, .refused .edited, .asked, .building, .rebuildFailed 0]
+        (some [.building, .rebuildFailed 0]) ⟨.edited, true, true, true⟩ = .answer := by decide
+
 /-! The words for a log and for what `wait` finds beside it, in docs/proofs/wait-answers.txt and in the cases of R9 and
 R10, which proofs/cases/wait.py describes. No rule rests on them. -/
 
@@ -258,6 +358,7 @@ def Event.word : Event → String
   | .reloaded g => s!"reloaded-{g}"
   | .failed g => s!"failed-{g}"
   | .loadFailed g => s!"load-failed-{g}"
+  | .asked => "rebuild-asked"
 
 def Version.read : String → Except String Version
   | "built" => .ok .built
@@ -274,6 +375,7 @@ def Event.read (place : Nat) (word : String) : Except String Event :=
   | ["building"] => .ok .building
   | ["rebuild", "failed"] => .ok (.rebuildFailed place)
   | ["watching"] => .ok .watching
+  | ["rebuild", "asked"] => .ok .asked
   | ["compiling", v, g] => return .compiling (← Version.read v) (← readNumber g)
   | ["unchanged", v] => return .unchanged (← Version.read v)
   | ["refused", v] => return .refused (← Version.read v)
