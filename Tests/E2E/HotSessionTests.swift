@@ -158,6 +158,20 @@ final class HotSessionTests: SimulatorSessionCase {
         XCTAssertEqual(wait(file).status, 0)
     }
 
+    /// Bug: a missing last brace, which no compile of the changed bodies reads, was answered with exit 2 and no line.
+    func test7MissingLastBracePointsAtItsLine() throws {
+        let text = try String(contentsOfFile: Self.model, encoding: .utf8)
+        let brace = try XCTUnwrap(text.range(of: "}", options: .backwards))
+        try text.replacingCharacters(in: brace, with: "").write(
+            toFile: Self.model, atomically: true, encoding: .utf8)
+        let answer = wait(Self.model)
+        XCTAssertEqual(answer.status, 1, answer.output)
+        XCTAssertTrue(answer.output.contains("\(Self.model):20:6: error: expected '}' to end class"), answer.output)
+        assertColor(try screenshot(), x: 360, y: 320, (26, 26, 26), "the last good stripe color stays")
+        try text.write(toFile: Self.model, atomically: true, encoding: .utf8)
+        XCTAssertEqual(wait(Self.model).status, 0)
+    }
+
     // MARK: PRD 6.1: status pill and shot
 
     func test8ShotLeavesThePillOut() throws {

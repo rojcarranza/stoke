@@ -8,7 +8,8 @@ section 6: an edit loads only when it changes nothing but bodies that can be rep
 the rule names, one line for each, and the theorem says that every one of them answers rebuild needed.
 
 A file is what the compiler reads of it: comments and layout are not in it. A text such as a signature is a number
-here, because the rule only asks whether two texts are the same.
+here, because the rule only asks whether two texts are the same. A file with a syntax error is not one of these files:
+what it declares cannot be told, and `stoke` answers that it does not compile.
 -/
 
 inductive MemberKind | stored | function | computed | enumCase | nestedType | block | other

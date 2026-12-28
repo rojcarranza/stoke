@@ -100,6 +100,12 @@ final class Watcher {
             log.append(Event("rebuild", file: path, digest: digest, reason: refusal.description))
             showPill("rebuild", message: refusal.description)
             return
+        case .doesNotParse(let errors):
+            // `wait` reads `failed` as the outcome of the `compiling` with its generation, so this writes both.
+            let generation = state.generation + 1
+            log.append(Event("compiling", file: path, digest: digest, generation: generation))
+            fail(path, digest: digest, generation: generation, errors: errors.map { $0.line(in: path) })
+            return
         case .allowed(let members):
             changed = members
         }
@@ -121,8 +127,7 @@ final class Watcher {
         let wholeFile = sameImports ? nil : GenerationBuilder.EditedFile(path: path, text: text)
         switch try builder.build(generation: generation, source: output.source, wholeFile: wholeFile) {
         case .compileError(let errors):
-            log.append(Event("failed", file: path, digest: digest, generation: generation, errors: errors))
-            showPill("compile-error", message: errors.first)
+            fail(path, digest: digest, generation: generation, errors: errors)
         case .linkError(let message):
             log.append(
                 Event("rebuild", file: path, digest: digest, generation: generation, reason: "link failed: \(message)"))
@@ -140,6 +145,11 @@ final class Watcher {
             }
             if generation >= context.reloadLimit { freshRebuild(after: generation) }
         }
+    }
+
+    func fail(_ path: String, digest: String, generation: Int, errors: [String]) {
+        log.append(Event("failed", file: path, digest: digest, generation: generation, errors: errors))
+        showPill("compile-error", message: errors.first)
     }
 
     /// Runs after the event that answers the edit, so a pill that cannot be written changes no answer.

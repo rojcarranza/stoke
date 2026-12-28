@@ -17,8 +17,9 @@ from session import ScratchFolder, Session
 HEADERS = ["", ": Sendable", ": Sendable, Equatable"]
 RETURNS = ["Int", "String", "Double", "Int", "Int"]
 STORED = [
-    "var {} = 0", "var {} = 1", "let {} = 0", "@Published var {} = 0", "var {} = Int.max - 1",
-    "var {} = Int.max\n-1", "var {} = 0 {{ didSet {{ print(0) }} }}",
+    "var {} = 0", "var {} = 1", "let {} = 0", "@Published var {} = 0",
+    "var {} = {{ let two = 3 - 1; return two }}()", "var {} = {{ let two = 3\n-1; return two }}()",
+    "var {} = 0 {{ didSet {{ print(0) }} }}",
 ]
 CASES = ["case {}", "case {}(Int)", "indirect case {}"]
 # Body 2 has the same tokens as body 0, and other code.
@@ -109,7 +110,8 @@ def answer(session, path):
         return "rebuild needed"
     if code == 0 and not compiled:
         return "unchanged"
-    if code == 1 and compiled:
+    # The compiler here refuses without a word, so an error with a place is a syntax error that the edit check found.
+    if code == 1 and compiled and ": error: " not in said:
         return "loads"
     return f"exit {code}, compiled: {compiled}: {said}".replace("\n", " ")
 

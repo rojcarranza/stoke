@@ -54,6 +54,7 @@ flowchart TD
     build -- linked --> drop["drop/gen-N.bundle"]
     check -- refused --> refused["rebuild event, exit 2"]
     check -- only comments or layout --> unchanged["unchanged event, exit 0"]
+    check -- syntax error outside the changed bodies --> failed
     build -- compile error --> failed["failed event, exit 1"]
     build -- link fails --> refused
 
@@ -250,7 +251,7 @@ On save it parses both the built copy and the edited file with SwiftSyntax and c
 | Member added or removed | exit 2 |
 | Signature changed (name, parameters, return type, or a property's accessors and whether they throw or wait) | exit 2 |
 | Stored properties, enum cases or `#if` blocks in another order | exit 2 |
-| A syntax error outside the changed bodies, such as a missing last brace | exit 2, names the error: only the changed bodies are compiled, so no compiler would report it |
+| A syntax error outside the changed bodies, such as a missing last brace | exit 1, names its line and column |
 | A changed `override` | exit 2: a replacement of an override is not reached through the superclass |
 | New type, enum case, nested type | exit 2 |
 | Generic type or generic function, also one with a `some` parameter | exit 2 |
@@ -262,6 +263,12 @@ On save it parses both the built copy and the edited file with SwiftSyntax and c
 
 Every refusal names the declaration (or the file) and the reason, before compiling.
 Refusing early is why "rebuild needed" answers in under a second: built, 0.06 to 0.13 s from the save (median 0.07 s, [product requirements, section 3](PRD.md#time-targets)).
+
+Unless an edit adds an import ([section 7](#7-compile-and-link)), only the changed bodies are compiled, so no compiler would report a syntax error outside them.
+The check reports it instead, with the place and the words that Swift's own parser library gives.
+That library accepts two layouts that the compiler refuses, so the check looks for them itself: a `#if` on the line of the expression it follows, and code on the line of a `#warning` or `#error`.
+Such an error comes before every refusal but that of a file not in the built set: without the closing brace of one function, the next function reads as removed.
+A syntax error inside a changed body goes to the compiler.
 
 The check is conservative on purpose.
 It may refuse an edit that would have worked.
@@ -464,7 +471,7 @@ New fields: `generation`, `sourceId`, `pid` on `ready`, `seq` on `pill-hidden` a
 | --- | --- | --- |
 | `ready` | loader | the app's first scene is active and the loader watches `drop/` |
 | `watching` | CLI | the watcher has handled every file that differed from the build and watches for saves; `t` is when it began reading the files |
-| `compiling` | CLI | an allowed edit starts compiling as generation N |
+| `compiling` | CLI | an allowed edit starts compiling as generation N, or the edit check found a syntax error and `failed` follows |
 | `reloaded` | loader | generation N loaded and two frames were drawn since the `load` notification |
 | `failed` | CLI | the edit did not compile; `errors` holds the lines |
 | `rebuild` | CLI or loader | the edit check refused the edit, the bundle did not link, or it did not load |
@@ -642,6 +649,7 @@ Apps never copy them.
 
 - Unit tests in `Tests/StokeCoreTests`, run by the quick check (`swift test --filter StokeCoreTests`):
   - the edit check: one per allowed and one per refused kind the product requirements list, using the test app's files as fixtures
+  - one of those files with each of its signs cut and each line joined to the next: `swiftc` says which of them do not parse, and exactly those answer a compile error
   - reading the compile command from a project in a folder whose name has a space
   - `wait` after a file goes back to text an earlier generation loaded
   - `wait` when the app has ended, for a file with and without an answer or an edit, and when the fresh rebuild ended it on purpose
@@ -655,7 +663,7 @@ Apps never copy them.
   - a value edit, an added modifier on top of it, a `private` function and a model's computed property each answer 0, and the screen shows the edit
   - a stored-property edit answers 2 and names the property
   - a bundle with a symbol the app lacks answers 2 with the load error, and the screen keeps the last good code
-  - a compile error answers 1 with the edited file's path and line
+  - a compile error, and a missing last brace, each answer 1 with the edited file's path and line
   - an added import that breaks unchanged code of its file answers 1 and the screen keeps the last good code; one that a changed body needs answers 0
   - `shot` leaves the pill out of the picture
   - the 50th load triggers the fresh rebuild and relaunch
@@ -701,7 +709,7 @@ Apps never copy them.
   - R4: `proofs/tla/Failed.tla` watches the actors of `Wait.tla`, in every order R1 tries, and keeps the last code that loaded whole.
     A failure leaves the app running and is noted down, the app always runs that code, and `wait` answers 1 for a version that does not compile and 2 for one that does not link or load.
     The spec takes from `dlopen` that a bundle loads whole or not at all.
-    `proofs/cases/R4.py` replays edits that do not compile, link or load, among others two bundles that the loader takes at once, and asks the app what it runs.
+    `proofs/cases/R4.py` replays edits that do not compile, link or load, among others a missing last brace, which the edit check answers itself, and two bundles that the loader takes at once, and asks the app what it runs.
     `proofs/cases/imports.py` does the same for added imports, in every order of two out of six kinds of edit: one loads only when the whole file compiles with it.
     All the while another file on disk lacks a member that the edited one uses, and that never counts against it.
     `wait` answers so from the moment the failure is in the log: when the app ended before that, it answers 3.
