@@ -725,6 +725,9 @@ Apps never copy them.
   - after one `wait`, a stored-property edit is on the screen of an app relaunched with the same arguments, and the answer names the seconds and the reason
   - a new file joins the app, and a later edit that uses it reloads live
   - an error in another file answers 1 with its line and leaves the app running, and the next `wait` rebuilds
+- The simulators these tests create (`Tests/E2E/CreatedSimulatorTests.swift`): each is deleted again, and its wallpaper and widget services are off.
+  Some minutes after its first boot a new simulator renders all its wallpapers and widgets, and on a Mac with few CPUs an edit's compile can then outlast `wait`'s 120 s.
+  A simulator named with `STOKE_E2E_DEVICE` keeps its services.
 - A second simulator end to end (`Tests/E2E/SecondSimulatorTests.swift`): after a `start` there, an edit answers 0 only once the app on it loaded the edit, the screen shows the edit and no other app loads it
 - A written spec of what `wait` answers, `proofs/Rules/Wait.lean`, in Lean 4.
   R9 and R10 below are proved for it, and in the file itself three more rules, for every event log:
