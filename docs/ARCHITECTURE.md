@@ -320,24 +320,40 @@ swiftc <the module's flags from the hot build> -emit-object -parse-as-library \
 
 A unique module name per generation avoids symbol collisions between generations.
 
-**Whole-app compile.**
+**Whole-app check.**
 Swift lets one file use the members that another file's import adds.
 So an added import can break a file nobody edited, for example by making a call there ambiguous, or a later edit of another file.
-While the app has an import that the build lacks, or an edit adds one, each edit is therefore compiled a second time, beside the first: the whole app, as one module.
+While the app has an import that the build lacks, or an edit adds one, each edit is therefore compiled a second time, beside the first: the whole edited file, as part of the app's own module.
 
 ```
-swiftc <the module's flags from the hot build> -emit-sil -whole-module-optimization -module-name <app> \
-       -vfsoverlay gen-<N>-overlay.json -o /dev/null <every file>
+swiftc <the module's flags from the hot build> -emit-sil -module-name <app> \
+       -vfsoverlay gen-<N>-overlay.json MyView.swift -o /dev/null -Xfrontend <each other file>
+```
+
+An edit that changes its file's imports also gets a type check of every file, beside those two.
+A changed body can't break another file, so the later edits with the same imports skip this step.
+
+```
+swiftc <the module's flags from the hot build> -typecheck -enable-batch-mode -j <cores> -module-name <app> \
+       -vfsoverlay gen-<N>-overlay.json <every file>
 ```
 
 The overlay gives the compiler each file as the app runs it, at the file's own path: the edited text of this file, the text last loaded of a file edited earlier, and the copy as built of every other one.
 So an error names the real path and line, and an unfinished edit in another file does not count against this one.
-When it fails, the edit answers exit 1 with its errors, also those in other files, and nothing loads.
+When one of them fails, the edit answers exit 1 with its errors, also those in other files, and nothing loads.
 The cause may be in another file, so once an edit of another file compiles, the watcher tries this one again without a new save.
 It writes `compiling` for this one before it hands that other edit to the loader, so whoever has `wait`'s answer for the other file no longer gets the old error for this one.
 
-One case is left out: an added import can change what unchanged code means and still compile, for example by bringing a closer overload.
-The unchanged code keeps running as built until the next build.
+Two cases are left out:
+
+- An added import can change what unchanged code means and still compile, for example by bringing a closer overload.
+  The unchanged code keeps running as built until the next build.
+- A type check leaves out what the compiler checks last, such as a missing `return` or a value sent to another actor and used again.
+  An import that breaks only such a check, in a file nobody edited, loads, and the next full build fails.
+
+Measured on a hosted Mac with three cores, on copies of the test app's files: the type check of every file took 0.7 to 1.1 s for 11 files, 1.3 to 2.1 s for 110 and 2.3 to 2.7 s for 220.
+The edited file alone took 0.4 to 0.8 s at each size.
+A full compile of every file that writes nothing runs in one process, and took 9.6 to 11.0 s for 220.
 
 **Link.**
 
@@ -712,6 +728,7 @@ Apps never copy them.
     `proofs/cases/imports.py` does the same for added imports, in every order of two out of seven kinds of edit: one loads only when the whole app compiles with it.
     All the while another file on disk lacks a member that the edited one uses, and that never counts against it.
     Then two edited files break each other, in either order, and each loads once the other no longer stands in its way.
+    Last, an edit takes an added import away that a file nobody edited needs by then, and does not load.
     `wait` answers so from the moment the failure is in the log: when the app ended before that, it answers 3.
     It also answers 3 when the app runs another build than the session's (section 8).
     The spec leaves out the pill's file and `state.json`: `R4.py` tries a disk that refuses to write them, and every answer stays the same.
@@ -796,7 +813,7 @@ The failure column is inference from how Swift and the tools behave; no change w
 | `-enable-implicit-dynamic` | making all functions replaceable | Swift rejects `@_dynamicReplacement` of a declaration not marked dynamic; compile error, exit 1 |
 | `-enable-private-imports` | letting `@_private(sourceFile:) import` compile | every replacement fails to compile; exit 1 |
 | `SWIFT_ENABLE_OPAQUE_TYPE_ERASURE` | `some View` replacement | added modifiers fail to bind |
-| `swiftc -vfsoverlay`, a flag its help hides | compiling the whole app with an edit that is not in the build | an edit that adds an import answers exit 1; other edits load |
+| `swiftc -vfsoverlay`, a flag its help hides | checking the whole app with an edit that is not in the build | an edit that adds an import answers exit 1; other edits load |
 | `ENABLE_DEBUG_DYLIB=NO` | one executable | symbols live elsewhere; bundles fail to bind |
 | `SIMCTL_CHILD_DYLD_INSERT_LIBRARIES` | loader insertion | no loader, `start` fails |
 | the `builtin-SwiftDriver` line in `xcodebuild` output | the module's compile command | no line found, `start` fails |

@@ -16,8 +16,8 @@ final class Watcher {
     var replaced: [String: Set<ChangedMember>] = [:]
     /// The text of each file that was edited since launch, as last handed to the loader.
     var running: [String: String] = [:]
-    /// The digest of each file whose last edit did not compile when the whole app was compiled with it. The next edit
-    /// of another file may change that.
+    /// The digest of each file whose last edit did not compile while a file of the app had an added import. The next
+    /// edit of another file may change that.
     var blocked: [String: String] = [:]
     var types: TypeIndex
 
@@ -130,9 +130,11 @@ final class Watcher {
         let builder = GenerationBuilder(context: context, state: state)
         let edited = running.merging([path: text]) { _, new in new }
         let importAdded = edited.contains { file, text in imports(in: text) != builtText(of: file).map(imports) }
-        switch try builder.build(
-            generation: generation, source: output.source, wholeApp: importAdded ? edited : nil)
-        {
+        // An import counts for every file, so a change of imports can break any of them. A changed body can only break
+        // its own file.
+        let importsChange = imports(in: text) != (running[path] ?? built).map(imports)
+        let check = GenerationBuilder.AppCheck(path: path, edited: edited, everyFile: importsChange)
+        switch try builder.build(generation: generation, source: output.source, check: importAdded ? check : nil) {
         case .compileError(let errors):
             fail(path, digest: digest, generation: generation, errors: errors)
             if importAdded { blocked[path] = digest }

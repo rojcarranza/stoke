@@ -4,7 +4,8 @@ and the app goes on running the last good code. docs/PRD.md section 4 and docs/A
 Every order of two saves, out of the seven kinds of edit below, runs on the shipped stoke with a small Mac program as
 the app. All the while another file on disk lacks a member that this file uses, as in the middle of a wider edit. The
 app still has that member, so it never counts against the edited file. Last, with a file gone from disk too, two files
-that both run edits break each other, in either order, and each loads once the other no longer stands in its way."""
+that both run edits break each other, in either order, and each loads once the other no longer stands in its way, and
+an import that keeps a call clear can't go while another file's import needs it."""
 
 import os
 
@@ -21,11 +22,11 @@ def card(text, *added):
         "    var unit: Unit? { nil }\n    var badge: String { Badge().title }\n}\n")
 
 
-def adds(function, label):
-    """The text of a module that gives String this function. Two of them are equally good for a call with no argument,
-    and Swift lets every file of an app use the one that any file imports. The client compiles the function itself,
-    since the module has no library to link."""
-    return (f"extension String {{\n    @_alwaysEmitIntoClient public func {function}({label}: Int = 1) -> String "
+def adds(function, parameter):
+    """The text of a module that gives String this function. Two of them with a parameter are equally good for a call
+    with no argument, and one with none is better. Swift lets every file of an app use the one that any file imports.
+    The client compiles the function itself, since the module has no library to link."""
+    return (f"extension String {{\n    @_alwaysEmitIntoClient public func {function}({parameter}) -> String "
             "{ self }\n}\n")
 
 
@@ -49,8 +50,9 @@ with ScratchFolder() as folder:
     os.makedirs(f"{folder}/xcode")
     os.makedirs(f"{folder}/app")
     xcode = Xcode(f"{folder}/xcode", modules={
-        "Units": "public class Unit {}\n", "Picks": adds("pick", "first"), "MorePicks": adds("pick", "second"),
-        "Lifts": adds("lift", "first"), "MoreLifts": adds("lift", "second")})
+        "Units": "public class Unit {}\n", "Picks": adds("pick", "first: Int = 1"),
+        "MorePicks": adds("pick", "second: Int = 1"), "ClearPicks": adds("pick", ""),
+        "Lifts": adds("lift", "first: Int = 1"), "MoreLifts": adds("lift", "second: Int = 1")})
     hot = HotApp(f"{folder}/app", xcode, {
         "Card.swift": EDITS[0][0], "Tag.swift": TAG,
         "Untouched.swift": 'import Picks\nlet untouched = "x".pick()\n'})
@@ -82,6 +84,8 @@ with ScratchFolder() as folder:
         save("an edit that does not compile", "Card.swift", *EDITS[5])
         save("a call in a second file", "Tag.swift", TAG_CALLS, 0, "reloaded")
         save("an import that breaks the second file", "Card.swift", card("lifts", "MoreLifts"), 1, TAG_BREAKS)
+        save("the second file, as the import is not in the app", "Tag.swift", TAG_CALLS.replace("tag", "tags"), 0,
+             "reloaded")
         save("the second file mended", "Tag.swift", TAG_CALLS.replace("lift()", "lift(first: 2)"), 0, "reloaded")
         # `wait` answers from the log, so the first file's error may not be its last word there any more once the second
         # file has its answer.
@@ -93,6 +97,9 @@ with ScratchFolder() as folder:
         save("the call that breaks, after the import", "Tag.swift", TAG_CALLS, 1, TAG_BREAKS)
         save("the import gone", "Card.swift", card("as built"), 0, "reloaded", "as built")
         check("the call, not saved again", "Tag.swift", 0, "reloaded")
+        save("an import that keeps a call clear", "Card.swift", card("clear", "ClearPicks"), 0, "reloaded", "clear")
+        save("an import that needs it", "Tag.swift", "import MorePicks\n" + TAG_CALLS, 0, "reloaded")
+        save("the import that keeps the call clear gone", "Card.swift", card("as built"), 1, EDITS[6][2])
     finally:
         hot.close()
-print(f"ok: in {len(ORDER) + 6} saves, an edit that adds an import loads only when the whole app compiles")
+print(f"ok: in {len(ORDER) + 10} saves, an edit that adds an import loads only when the whole app compiles")
