@@ -25,6 +25,7 @@ stoke totals                     # starts and their seconds, reloads and their m
 ```
 
 `start` uses the one booted iPhone simulator, or the one named by `--device <udid>` or `STOKE_DEVICE`.
+A session has one app: `start` on another simulator ends the app on the earlier one.
 Words after `--` go to the app as launch arguments, such as `stoke start -- -screen catalog`.
 `stoke relaunch` starts the same build again with no loaded edits.
 After 50 loads stoke rebuilds and relaunches the app by itself.

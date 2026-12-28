@@ -2,7 +2,7 @@
 after each step, and which build an edit was compiled for. hotapp.py says how the program tells.
 
 The words of a case, which proofs/cases/R11.lean reads too:
-  start:<build>    `stoke start`, whose build ends as named
+  start:<build>    `stoke start`, whose build ends as named. With `:elsewhere` after it, on a second simulator
   rebuild:<build>  an edit that reaches the reload limit, and the fresh rebuild after it
   relaunch         `stoke relaunch`
   edit             an edit, with `stoke wait`
@@ -30,13 +30,13 @@ class Case:
         self.hot = HotApp(folder, xcode)
         self.builds = self.edits = self.looks = 0
 
-    def begins(self, build):
+    def begins(self, build, elsewhere=False):
         """Prepares the next build: its number, and how it ends."""
         self.builds += 1
         self.hot.unlock()
         self.hot.write("Style.swift", style(self.builds))
         if build in ["uninstalled", "refused", "crashes"]:
-            self.hot.next_launch(build)
+            self.hot.next_launch(build, elsewhere)
         else:
             self.hot.next_build(build)
 
@@ -81,7 +81,7 @@ class Case:
 
     def rebuild(self, build):
         self.nears_the_limit()
-        self.begins(build)
+        self.begins(build, elsewhere=self.hot.app_on(self.hot.elsewhere) is not None)
         ended = self.hot.count("rebuild-failed") + self.hot.count("watching")
         runs = self.hot.app
         digest = self.save()
@@ -100,11 +100,14 @@ class Case:
 
     def step(self, word):
         """Takes one step, and says what stoke and the app are at after it."""
-        name, _, build = word.partition(":")
+        name, build, simulator = (word.split(":") + ["", ""])[:3]
         edited = ""
         if name == "start":
-            self.begins(build)
-            self.hot.start()
+            self.begins(build, elsewhere=simulator == "elsewhere")
+            code, said = self.hot.start(elsewhere=simulator == "elsewhere")
+            # The spec has no such answer, so the case fails with stoke's own reason.
+            if build == "works" and code != 0:
+                edited = f", start gave exit {code}: {' '.join(said.split())}"
         elif name == "rebuild":
             edited = self.rebuild(build)
         elif name == "relaunch":
@@ -115,7 +118,8 @@ class Case:
             pid = {"end-app": self.hot.app, "end-stoke": self.hot.watcher}[name]
             os.kill(pid, signal.SIGKILL)
             self.hot.until(f"{name}", lambda: pid not in [self.hot.app, self.hot.watcher])
-        app = f"app {self.hot.shown()['build']}" if self.hot.app else "no app"
+        apps = len(self.hot.apps)
+        app = f"app {self.hot.shown()['build']}" if apps == 1 else f"{apps} apps" if apps else "no app"
         return app + (", watched" if self.hot.watcher else "") + edited
 
 

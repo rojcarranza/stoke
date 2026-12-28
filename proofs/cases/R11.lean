@@ -2,12 +2,12 @@ import Rules.R11
 
 /-! Answers each case of R11.txt with the definitions that R11 is proved for. R11.py describes the words of a case. -/
 
-/-- What happens from the build's first write on, for each way a build ends. -/
+/-- What happens from the build's first write on, for each way a build ends. A fresh rebuild leaves `endsApps` out. -/
 def builds : List (String × List Event) := [
-  ("works", [.writes, .works, .savesState, .dropsCopy, .launches]),
-  ("uninstalled", [.writes, .works, .savesState, .dropsCopy, .launchFails]),
-  ("refused", [.writes, .works, .savesState, .dropsCopy, .launchFails]),
-  ("crashes", [.writes, .works, .savesState, .dropsCopy, .appEnds, .launchFails]),
+  ("works", [.writes, .works, .savesState, .dropsCopy, .endsApps, .launches]),
+  ("uninstalled", [.writes, .works, .savesState, .dropsCopy, .endsApps, .launchFails]),
+  ("refused", [.writes, .works, .savesState, .dropsCopy, .endsApps, .launchFails]),
+  ("crashes", [.writes, .works, .savesState, .dropsCopy, .endsApps, .appEnds 1, .appEnds 2, .launchFails]),
   ("compile", [.fails, .restored]),
   ("link", [.writes, .fails, .restored]),
   ("script", [.writes, .fails, .restored]),
@@ -17,31 +17,37 @@ def builds : List (String × List Event) := [
   ("killed-half", [.writes, .stokeEnds]),
   ("killed-late", [.writes, .stokeEnds])]
 
-/-- Takes every event in order. A copy is put back only where the spec says so, so those two may be left out. -/
+/-- Takes every event in order. A copy is put back, and the earlier apps are ended, only where the spec says so, so those
+may be left out. -/
 def follow (s : State) : List Event → Except String State
   | [] => .ok s
   | e :: rest => match next s e with
     | some t => follow t rest
-    | none => if e = .restores ∨ e = .restored then follow s rest else .error "a step cannot happen"
+    | none =>
+      if e ∈ [.restores, .restored, .endsApps] then follow s rest else .error "a step cannot happen"
 
 def step (s : State) (word : String) : Except String State := do
   let ends name := (builds.lookup name).elim (.error s!"no build ends as {name}") .ok
   match word.splitOn ":" with
-  | ["start", build] => follow s (.start :: (← ends build))
+  | ["start", build] => follow s (.start 1 :: (← ends build))
+  | ["start", build, "elsewhere"] => follow s (.start 2 :: (← ends build))
   | ["rebuild", build] => follow s (.edit :: .rebuild :: (← ends build))
   -- Refused, it changes nothing.
-  | ["relaunch"] => if (next s .relaunch).isSome then follow s [.relaunch, .launches] else .ok s
+  | ["relaunch"] => if (next s .relaunch).isSome then follow s [.relaunch, .endsApps, .launches] else .ok s
   -- Without a watcher, nothing compiles it.
   | ["edit"] => .ok ((next s .edit).getD s)
-  | ["end-app"] => follow s [.appEnds]
+  | ["end-app"] => follow s [.appEnds 1, .appEnds 2]
   | ["end-stoke"] => follow s [.stokeEnds]
   | _ => .error s!"{word} is no step"
 
 def told (before after : State) : String :=
-  let app := after.app.elim "no app" (s!"app {·}")
+  let app := match after.apps with
+    | [] => "no app"
+    | [app] => s!"app {app.build}"
+    | apps => s!"{apps.length} apps"
   let watched := if after.stage = .watching then ", watched" else ""
   let edit := match after.edits with
-    | (folder, some _) :: _ =>
+    | (folder, _ :: _) :: _ =>
       if after.edits.length = before.edits.length then "" else
         match folder with
         | .whole build => s!", edit for {build}"
