@@ -22,11 +22,17 @@ public struct Settings: Codable, Equatable, Sendable {
         guard let data = FileManager.default.contents(atPath: path) else {
             throw StokeError("cannot read \(path)")
         }
+        let settings: Settings
         do {
-            return try JSONDecoder().decode(Settings.self, from: data)
+            settings = try JSONDecoder().decode(Settings.self, from: data)
         } catch {
             throw StokeError("\(path) is not valid settings: \(error)")
         }
+        // Without a name the loader cannot ask the app to take its screen down, and would load each edit with it up.
+        guard !settings.redrawNotification.isEmpty else {
+            throw StokeError("\(path) names no redrawNotification: give the name that the app's hook observes")
+        }
+        return settings
     }
 
     /// The settings file named by `--settings` or STOKE_SETTINGS, else the nearest `.stoke.json` above the folder.

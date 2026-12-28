@@ -40,6 +40,7 @@ double CACurrentMediaTime(void) { return (double)clock_gettime_nsec_np(CLOCK_UPT
 }
 static NSMutableArray<CADisplayLink *> *links;
 
++ (void)initialize { links = [NSMutableArray array]; }
 + (instancetype)displayLinkWithTarget:(id)target selector:(SEL)selector {
     CADisplayLink *link = [CADisplayLink new];
     link->target = target;
@@ -200,7 +201,6 @@ static id StandinView(NSDictionary *described) {
 int main(int count, char **arguments) {
     @autoreleasepool {
         folder = @(arguments[1]);
-        links = [NSMutableArray array];
         NSString *bundles = [@(arguments[0]) stringByDeletingLastPathComponent];
         void (^load)(NSString *) = ^(NSString *name) {
             if (dlopen([bundles stringByAppendingPathComponent:name].fileSystemRepresentation, RTLD_NOW) == NULL) abort();

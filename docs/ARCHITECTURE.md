@@ -189,6 +189,7 @@ Built:
 | `wait` to the watcher | `events.jsonl` | `rebuild-asked`: rebuild and relaunch the app (section 7) |
 
 `start` and `relaunch` empty `drop/` before launching, so a relaunched loader never loads a bundle built against an older executable.
+Both insert the loader of the stoke that runs them, also when an older stoke built the session.
 
 **Accessibility.**
 Built: at the app's launch the loader turns on the simulator's accessibility automation, the switch UI test runners set, so the text tree (section 9) can read the screen.
@@ -650,6 +651,7 @@ Optional keys: `project` or `workspace`, relative to the settings file, when its
 The CLI reads the app's facts and leaves `stoke` and `checksum` to the launcher script.
 The app repo adds `.stoke/` to its ignore file: stoke keeps the session there, beside `.stoke.json`.
 The test app's settings are `TestApp/.stoke.json`.
+An empty `redrawNotification` is refused, since the loader could not ask the app to take its screen down (section 4).
 
 **Pin.** `stoke` is an exact version, never a range.
 The app's thin launcher script reads it, fetches that tagged release, caches it by version, and refuses a binary whose SHA-256 differs from `checksum` in `.stoke.json`.
@@ -728,7 +730,7 @@ Apps never copy them.
   Each has a second half that runs the built `stoke` without a simulator.
   For R4, R6 and R11 that is `start`, `relaunch`, `wait`, the watcher and the fresh rebuild, with the real compiler and linker (`proofs/cases/hotapp.py`).
   Stand-ins take the place of `xcodebuild`, of `simctl` and of the simulator's app, which is a small Mac program here.
-  It opens each bundle with the loader's own function, cut from `StokeLoader.m`; the rest of the loader, such as the two frames before a load, runs only in the end-to-end tests.
+  It opens each bundle with the loader's own function, cut from `StokeLoader.m`; the rest of the loader runs in the replays of R5 and R8, and in the end-to-end tests.
   For R3, R7, R9 and R10 small scripts take the place of Xcode and the simulator (`proofs/cases/developer.py`): they build, install and launch, and fail when told to.
   - R1: `proofs/tla/Wait.tla` is a written spec of a person who saves a file, the watcher, the loader, the app, `start`, `relaunch` and `wait`, each acting at any moment.
     TLC tries every order of up to three saves or new tries of the same version, one fresh rebuild and one `start` or `relaunch`, with the app, the watcher, a compile, a load, a build and a launch failing anywhere.
@@ -757,6 +759,12 @@ Apps never copy them.
     `wait` answers so from the moment the failure is in the log: when the app ended before that, it answers 3.
     It also answers 3 when the app runs another build than the session's (section 8).
     The spec leaves out the pill's file and `state.json`: `R4.py` tries a disk that refuses to write them, and every answer stays the same.
+  - R5: `proofs/tla/R5.tla` is a written spec of the loader's rounds: TLC tries every order of up to five bundles and three launches, with any number of frames and edits of the settings between them.
+    `proofs/cases/R5.py` runs the loader's two files as they ship in a small Mac program, `proofs/cases/frames.m`, that draws a frame when it is told to.
+    It tries every order of up to five steps, each a bundle that opens, one that does not, a frame or the app coming to the front.
+    It also runs `stoke start` and `stoke relaunch`, and reads which loader and which notification the app is launched with.
+    The rule is about what the loader asks and when: that the hook then takes the screen down shows only end to end.
+    An app that an older stoke launched keeps that stoke's loader until the next `start` or `relaunch`.
   - R6: `proofs/tla/Rebuild.tla` counts to 50 as `stoke` does, in every order of up to 103 loads, one rebuild that `wait` asks for and one `start` or `relaunch`, with the app, the watcher, a build and a launch failing anywhere.
     A load is a bundle handed to the loader, and one that did not open counts too.
     The disk may refuse to write the count to `state.json` at the 49th to 51st load.
@@ -821,7 +829,7 @@ A change to that code waits for the rule's proof, until a piece in the [build pl
 
 Where each rule comes from: R1 PRD goal 3 and section 8 here; R2 PRD section 4; R3 PRD section 6.1 and section 8 here; R4 PRD sections 4 and 6.1; R5 section 4 here; R6 PRD section 6.1 and section 7 here; R7 section 8 here; R8 PRD section 6.2 and section 9 here; R9 PRD section 6.1 and section 8 here; R10 section 11 here; R11 PRD section 6.1 and section 7 here.
 
-R1 to R4 and R6 to R11 are proved in [`proofs/`](../proofs) ([section 11](#11-testing)).
+R1 to R11 are proved in [`proofs/`](../proofs) ([section 11](#11-testing)).
 
 What a proof takes as given or leaves out is at the top of its spec.
 

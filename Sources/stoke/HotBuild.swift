@@ -174,7 +174,7 @@ enum HotBuild {
         for name in (try? FileManager.default.contentsOfDirectory(atPath: paths.drop)) ?? [] {
             try FileManager.default.removeItem(atPath: "\(paths.drop)/\(name)")
         }
-        try Control.reset(paths)
+        Control.reset(paths)
         let install = try Shell.xcrun(["simctl", "install", state.device, state.appPath])
         guard install.status == 0 else { throw StokeError("simctl install failed:\n\(install.output)") }
         let before = context.log.read().count
