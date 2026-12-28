@@ -264,7 +264,7 @@ On save it parses both the built copy and the edited file with SwiftSyntax and c
 Every refusal names the declaration (or the file) and the reason, before compiling.
 Refusing early is why "rebuild needed" answers in under a second: built, 0.06 to 0.13 s from the save (median 0.07 s, [product requirements, section 3](PRD.md#time-targets)).
 
-Unless an edit adds an import ([section 7](#7-compile-and-link)), only the changed bodies are compiled, so no compiler would report a syntax error outside them.
+Unless an import was added since the build ([section 7](#7-compile-and-link)), only the changed bodies are compiled, so no compiler would report a syntax error outside them.
 The check reports it instead, with the place and the words that Swift's own parser library gives.
 That library accepts two layouts that the compiler refuses, so the check looks for them itself: a `#if` on the line of the expression it follows, and code on the line of a `#warning` or `#error`.
 Such an error comes before every refusal but that of a file not in the built set: without the closing brace of one function, the next function reads as removed.
