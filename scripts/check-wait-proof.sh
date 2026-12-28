@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks what scripts/proofs.sh does not: the four rules proved in proofs/Rules/Wait.lean itself, the kept build's rules
+# Checks what scripts/proofs.sh does not: the five rules proved in proofs/Rules/Wait.lean itself, the kept build's rules
 # in docs/proofs/KeptBuild.lean, and that docs/proofs/wait-answers.txt and rebuild-steps.txt are the tables that the
 # printers of the same names in proofs/cases print. `--write` writes the tables anew. The first run downloads Lean
 # (690 MB) into .build/lean.
@@ -49,7 +49,8 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/Rules"
 "$lean" -o "$work/Rules/Wait.olean" proofs/Rules/Wait.lean
 export LEAN_PATH="$work"
-check_rules proofs/cases/wait-answers.lean exit_zero_only_while_the_app_runs an_ended_app_is_answered_at_once
+check_rules proofs/cases/wait-answers.lean exit_zero_only_while_the_app_runs an_ended_app_is_answered_at_once \
+  still_compiling_is_said_exactly_while_it_compiles
 check_rules proofs/cases/rebuild-steps.lean a_held_wait_has_a_rebuild_coming \
   a_wait_gives_up_only_on_a_rebuild_that_is_over
 check_rules docs/proofs/KeptBuild.lean an_edit_is_compiled_for_the_running_app a_relaunch_installs_the_sessions_build \

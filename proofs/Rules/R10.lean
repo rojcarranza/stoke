@@ -14,9 +14,6 @@ def FreshRebuildUnderWay (now : Now) (log : List Event) : Prop :=
   now.watcherRuns = true ∧ ∃ before after, log = before ++ .building :: after
     ∧ ∀ e ∈ after, e.aboutARebuild = false ∧ ∀ b, e ≠ .ready b
 
-/-- The lines that tell how a compiled generation ended: from the loader, the compiler or the linker. -/
-def Event.ends (g : Nat) (e : Event) : Prop := e = .reloaded g ∨ e = .failed g ∨ e = .loadFailed g
-
 /-- Lines after which an earlier line about a version still holds: no app reported ready, and the watcher started on no
 version. -/
 def Lasting (after : List Event) : Prop := ∀ e ∈ after, e.starts = none ∧ ∀ b, e ≠ .ready b
@@ -30,16 +27,6 @@ inductive HasAnswer (v : Version) : List Event → Prop
   | refused (before after : List Event) : Lasting after → HasAnswer v (before ++ .refused v :: after)
   | ended (before between after : List Event) (g : Nat) (e : Event) :
       e.ends g → Lasting (between ++ e :: after) → HasAnswer v (before ++ .compiling v g :: (between ++ e :: after))
-
-theorem lastStart_end (before after : List Event) (e : Event) (starts : e.starts.isSome = true)
-    (lasting : ∀ other ∈ after, other.starts = none) : lastStart (before ++ e :: after) = some (e, after) := by
-  have quiet : lastStart after = none := by
-    induction after with
-    | nil => rfl
-    | cons first rest ih => simp_all [lastStart]
-  induction before with
-  | nil => simp [lastStart, quiet, starts]
-  | cons first rest ih => simp [lastStart, ih]
 
 theorem outcome_exists (g : Nat) (e : Event) (ends : e.ends g) (between after : List Event) :
     (outcome g (between ++ e :: after)).isSome = true := by

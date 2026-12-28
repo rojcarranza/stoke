@@ -1,10 +1,12 @@
 /-!
 What `stoke wait` answers for one file, written from docs/ARCHITECTURE.md section 8. R9.lean and R10.lean prove their
-rules for it. Two more rules are proved here, which are parts of R1 and R3 for a log of any length:
+rules for it. Three more rules are proved here. The first two are parts of R1 and R3 for a log of any length:
 
   - `stoke wait` never exits 0 once the app that last reported ready has ended.
   - Once that app has ended and no fresh rebuild is under way, `stoke wait` answers at once: 1 or 2 when that is
     the answer to this version of the file, and 3 otherwise.
+  - At its timeout, `stoke wait` says that this version of the file is still compiling exactly when the watcher began
+    to compile it last and that compile has not ended.
 
 An edit that only a rebuild brings into the app makes `wait` ask the watcher for one, and look again. Two rules are
 proved for that, for a log of any length too:
@@ -170,6 +172,31 @@ def reply (log : List Event) (now : Now) (inTheHotBuild : Bool) : Reply where
   answer := if inTheHotBuild then waitAnswer log now else .rebuild
   why := whyIn now (current log)
 
+/-- What `wait` says at its timeout of a version that has no answer: the watcher still compiles it, or its bundle is in
+drop/ and the app has not loaded it. -/
+inductive Unanswered | compiling | notLoaded
+deriving DecidableEq
+
+/-- `dropped` holds the generations whose bundle is in drop/: the watcher writes no line when a compile ends in one. It
+does one thing at a time, so a compile is over too once it wrote about a fresh rebuild. -/
+def unanswered (log : List Event) (now : Now) (dropped : List Nat) : Option Unanswered :=
+  match lastStart (current log) with
+  | some (.compiling v g, rest) =>
+    if v = now.onDisk ∧ outcome g rest = none then
+      if g ∈ dropped then some .notLoaded
+      else if rest.any Event.aboutARebuild then none else some .compiling
+    else none
+  | _ => none
+
+/-- The lines that tell how a compiled generation ended: from the loader, the compiler or the linker. -/
+def Event.ends (g : Nat) (e : Event) : Prop := e = .reloaded g ∨ e = .failed g ∨ e = .loadFailed g
+
+/-- The watcher began to compile this version, and nothing after that tells that the compile ended: no app reported
+ready, the watcher started on no other version and on no rebuild, the generation has no outcome and no bundle. -/
+def StillCompiling (log : List Event) (v : Version) (dropped : List Nat) : Prop :=
+  ∃ before g after, log = before ++ .compiling v g :: after ∧ g ∉ dropped
+    ∧ ∀ e ∈ after, (∀ b, e ≠ .ready b) ∧ e.starts = none ∧ e.aboutARebuild = false ∧ ¬ e.ends g
+
 theorem standing_zero {now : Now} {building : Bool} {a : Answer}
     (h : (standing now building a).exit = some 0) : now.appRuns = true := by
   cases hr : now.appRuns <;> cases a <;> cases building <;> simp_all [standing, Answer.exit]
@@ -243,6 +270,86 @@ theorem sinceReady_some {log since : List Event} {b : Bool} (h : sinceReady log 
       cases e <;> simp [sinceReady, hr] at h
       obtain ⟨_, rfl⟩ := h
       exact ⟨⟨[_], rfl⟩, quiet⟩
+
+theorem lastStart_none {events : List Event} (nothing : lastStart events = none) : ∀ e ∈ events, e.starts = none := by
+  induction events with
+  | nil => simp
+  | cons e rest ih => cases later : lastStart rest <;> simp_all [lastStart]
+
+theorem lastStart_some {events after : List Event} {e : Event} (found : lastStart events = some (e, after)) :
+    (∃ before, events = before ++ e :: after) ∧ ∀ other ∈ after, other.starts = none := by
+  induction events with
+  | nil => simp [lastStart] at found
+  | cons first rest ih =>
+    cases later : lastStart rest with
+    | some other =>
+      simp only [lastStart, later, Option.some.injEq] at found
+      obtain ⟨⟨before, split⟩, quiet⟩ := ih (later.trans (congrArg some found))
+      exact ⟨⟨first :: before, by simp [split]⟩, quiet⟩
+    | none =>
+      simp only [lastStart, later, Option.ite_none_right_eq_some, Option.some.injEq, Prod.mk.injEq] at found
+      obtain ⟨_, rfl, rfl⟩ := found
+      exact ⟨⟨[], rfl⟩, lastStart_none later⟩
+
+theorem lastStart_end (before after : List Event) (e : Event) (starts : e.starts.isSome = true)
+    (lasting : ∀ other ∈ after, other.starts = none) : lastStart (before ++ e :: after) = some (e, after) := by
+  have quiet : lastStart after = none := by
+    induction after with
+    | nil => rfl
+    | cons first rest ih => simp_all [lastStart]
+  induction before with
+  | nil => simp [lastStart, quiet, starts]
+  | cons first rest ih => simp [lastStart, ih]
+
+theorem outcome_none {g : Nat} {events : List Event} : outcome g events = none ↔ ∀ e ∈ events, ¬ e.ends g := by
+  induction events with
+  | nil => simp [outcome]
+  | cons e rest ih => cases e <;> simp [outcome, Event.ends, ih] <;> split <;> simp_all [Event.ends]
+
+theorem still_compiling_is_said_exactly_while_it_compiles (log : List Event) (now : Now) (dropped : List Nat) :
+    unanswered log now dropped = some .compiling ↔ StillCompiling log now.onDisk dropped := by
+  constructor
+  · intro said
+    unfold unanswered at said
+    split at said
+    case h_2 => simp at said
+    case h_1 v g rest found =>
+      split at said
+      case isFalse => simp at said
+      case isTrue same =>
+        split at said
+        case isTrue => simp at said
+        case isFalse absent =>
+          split at said
+          case isTrue => simp at said
+          case isFalse noRebuild =>
+            obtain ⟨⟨between, split⟩, quiet⟩ := lastStart_some found
+            obtain ⟨⟨first, whole⟩, noReady⟩ : (∃ before, log = before ++ current log)
+                ∧ ∀ e ∈ current log, ∀ b, e ≠ .ready b := by
+              unfold current
+              cases h : sinceReady log with
+              | none => exact ⟨⟨[], rfl⟩, by simpa using sinceReady_none h⟩
+              | some found => exact sinceReady_some h
+            refine ⟨first ++ between, g, rest, by rw [← same.1, whole, split]; simp, absent, fun e inside => ?_⟩
+            exact ⟨noReady e (by simp [split, inside]), quiet e inside,
+              by simpa using List.any_eq_false.mp (by simpa using noRebuild) e inside, outcome_none.mp same.2 e inside⟩
+  · rintro ⟨before, g, after, rfl, absent, quiet⟩
+    have noReady : ∀ e ∈ Event.compiling now.onDisk g :: after, ∀ b, e ≠ .ready b := by
+      intro e inside
+      rcases List.mem_cons.mp inside with rfl | inside
+      · simp
+      · exact (quiet e inside).1
+    have started (before : List Event) := lastStart_end before after (.compiling now.onDisk g) rfl
+      fun e inside => (quiet e inside).2.1
+    have found : lastStart (current (before ++ .compiling now.onDisk g :: after))
+        = some (.compiling now.onDisk g, after) := by
+      unfold current
+      rw [sinceReady_end _ _ noReady]
+      cases sinceReady before <;> simp [started]
+    have none : outcome g after = none := outcome_none.mpr fun e inside => (quiet e inside).2.2.2
+    have noRebuild : after.any Event.aboutARebuild = false :=
+      List.any_eq_false.mpr fun e inside => by simp [(quiet e inside).2.2.1]
+    simp [unanswered, found, none, absent, noRebuild]
 
 /-- The rules are not met by never answering 0: a file nobody edited answers 0 while the app runs. -/
 example : (waitAnswer [.ready true, .watching] ⟨.built, true, true, true⟩).exit = some 0 := by decide
@@ -404,7 +511,11 @@ def Reply.words (r : Reply) : String :=
     | some (.wrote reason) => s!", fresh rebuild failed for reason {reason}"
     | some .watcherStopped => ", fresh rebuild failed as the watcher stopped"
 
-/-- What the spec answers to one case. -/
+def Unanswered.words : Unanswered → String
+  | .compiling => ", still compiling"
+  | .notLoaded => ", compiled and not loaded"
+
+/-- What the spec answers to one case. `dropped-1` is a bundle in drop/ and no line of the log. -/
 def answerCase (line : String) : Except String String := do
   let [found, log] := line.splitOn " | " | .error "a case has two parts"
   let [_, file, app, watcher, saved] := found.splitOn " " | .error "the first part has five words"
@@ -413,4 +524,9 @@ def answerCase (line : String) : Except String String := do
     appRuns := ← readEither "app-runs" "app-ended" app
     watcherRuns := ← readEither "watcher-runs" "watcher-stopped" watcher
     changedBeforeWatching := ← readEither "saved-before" "saved-after" saved }
-  return (reply (← readLog 0 ((log.splitOn " ").filter (· ≠ ""))) now (file ≠ "outside")).words
+  let (dropped, lines) := ((log.splitOn " ").filter (· ≠ "")).partition (·.startsWith "dropped-")
+  let dropped ← dropped.mapM fun word => readNumber (word.drop "dropped-".length).toString
+  let log ← readLog 0 lines
+  let reply := reply log now (file ≠ "outside")
+  let unanswered := if reply.answer = .pending then unanswered log now dropped else none
+  return reply.words ++ (unanswered.map Unanswered.words).getD ""
