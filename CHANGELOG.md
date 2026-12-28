@@ -51,6 +51,10 @@ Release notes for each version are also on the [releases page](https://github.co
 - The fresh rebuild after the 50th load no longer waits for the next load when `state.json` cannot be written at that moment.
   When the new build cannot be saved either, the app keeps the old build and edits go on loading.
 - An app launches also when the status pill's file cannot be written.
+- `stoke relaunch` after an update of stoke launches the app with the new stoke's loader.
+  It used to insert the one that the older stoke had compiled, and the loader of 0.2.0 or older loads an edit while the app's screen is still up, which can end the app on iOS 27.0.
+- stoke refuses settings whose `redrawNotification` is empty.
+  It used to start all the same, and loaded each edit with the app's screen still up.
 
 ## 0.2.1
 

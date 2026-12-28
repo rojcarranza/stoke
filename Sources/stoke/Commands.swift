@@ -36,6 +36,8 @@ enum Commands {
         try refuseHalfRebuilt(context)
         var state = try SessionState.load(context.paths)
         state.generation = 0
+        // The session can be an older stoke's, whose loader may load an edit while the app's screen is still up.
+        state.loaderPath = try HotBuild.compileLoader(context, sdk: state.compile.sdk)
         try state.save(context.paths)
         try endApps(context)
         let ready = try HotBuild.launch(context, state: state)

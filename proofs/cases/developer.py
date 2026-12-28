@@ -38,9 +38,10 @@ case "$1" in
 esac
 """
 
-# For swiftc and clang: the file after -o, and nothing in it.
+# For swiftc and clang: the file after -o, and nothing in it. A case steers the compile of an edit, not the one of the
+# loader, which `start` and `relaunch` compile as a dynamic library.
 COMPILE = """#!/bin/sh
-. {folder}/compile.sh
+[ "$1" = -dynamiclib ] || . {folder}/compile.sh
 while [ $# -gt 0 ]; do [ "$1" != -o ] || : > "$2"; shift; done
 """
 
