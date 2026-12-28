@@ -91,14 +91,17 @@ enum Commands {
         return udid
     }
 
-    /// `wait <file>`: blocks until the version of the file on disk has an answer, then exits with its code.
-    static func wait(_ context: Context, file: String, timeout: Double, check: Bool) throws -> Int32 {
+    /// `wait <file>`: blocks until the version of the file on disk has an answer, then exits with its code. An edit
+    /// that the edit check refused, or a Swift file outside the hot build, gets its answer from a fresh rebuild, which
+    /// `wait` asks the watcher for. With `rebuild` false it answers 2 at once instead.
+    static func wait(_ context: Context, file: String, timeout: Double, check: Bool, rebuild: Bool) throws -> Int32 {
         let path = URL(
             fileURLWithPath: file, relativeTo: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
         )
         .standardizedFileURL.resolvingSymlinksInPath().path
         let deadline = now() + timeout
         var failedRebuild: String?
+        var pending: PendingRebuild?
         func answered(
             _ exit: Int32, _ answer: String, hint: String? = nil, entry: HistoryEntry? = nil
         ) -> Int32 {
@@ -111,16 +114,87 @@ enum Commands {
             if check && exit == 0 { printLayoutFindings(context) }
             return exit
         }
+        /// Gives the exit code, or nil to look again.
+        func refused(_ refusal: Refusal, why: String, events: [Event], watcherRunning: Bool) -> Int32? {
+            guard rebuild else {
+                return answered(2, "rebuild needed: \(why)", hint: "run stoke start to rebuild with this change")
+            }
+            let asked = pending?.refusal == refusal ? pending?.asked : nil
+            switch WaitDecision.rebuildStep(events: events, asked: asked, watcherRunning: watcherRunning) {
+            case .answer:
+                guard watcherRunning, asked != nil else {
+                    return answered(2, "rebuild needed: \(why)", hint: "run stoke start to rebuild with this change")
+                }
+                guard let reason = failedRebuild else {
+                    return answered(
+                        2, "rebuild needed: \(why), also after a rebuild",
+                        hint: "add the file to the app's target, then run stoke wait again")
+                }
+                let hint = "fix what stopped it, then run stoke wait again"
+                let errors = events.last { $0.event == "rebuild-failed" }?.errors ?? []
+                guard !errors.isEmpty else { return answered(2, "rebuild needed: \(why)", hint: hint) }
+                // The reason goes on with the same errors, which are the answer here.
+                failedRebuild = reason.split(separator: "\n").first { !errors.contains(String($0)) }.map(String.init)
+                return answered(1, errors.joined(separator: "\n"), hint: hint)
+            case .ask:
+                let ask = Event("rebuild-asked", reason: why)
+                context.log.append(ask)
+                if pending?.refusal != refusal { print("rebuild needed: \(why); rebuilding") }
+                pending = PendingRebuild(refusal: refusal, why: why, since: pending?.since ?? now(), asked: ask)
+            case .hold:
+                if pending?.refusal != refusal {
+                    print("rebuild needed: \(why); a rebuild is under way")
+                    pending = PendingRebuild(refusal: refusal, why: why, since: pending?.since ?? now(), asked: nil)
+                }
+            }
+            return nil
+        }
+        /// The rebuild that this `wait` waited for, once it brought up the app that runs now.
+        func finished(_ events: [Event]) -> (seconds: Double, at: Double, line: String)? {
+            guard let pending, let done = WaitDecision.finishedRebuild(events: events, since: pending.since) else {
+                return nil
+            }
+            return (
+                done.seconds, done.at,
+                "rebuilt: the app runs \(path) after a rebuild and relaunch of "
+                    + "\(String(format: "%.1f", done.seconds)) s; reason: \(pending.why)"
+            )
+        }
+        /// Gives exit 3 once the timeout has passed, and otherwise pauses before the next look.
+        func outOfTime() -> Int32? {
+            if now() > deadline {
+                return answered(
+                    3, "no answer: nothing came back for \(path) within \(Int(timeout)) s",
+                    hint: pending == nil
+                        ? "read \(context.paths.events) and \(context.paths.watcherLog), or run stoke start"
+                        : "the rebuild goes on without this command: run stoke wait again")
+            }
+            sleepSeconds(0.05)
+            return nil
+        }
         while true {
             let state = try SessionState.load(context.paths)
             // Asked before the log is read: a watcher that has ended wrote all its events by then, such as why the
             // fresh rebuild failed.
             let watcherRunning = WatcherLock.holder(context.paths.watcherLock) != nil
             let events = context.log.read()
+            // A rebuild that finished between the two reads makes the log newer than the build it is compared with.
+            guard try SessionState.load(context.paths).sourceId == state.sourceId else { continue }
             // Set before the first answer below, since every answer names a failed rebuild.
             failedRebuild = WaitDecision.failedRebuild(events: events, watcherRunning: watcherRunning)
             guard state.builtDigests[path] != nil else {
-                return answered(2, "rebuild needed: \(path) is not part of the hot build")
+                let why = "\(path) is not part of the hot build"
+                guard rebuild, path.hasSuffix(".swift"), let digest = fileDigest(path) else {
+                    // Any other file never joins the hot build, and a missing one would rebuild for a mistyped name.
+                    return answered(2, "rebuild needed: \(why)")
+                }
+                if let exit = refused(
+                    .outside(digest: digest), why: why, events: events, watcherRunning: watcherRunning)
+                {
+                    return exit
+                }
+                if let exit = outOfTime() { return exit }
+                continue
             }
             guard let data = FileManager.default.contents(atPath: path) else {
                 throw StokeError("cannot read \(path)")
@@ -139,26 +213,46 @@ enum Commands {
                     "reloaded: \(path) as generation \(event.generation ?? 0) (\(views)), loaded in \(event.ms ?? 0) ms",
                     entry: .reload(event, saved: modified))
             case .unchanged(let why):
+                if let rebuilt = finished(events) {
+                    return answered(0, rebuilt.line, entry: .rebuilt(seconds: rebuilt.seconds, at: rebuilt.at))
+                }
                 return answered(0, "unchanged: \(why)")
             case .compileError(let event):
                 return answered(1, (event.errors ?? []).joined(separator: "\n"))
             case .rebuild(let event):
-                return answered(
-                    2, "rebuild needed: \(event.reason ?? "unknown reason")",
-                    hint: "run stoke start to rebuild with this change")
+                let why = event.reason ?? "unknown reason"
+                // A bundle that did not link or load answers 2 and leaves the last good code running (rule R4).
+                guard event.generation == nil else {
+                    return answered(
+                        2, "rebuild needed: \(why)", hint: "run stoke start to rebuild with this change")
+                }
+                if let exit = refused(.edit(event), why: why, events: events, watcherRunning: watcherRunning) {
+                    return exit
+                }
             case .stale(let why):
                 return answered(
                     3, "stale: \(why)",
                     hint: "run stoke start to rebuild and launch the app with the files on disk")
-            case .pending:
-                if now() > deadline {
-                    return answered(
-                        3, "no answer: nothing came back for \(path) within \(Int(timeout)) s",
-                        hint: "read \(context.paths.events) and \(context.paths.watcherLog), or run stoke start")
-                }
-                sleepSeconds(0.05)
+            case .pending: break
             }
+            if let exit = outOfTime() { return exit }
         }
+    }
+
+    /// What `wait` met that only a rebuild brings into the app: a refused edit by its event, or a version of a file
+    /// outside the hot build.
+    enum Refusal: Equatable {
+        case edit(Event)
+        case outside(digest: String)
+    }
+
+    /// `since` is when `wait` first met a refusal; `asked` is its own line in the log, or nil while it waits for a
+    /// rebuild that was already under way.
+    struct PendingRebuild {
+        let refusal: Refusal
+        let why: String
+        let since: Double
+        let asked: Event?
     }
 
     /// `totals`: adds up this working copy's history of starts and wait answers.

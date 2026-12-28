@@ -44,7 +44,7 @@ It was measured on an iPhone 18 Pro simulator on iOS 27.2 with Xcode 27.2, while
 | --- | --- | --- |
 | First edit after `start` | 6 s or less | 0.74 to 0.76 s over 3 starts; 2.9 s once, in the first session on the busy Mac |
 | Later edit | 2 s or less | 0.65 to 0.75 s over 15 edits, median 0.69 s |
-| Edit the check refuses (exit 2) | 1 s or less | 0.06 to 0.13 s over 15 edits, median 0.07 s |
+| Edit the check refuses (exit 2 with `--no-rebuild`) | 1 s or less | 0.06 to 0.13 s over 15 edits, median 0.07 s |
 | Compile error (exit 1) | 3 s or less | 0.34 to 0.43 s over 15 edits, median 0.37 s |
 
 The first edit is fast because `start` compiles a warm-up file while the app launches ([architecture, section 7](ARCHITECTURE.md#7-compile-and-link)).
@@ -57,19 +57,22 @@ The first edit is fast because `start` compiles a warm-up file while the app lau
 | A modifier added to or removed from a view | reloads live |
 | The body of a function or computed property on a non-generic top-level type, `private` ones included | reloads live |
 | An import added in the same file as a changed body | reloads live when the whole app compiles with it |
-| Only import lines changed, or an import removed or changed | exit 2: rebuild needed |
-| A stored property added, removed or changed | exit 2 |
-| A member added or removed, or a signature changed | exit 2 |
-| A new type, nested type or enum case | exit 2 |
-| A generic type or generic function, or top-level code | exit 2 |
-| Stored properties or enum cases in another order | exit 2 |
-| A file that was not part of the hot build | exit 2 |
+| Only import lines changed, or an import removed or changed | rebuilds |
+| A stored property added, removed or changed | rebuilds |
+| A member added or removed, or a signature changed | rebuilds |
+| A new type, nested type or enum case | rebuilds |
+| A generic type or generic function, or top-level code | rebuilds |
+| Stored properties or enum cases in another order | rebuilds |
+| A file that was not part of the hot build | rebuilds |
 | Code that does not compile, also unchanged code that an added import breaks, in any file | exit 1: `path:line:column: error: message` |
 | A change that compiles but fails to load | exit 2, with the load error |
 
 A file of the hot build with a syntax error answers exit 1 whatever else changed in it, since what a broken file declares cannot be told.
-Every exit 2 says why: a refused edit names the declaration or file and the reason, and a failed load gives the load error.
-When stoke is unsure whether an edit can be replaced correctly, it answers exit 2.
+For an edit that rebuilds, `wait` says why, naming the declaration or file and the reason.
+It then builds the files on disk, relaunches the app with the same launch arguments and exits 0 once the new screen is up, saying how long that took.
+When a file does not compile it exits 1 with the error, and when the build fails otherwise it exits 2 with the reason; both leave the app on its last good code.
+With `--no-rebuild`, `wait` exits 2 at once instead, with the same reason.
+When stoke is unsure whether an edit can be replaced correctly, it rebuilds.
 
 A reload redraws the app from its root, so open sheets close and scroll positions reset.
 
@@ -82,7 +85,10 @@ flowchart TD
     wait -- "0: reloaded" --> look["Look: shot or tree"]
     look -- "not right yet" --> edit
     wait -- "1: compile error" --> edit
-    wait -- "2: rebuild needed" --> start
+    wait -- "needs a rebuild" --> rebuild["stoke rebuilds and relaunches the app"]
+    rebuild -- "0: rebuilt" --> look
+    rebuild -- "1: compile error" --> edit
+    wait -- "2: failed load, or the rebuild failed" --> edit
     wait -- "3: stale, app ended or no answer" --> start
     look -- "right" --> stop["stoke stop"]
     stop --> suite["UI tests on a normal build"]
@@ -116,7 +122,9 @@ The hot build, loader, command-line tool and edit check.
   - a value edit and an added modifier each answer 0, with before and after pictures
   - an edit to a `private` function of a view answers 0
   - a second edit loads on top of the first
-  - a stored-property edit answers 2 and names the property
+  - a stored-property edit answers 2 with `--no-rebuild` and names the property
+  - without it, a stored-property edit and a new file each answer 0 after one `wait`: the app was rebuilt and relaunched with the same launch arguments, the screen shows the edit, and the answer names the reason and the seconds
+  - when another file does not compile during that rebuild, `wait` answers 1 with that file's path and line, and the app keeps running the last good code
   - a bundle that compiles but fails to load answers 2 with the load error, and the app keeps running the last good code
   - a compile error answers 1 with `path:line:column: error: message`, and the app keeps running the last good code
   - an app running older code than the files on disk answers 3

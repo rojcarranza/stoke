@@ -13,6 +13,7 @@ stoke compiles only the changed declarations into a small bundle and loads it in
 
 - **Fast structural edits** - an added modifier is on screen in 2.5 s; InjectionLite took 16.7 s for the same edit.
 - **Fast later edits** - the next edit loads in 0.7 s.
+- **Rebuilds by itself** - for an edit that cannot be swapped in, such as a new stored property or file, `stoke wait` rebuilds and relaunches the app and answers once its screen is up.
 - **Honest exit codes** - `stoke wait` never claims a reload that did not happen.
 - **Project file untouched** - the app is built into its own build folder.
 
@@ -39,7 +40,7 @@ Then, from the app repository, with an iPhone simulator booted:
 ```sh
 stoke start                      # hot build, install, launch; returns when the app is ready
 # edit a Swift file
-stoke wait Sources/MyView.swift  # exit 0: reloaded
+stoke wait Sources/MyView.swift  # exit 0: the app runs the edit
 stoke stop
 ```
 
@@ -47,7 +48,8 @@ stoke stop
 
 ```sh
 stoke start                      # hot build, install, launch with the loader
-stoke wait Sources/MyView.swift  # 0 reloaded, 1 compile error, 2 rebuild needed, 3 stale, app ended or no answer
+stoke wait Sources/MyView.swift  # 0 reloaded or rebuilt, 1 compile error, 2 rebuild needed, 3 stale, app ended or no answer
+stoke wait --no-rebuild Sources/MyView.swift   # answers 2 at once instead of rebuilding
 stoke wait --check Sources/MyView.swift   # also one JSON line per layout fault after an exit 0
 stoke shot                       # screenshot without the status pill; prints its path
 stoke tree                       # the screen's accessibility elements, one line each

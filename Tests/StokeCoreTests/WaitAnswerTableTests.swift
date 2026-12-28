@@ -5,7 +5,8 @@ import XCTest
 
 /// Ties `WaitDecision.decide` to its written spec, proofs/Rules/Wait.lean, for which the rules of what `wait` answers
 /// once the app has ended or a fresh rebuild has failed are proved: the code gives the spec's answer for every case
-/// in the table that proofs/cases/wait-answers.lean prints from it.
+/// in the table that proofs/cases/wait-answers.lean prints from it. `WaitDecision.rebuildStep` and `openAsk` are tied
+/// to it by the table of proofs/cases/rebuild-steps.lean.
 final class WaitAnswerTableTests: XCTestCase {
     static let file = "/Users/dev/StokeTestApp/StokeTestApp/ContentView.swift"
     static let thisBuild = "54fc6047b0d326b0"
@@ -16,10 +17,7 @@ final class WaitAnswerTableTests: XCTestCase {
     ]
 
     func testTheCodeAnswersEveryCaseAsTheSpecDoes() throws {
-        let table = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("docs/proofs/wait-answers.txt")
-        let lines = try String(contentsOf: table, encoding: .utf8).split(separator: "\n")
-        XCTAssertFalse(lines.isEmpty, "\(table.path) holds no case")
+        let lines = try Self.lines(of: "wait-answers.txt")
         var wrong: [String] = []
         for line in lines {
             let words = line.split(separator: " ").map(String.init)
@@ -28,6 +26,40 @@ final class WaitAnswerTableTests: XCTestCase {
         }
         XCTAssertTrue(
             wrong.isEmpty, "\(wrong.count) of \(lines.count) lines differ:\n" + wrong.prefix(5).joined(separator: "\n"))
+    }
+
+    /// The user's ask, that `wait` rebuilds by itself, with the rules proved for it in the spec: `wait` holds only while
+    /// a rebuild is under way or the watcher takes its ask up next, and gives up only once that rebuild is over.
+    func testTheCodeRebuildsWhenTheSpecDoes() throws {
+        let lines = try Self.lines(of: "rebuild-steps.txt")
+        var wrong: [String] = []
+        for line in lines {
+            let words = line.split(separator: " ").map(String.init)
+            let events = try Self.events(Array(words.dropFirst(2)))
+            let ownAsks = [nil] + events.filter { $0.event == "rebuild-asked" }.map(Optional.some)
+            var steps = ""
+            for watcherRunning in [true, false] {
+                for asked in ownAsks {
+                    switch WaitDecision.rebuildStep(events: events, asked: asked, watcherRunning: watcherRunning) {
+                    case .ask: steps += "A"
+                    case .hold: steps += "."
+                    case .answer: steps += "!"
+                    }
+                }
+            }
+            let found = "\(WaitDecision.openAsk(in: events) == nil ? "none" : "open") \(steps)"
+            if found != words.prefix(2).joined(separator: " ") { wrong.append("\(line)\n  the code gives \(found)") }
+        }
+        XCTAssertTrue(
+            wrong.isEmpty, "\(wrong.count) of \(lines.count) lines differ:\n" + wrong.prefix(5).joined(separator: "\n"))
+    }
+
+    static func lines(of table: String) throws -> [Substring] {
+        let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("docs/proofs/\(table)")
+        let lines = try String(contentsOf: path, encoding: .utf8).split(separator: "\n")
+        XCTAssertFalse(lines.isEmpty, "\(path.path) holds no case")
+        return lines
     }
 
     /// The code's answers for one log, in the order of the table's columns.
@@ -75,6 +107,8 @@ final class WaitAnswerTableTests: XCTestCase {
                 event.pid = 11500
             case "building": event = Event("building", reason: "50 loads reached the reload limit of 50")
             case "rebuild-failed": event = Event("rebuild-failed", reason: "the hot build failed")
+            case "rebuild-asked":
+                event = Event("rebuild-asked", reason: "ContentView.taps: stored property changed")
             case "watching": event = Event("watching", generation: 0)
             case "unchanged-built", "unchanged-edited":
                 event = Event("unchanged", file: file, digest: digests[parts[1]])

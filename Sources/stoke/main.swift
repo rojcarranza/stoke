@@ -10,10 +10,12 @@ let usage = """
       start [--device <udid>] [-- <app arguments>]
                           hot build, install, launch with the loader, watch; returns once the app is ready
       relaunch            launch the same build again: no loaded edits, generation 0
-      wait <file.swift> [--check] [--timeout <seconds>]
+      wait <file.swift> [--check] [--no-rebuild] [--timeout <seconds>]
                           wait for the answer to the file's current version:
-                          0 reloaded, 1 compile error, 2 rebuild needed, 3 stale, app ended or no answer in time;
-                          with --check, a 0 also prints one JSON line per layout fault on the screen
+                          0 reloaded or rebuilt, 1 compile error, 2 rebuild needed, 3 stale, app ended or no answer
+                          in time; an edit that cannot be reloaded, or a new file, rebuilds and relaunches the app;
+                          with --check, a 0 also prints one JSON line per layout fault on the screen;
+                          with --no-rebuild, such an edit or file answers 2 at once
       wait --event <name> [--timeout <seconds>]
                           wait for the next event of that name in events.jsonl
       tree                print the screen's accessibility elements, one line each
@@ -85,7 +87,8 @@ func runCommand(_ arguments: Arguments) throws -> Int32 {
         }
         guard let file = arguments.positional.first else { throw StokeError("wait needs a file or --event <name>") }
         return try Commands.wait(
-            context, file: file, timeout: arguments.timeout, check: arguments.flags.contains("--check"))
+            context, file: file, timeout: arguments.timeout, check: arguments.flags.contains("--check"),
+            rebuild: !arguments.flags.contains("--no-rebuild"))
     case "tree":
         return try Commands.tree(try Context(settingsOption: arguments.options["--settings"]))
     case "shot":

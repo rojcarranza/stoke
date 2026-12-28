@@ -21,7 +21,7 @@ with ScratchFolder() as folder:
         hot.write(f"{name}.swift", shows(name, text))
 
     def check(what, exits, says, path=card, timeout="120"):
-        code, said = hot.stoke("wait", path, "--timeout", timeout)
+        code, said = hot.stoke("wait", path, "--no-rebuild", "--timeout", timeout)
         if code != exits or says not in said:
             raise SystemExit(f"{what}: expected exit {exits} with \"{says}\", got exit {code}: {said}")
 

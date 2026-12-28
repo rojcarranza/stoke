@@ -2,7 +2,7 @@ import Foundation
 
 /// One line of `events.jsonl`. The loader writes `ready`, `reloaded`, `rebuild` (a failed load), `pill-hidden` and
 /// `tree`; the CLI writes `building`, `rebuild-failed`, `watching`, `compiling`, `failed`, `rebuild` (a refused edit
-/// or a failed link), `unchanged` and `stopped`.
+/// or a failed link), `unchanged`, `rebuild-asked` and `stopped`.
 ///
 /// `t` is seconds since 1970, from the Mac's clock on both sides, so it compares with file modification times.
 public struct Event: Codable, Equatable, Sendable {

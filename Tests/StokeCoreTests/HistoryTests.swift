@@ -36,4 +36,21 @@ final class HistoryTests: XCTestCase {
                 "exit 3, stale or no answer: 1",
             ])
     }
+
+    /// The user's ask: `wait` rebuilds by itself, so a report on hot reload's use has to hold what those rebuilds cost.
+    /// The history the test app's session wrote for a cold start, a stored property edit, a new file while another
+    /// file did not compile, and the same file again; a second wait for the last rebuild is added.
+    func testTotalsCountEachRebuildOnce() throws {
+        let history = """
+            {"cold":true,"kind":"start","seconds":25.150821208953857,"t":1798488647.664905}
+            {"exit":0,"kind":"wait","rebuiltAt":1798488665.56869,"seconds":9.730997085571289,"t":1798488665.59712}
+            {"exit":1,"kind":"wait","t":1798488680.430692}
+            {"exit":0,"kind":"wait","rebuiltAt":1798488687.087381,"seconds":6.561990737915039,"t":1798488687.122954}
+            {"exit":0,"kind":"wait","rebuiltAt":1798488687.087381,"seconds":6.561990737915039,"t":1798488687.131}
+            """
+        let entries = try history.split(separator: "\n").map {
+            try JSONDecoder().decode(HistoryEntry.self, from: Data($0.utf8))
+        }
+        XCTAssertTrue(HistoryTotals(entries).lines.contains("rebuilds by wait: 2, 16.3 s in all"))
+    }
 }

@@ -20,6 +20,8 @@ final class Watcher {
     /// edit of another file may change that.
     var blocked: [String: String] = [:]
     var types: TypeIndex
+    /// The log's time and size when it was last searched for a rebuild that `wait` asked for.
+    var searchedLog: (Double, Int)?
 
     init(context: Context, state: SessionState) {
         self.context = context
@@ -57,6 +59,7 @@ final class Watcher {
         while true {
             sleepSeconds(0.1)
             poll()
+            rebuildWhenAsked()
         }
     }
 
@@ -159,7 +162,12 @@ final class Watcher {
                 // `start` and `relaunch` begin the one on disk at 0.
                 say("state.json does not count generation \(generation): \(error)")
             }
-            if generation >= context.reloadLimit { freshRebuild(after: generation) }
+            if generation >= context.reloadLimit {
+                let ready = log.read().lastIndex { $0.event == "ready" } ?? 0
+                // Let the loader answer this generation first, so `wait` for it gets its own answer.
+                _ = context.waitForEvent("reloaded", after: ready, timeout: 10) { ($0.generation ?? 0) >= generation }
+                freshRebuild("\(generation) loads reached the reload limit of \(context.reloadLimit)")
+            }
         }
     }
 
@@ -196,12 +204,20 @@ final class Watcher {
         try FileManager.default.moveItem(atPath: partial, toPath: "\(drop)/gen-\(generation).bundle")
     }
 
-    /// Swift cannot unload code, so after the reload limit the app is rebuilt and relaunched with a clean slate.
-    func freshRebuild(after generation: Int) {
-        let ready = log.read().lastIndex { $0.event == "ready" } ?? 0
-        // Let the loader answer this generation first, so `wait` for it gets its own answer.
-        _ = context.waitForEvent("reloaded", after: ready, timeout: 10) { ($0.generation ?? 0) >= generation }
-        log.append(Event("building", reason: "\(generation) loads reached the reload limit of \(context.reloadLimit)"))
+    /// `wait` asks for a fresh rebuild when an edit cannot be loaded. It runs here, not in `wait`, so a `wait` that is
+    /// stopped or runs out of time leaves no half-finished build, and several of them share one rebuild.
+    func rebuildWhenAsked() {
+        let current = stat(context.paths.events)
+        if let searchedLog, searchedLog == current { return }
+        searchedLog = current
+        guard let ask = WaitDecision.openAsk(in: log.read()) else { return }
+        freshRebuild(ask.reason ?? "stoke wait asked for it")
+    }
+
+    /// Rebuilds the app from the files on disk and relaunches it: after the reload limit, since Swift cannot unload
+    /// code, and when `wait` asked for it.
+    func freshRebuild(_ reason: String) {
+        log.append(Event("building", reason: reason))
         let kept = context.paths.keptBuild
         let fresh: SessionState
         do {
@@ -225,7 +241,7 @@ final class Watcher {
                 exit(1)
             }
             // The app still runs the build in `state`, so edits go on loading, and each load tries the rebuild again.
-            log.append(Event("rebuild-failed", reason: "\(error)"))
+            log.append(Event("rebuild-failed", reason: "\(error)", errors: compileErrors(in: "\(error)")))
             return
         }
         do {

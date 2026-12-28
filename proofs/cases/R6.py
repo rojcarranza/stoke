@@ -60,7 +60,7 @@ class Loads:
         """A new stored property: refused as an edit, so only a rebuild brings it into the app."""
         path = self.hot.path("Style.swift")
         self.hot.write("Style.swift", style(number))
-        code, said = self.hot.stoke("wait", path)
+        code, said = self.hot.stoke("wait", path, "--no-rebuild")
         if code != 2:
             raise SystemExit(f"a stored property should answer 2, got {code}: {said}")
 
