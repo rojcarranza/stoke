@@ -3,8 +3,8 @@ import Foundation
 /// The services a simulator the tests create starts without.
 ///
 /// A new simulator indexes, syncs and renders for minutes after its first start. On a hosted Mac with 3 processors that
-/// took over 800 s of processor time, and an edit's compile took over 160 s. Listed is each service that used at least
-/// 1 s of it within 9 minutes, on iOS 27.0 or 27.2, and that neither the test app nor a test needs.
+/// took over 800 s of processor time, and an edit's compile took over 160 s. These services used most of that time on
+/// iOS 27.0 and 27.2, and neither the test app nor a test needs them.
 /// com.apple.sleepd is not listed: SpringBoard asks for it without a pause when it is missing.
 enum UnneededServices {
     static let labels = Set(
