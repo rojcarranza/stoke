@@ -102,6 +102,7 @@ enum Commands {
         )
         .standardizedFileURL.resolvingSymlinksInPath().path
         let deadline = now() + timeout
+        let startAgain = "run stoke start to rebuild and launch the app with the files on disk"
         var failedRebuild: String?
         var pending: PendingRebuild?
         func answered(
@@ -199,15 +200,14 @@ enum Commands {
                 continue
             }
             guard let data = FileManager.default.contents(atPath: path) else {
-                throw StokeError("cannot read \(path)")
+                return answered(3, "stale: cannot read \(path)", hint: startAgain)
             }
             let ready = events.last { $0.event == "ready" }
             let modified = modificationTime(path)
             let digest = sha256Hex(data)
             let answer = WaitDecision.decide(
                 events: events, file: path, digest: digest, builtDigest: state.builtDigests[path],
-                sourceId: state.sourceId, modified: modified,
-                watcherRunning: watcherRunning, appRunning: ready.map(appRuns) ?? true)
+                sourceId: state.sourceId, watcherRunning: watcherRunning, appRunning: ready.map(appRuns) ?? true)
             switch answer {
             case .reloaded(let event):
                 let views = (event.views ?? []).joined(separator: ", ")
@@ -233,9 +233,7 @@ enum Commands {
                     return exit
                 }
             case .stale(let why):
-                return answered(
-                    3, "stale: \(why)",
-                    hint: "run stoke start to rebuild and launch the app with the files on disk")
+                return answered(3, "stale: \(why)", hint: startAgain)
             case .pending: break
             }
             if let exit = outOfTime(events, digest: digest) { return exit }

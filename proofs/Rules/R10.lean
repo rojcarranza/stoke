@@ -102,17 +102,18 @@ theorem fileAnswer_exists {v : Version} {log : List Event} {b : Bool} {since : L
     left
     simp [fileAnswer, started _ _ _ rfl lasting reported, outcome_exists g e ends]
 
-theorem R10 (log : List Event) (now : Now) (inTheHotBuild : Bool) (noRebuild : ¬ FreshRebuildUnderWay now log)
-    (waits : (reply log now inTheHotBuild).answer = .pending) :
+theorem R10 (log : List Event) (now : Now) (file : File) (noRebuild : ¬ FreshRebuildUnderWay now log)
+    (waits : (reply log now file).answer = .pending) :
     now.appRuns = true ∧ now.watcherRuns = true ∧ ¬ HasAnswer now.onDisk log := by
   have over : rebuildUnderWay now (current log) = false := by
     cases h : rebuildUnderWay now (current log) with
     | false => rfl
     | true => exact absurd (under_way h) noRebuild
-  cases inTheHotBuild with
-  | false => simp [reply] at waits
-  | true =>
-    simp only [reply, ↓reduceIte] at waits
+  cases file with
+  | outside => simp [reply] at waits
+  | unreadable => simp [reply] at waits
+  | inTheHotBuild =>
+    simp only [reply] at waits
     cases h : sinceReady log with
     | none => simp_all [waitAnswer, current]
     | some found =>
@@ -134,6 +135,6 @@ theorem R10 (log : List Event) (now : Now) (inTheHotBuild : Bool) (noRebuild : �
           <;> simp_all [waitAnswer, standing, Answer.exit]
 
 /-- `wait` does wait: for an edit that still compiles, and not for one that has its answer. -/
-example : (reply [.ready true, .watching, .compiling .edited 1] ⟨.edited, true, true, false⟩ true).answer = .pending
-    ∧ (reply [.ready true, .watching, .compiling .edited 1, .failed 1] ⟨.edited, true, true, false⟩ true).answer
+example : (reply [.ready true, .watching, .compiling .edited 1] ⟨.edited, true, true⟩ .inTheHotBuild).answer = .pending
+    ∧ (reply [.ready true, .watching, .compiling .edited 1, .failed 1] ⟨.edited, true, true⟩ .inTheHotBuild).answer
       = .compileError := by decide

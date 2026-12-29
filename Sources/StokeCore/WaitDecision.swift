@@ -31,12 +31,11 @@ public enum WaitDecision {
     ///   - digest: SHA-256 of the file as it is on disk now.
     ///   - builtDigest: SHA-256 of the file as the session's build compiled it.
     ///   - sourceId: the source id of the session's build.
-    ///   - modified: the file's modification time, in seconds since 1970.
     ///   - watcherRunning: whether the watcher that loads edits is alive.
     ///   - appRunning: whether the app that last reported ready still runs.
     public static func decide(
-        events: [Event], file: String, digest: String, builtDigest: String?, sourceId: String, modified: Double,
-        watcherRunning: Bool, appRunning: Bool
+        events: [Event], file: String, digest: String, builtDigest: String?, sourceId: String, watcherRunning: Bool,
+        appRunning: Bool
     ) -> WaitAnswer {
         guard let readyIndex = events.lastIndex(where: { $0.event == "ready" }) else {
             return rebuildUnderWay(events, watcherRunning: watcherRunning)
@@ -64,9 +63,11 @@ public enum WaitDecision {
         // running the version the watcher started on last. An earlier answer for the same text no longer holds once
         // a later version replaced it, as when a file goes back to text an earlier generation loaded.
         let fileEvents = Array(since.filter { $0.file == file })
+        var leftBehind = false
         if let index = fileEvents.lastIndex(where: startsVersion), fileEvents[index].digest == digest {
             let started = fileEvents[index]
             switch started.event {
+            case "left-behind": leftBehind = true
             case "unchanged": return whileAppRuns(.unchanged("the app already runs this version of \(file)"))
             case "rebuild": return .rebuild(started)
             default:
@@ -80,7 +81,8 @@ public enum WaitDecision {
             }
         }
         if building { return .pending }
-        if digest == builtDigest && !since.contains(where: { $0.file == file }) {
+        // A version left behind changed nothing: the app still runs the file as built.
+        if digest == builtDigest && !fileEvents.contains(where: { $0.event != "left-behind" }) {
             return whileAppRuns(.unchanged("\(file) has not changed since the hot build"))
         }
         // An app that ended answers nothing more, so waiting out the timeout would only hide that it ended.
@@ -90,11 +92,8 @@ public enum WaitDecision {
         if !watcherRunning {
             return .stale("the watcher is not running, so no edit loads; the app runs older code than \(file)")
         }
-        let handled = since.contains { $0.file == file && $0.digest == digest }
-        if !handled, let watching = since.last(where: { $0.event == "watching" }), modified <= watching.t {
-            return .stale("\(file) changed before the app launched, so the app runs an older version of it")
-        }
-        return .pending
+        return leftBehind
+            ? .stale("\(file) changed before the app launched, so the app runs an older version of it") : .pending
     }
 
     /// What the log and `drop/` tell of a version while `decide` answers `pending`, or nil when the watcher has not
@@ -172,10 +171,11 @@ public enum WaitDecision {
         event.event == "building" || event.event == "rebuild-failed"
     }
 
-    /// The watcher writes one of these when it starts on a version of a file. A refused edit's `rebuild` has no
-    /// generation; a `rebuild` with one answers a compiled generation, from the linker or the loader.
+    /// The watcher writes one of these when it starts on a version of a file, or leaves it behind after `relaunch`. A
+    /// refused edit's `rebuild` has no generation; a `rebuild` with one answers a compiled generation, from the linker
+    /// or the loader.
     static func startsVersion(_ event: Event) -> Bool {
-        event.event == "compiling" || event.event == "unchanged"
+        event.event == "compiling" || event.event == "unchanged" || event.event == "left-behind"
             || (event.event == "rebuild" && event.generation == nil)
     }
 }

@@ -185,7 +185,7 @@ Built:
 | CLI to app bundle | `stoke-source-id` file, written into the built app after the hot build and before install | the build's source id, which the loader reads from the installed app |
 | loader to CLI | `events.jsonl` | `ready` (with the source id read from the installed app), `pill-hidden`, `reloaded`, `rebuild` for a failed load, and `tree` |
 | loader to CLI | `tree.json` | the elements read for the last request |
-| CLI to `events.jsonl` | same file | `building`, `rebuild-failed`, `watching`, `compiling`, `failed` (compile error), `rebuild` (edit check refusal or failed link), `unchanged` and `stopped`, written by the CLI |
+| CLI to `events.jsonl` | same file | `building`, `rebuild-failed`, `left-behind`, `watching`, `compiling`, `failed` (compile error), `rebuild` (edit check refusal or failed link), `unchanged` and `stopped`, written by the CLI |
 | `wait` to the watcher | `events.jsonl` | `rebuild-asked`: rebuild and relaunch the app (section 7) |
 
 `start` and `relaunch` empty `drop/` before launching, so a relaunched loader never loads a bundle built against an older executable.
@@ -474,7 +474,7 @@ Exit codes of `wait`:
 | 0 | reloaded: the bundle loaded and the loader confirmed it; or unchanged: only comments or layout changed, so the app already runs this version; or rebuilt: the app was rebuilt from the files on disk and relaunched, printed with its seconds and why |
 | 1 | compile error, printed as `path:line:column: error: message`; when the edit needed a rebuild, the error may be in another file |
 | 2 | rebuild needed, with the declaration or file and the reason, and no rebuild brought the edit into the app: it failed without a compile error, the file is not part of the app after it either, no watcher runs, or `--no-rebuild`; or the load error |
-| 3 | stale, the app ended, or nothing came back in time; prints a hint |
+| 3 | stale, the app ended, the file cannot be read, or nothing came back in time; prints a hint |
 
 **Rule: an exit code never claims a reload that did not happen.**
 0 needs the loader's confirmation event for that generation, not just a finished compile.
@@ -487,7 +487,7 @@ While the old app runs, that is 0 for a file version it runs, and an edit still 
 When the app has ended or the watcher is gone, it is 3 as the stale check below says.
 It is 3 too when the rebuild built and its app did not come up: `state.json` then describes the new build, so an old app that still runs is one of another build.
 Under every answer `wait` then prints `fresh rebuild failed:` with the reason, such as the compile errors, until an app reports `ready` again.
-That includes the 2 for a file that is not part of the hot build, such as an added file that stopped the rebuild itself, and the answers while the next load tries the rebuild again.
+That includes the 2 for a file that is not part of the hot build, such as an added file that stopped the rebuild itself, the 3 for a file that cannot be read, and the answers while the next load tries the rebuild again.
 
 **Rule: at its timeout `wait` says that an edit is still compiling exactly while that compile goes on.**
 The exit code is 3 whatever became of the edit, and the words after `no answer:` say which of these holds:
@@ -508,7 +508,8 @@ Only at its timeout does it look into `drop/` too: the watcher writes no event w
 | Event | Written by | When |
 | --- | --- | --- |
 | `ready` | loader | the app's first scene is active and the loader watches `drop/` |
-| `watching` | CLI | the watcher has handled every file that differed from the build and watches for saves; `t` is when it began reading the files |
+| `left-behind` | CLI | after `relaunch`, a file differs from the build and the watcher does not load it |
+| `watching` | CLI | the watcher has handled every file that differed from the build and watches for saves |
 | `compiling` | CLI | an allowed edit starts compiling as generation N, or is about to be tried again (section 7), or the edit check found a syntax error and `failed` follows |
 | `reloaded` | loader | generation N loaded and two frames were drawn since the `load` notification |
 | `failed` | CLI | the edit did not compile; `errors` holds the lines |
@@ -522,7 +523,7 @@ Only at its timeout does it look into `drop/` too: the watcher writes no event w
 | `stopped` | CLI | `stop` ran |
 
 `wait` answers the version of the file on disk now, never an earlier one.
-The watcher handles the versions of a file in the order they were saved, and writes `compiling`, `unchanged` or a refusal's `rebuild` when it starts on one, or starts on it again.
+The watcher handles the versions of a file in the order they were saved, and writes `compiling`, `unchanged` or a refusal's `rebuild` when it starts on one, or starts on it again, and `left-behind` when `relaunch` finds one it will not load.
 `wait` takes the newest of those for the file.
 When its digest is the file's digest, the answer is that event, or the outcome of its generation once the loader or linker writes it; otherwise the watcher has not reached this version yet.
 An older answer for the same text does not count: when a file goes back to text an earlier generation loaded, the app runs a later one until the watcher loads that text again.
@@ -535,8 +536,10 @@ The CLI writes it into the built app as `stoke-source-id`, and the loader reads 
 
 - the `ready` event names another source id than the session's build, so the app runs another build;
 - the watcher is not running and the file has no answer yet;
-- the file differs from the build, has no answer, and changed before the watcher last began reading the files.
-  After `start` and the fresh rebuild the watcher loads every such file, so this happens after `relaunch`: the relaunched app runs the build, not the edits.
+- the watcher left this version of the file behind and has started on no other since.
+  After `start` and the fresh rebuild the watcher loads every file that differs from the build, so this happens after `relaunch`: the relaunched app runs the build, not the edits.
+  `wait` compares the file's text, never its time: saving the file again without a change gives it a new time and the watcher nothing to load.
+- the file cannot be read, for example because it was removed.
 - the app that reported `ready` has ended, whether the file was reloaded, had nothing to load or has no answer yet.
   `wait` checks the `ready` event's process each time it reads the log, every 0.05 s, and prints `stale: the app ended (pid N)`.
   An app that ended counts as ended before the simulator has collected its process, and so does one whose process number a later program took over.
@@ -746,7 +749,7 @@ Apps never copy them.
   It opens each bundle with the loader's own function, cut from `StokeLoader.m`; the rest of the loader runs in the replays of R5 and R8, and in the end-to-end tests.
   For R3, R7, R9 and R10 small scripts take the place of Xcode and the simulator (`proofs/cases/developer.py`): they build, install and launch, and fail when told to.
   - R1: `proofs/tla/Wait.tla` is a written spec of a person who saves a file, the watcher, the loader, the app, `start`, `relaunch` and `wait`, each acting at any moment.
-    TLC tries every order of up to three saves or new tries of the same version, one fresh rebuild and one `start` or `relaunch`, with the app, the watcher, a compile, a load, a build and a launch failing anywhere.
+    TLC tries every order of up to three saves, each with or without a change, or new tries of the same version, one fresh rebuild and one `start` or `relaunch`, with the app, the watcher, a compile, a load, a build and a launch failing anywhere.
     `proofs/cases/R1.py` replays the orders that broke a weakened spec on `stoke`, with a small Mac program as the app, and plays the loader itself.
     The spec has one app, since a session has no more (section 8, proved under R11), and `proofs/cases/simulators.py` replays a `start` on another simulator.
     A rebuild that `wait` asks for is the spec's fresh rebuild, which may begin whenever the watcher is idle.
@@ -755,11 +758,12 @@ Apps never copy them.
   - R2: `proofs/Rules/R2.lean` proves the rule for a written spec of the edit check, for every file and edit.
     `proofs/cases/R2.txt` lists edits, and the spec and `stoke` must answer each one alike.
     The refusals this rule does not name, such as `App` bodies, overrides and attributes, are not in the spec.
-  - R3: `proofs/tla/R3.tla` adds to the spec of R1 what held while `wait` looked, and TLC tries every order of up to two saves, one fresh rebuild and one `start` or `relaunch`.
+  - R3: `proofs/tla/R3.tla` adds to the spec of R1 what held while `wait` looked, and TLC tries every order of up to two saves, each with or without a change, or new tries, one fresh rebuild and one `start` or `relaunch`.
+    A save that leaves the text as it was is no change of the file, so an edit made before `relaunch` stays one however often the file is saved again.
     One look of `wait` reads several files, one after another, so each condition of the rule is one that held during the whole look.
     An edit saved while `start` launches the app is older than the watcher's first read of the files, and that read takes it up all the same.
     It loads, so `wait` waits for it and exits 3 only at its timeout; `wait` waits too until that first read is over.
-    A file outside the hot build answers 2 whichever build runs, as R2 says.
+    A file outside the hot build answers 2 whichever build runs, as R2 says, and one that cannot be read answers 3.
     `proofs/cases/R3.py` replays the rule's cases on `stoke start`, `stoke relaunch`, the watcher and a fresh rebuild.
   - R4: `proofs/tla/Failed.tla` watches the actors of `Wait.tla`, in every order R1 tries, and keeps the last code that loaded whole.
     A failure leaves the app running and is noted down, the app always runs that code, and `wait` answers 1 for a version that does not compile and 2 for one that does not link or load.

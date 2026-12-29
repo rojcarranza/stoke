@@ -36,6 +36,7 @@ inductive Event
   | compiling (version : Version) (generation : Nat)
   | unchanged (version : Version)
   | refused (version : Version)
+  | leftBehind (version : Version)
   | reloaded (generation : Nat)
   | failed (generation : Nat)
   | loadFailed (generation : Nat)
@@ -61,8 +62,10 @@ structure Now where
   onDisk : Version
   appRuns : Bool
   watcherRuns : Bool
-  /-- The file changed before the watcher last began reading the files. -/
-  changedBeforeWatching : Bool
+
+/-- What the file that `wait` is asked about is to it: a file outside the hot build, or one it cannot read. -/
+inductive File | inTheHotBuild | outside | unreadable
+deriving DecidableEq
 
 /-- The events after the last `ready`, and whether that `ready` named this session's build. -/
 def sinceReady : List Event → Option (Bool × List Event)
@@ -73,13 +76,15 @@ def sinceReady : List Event → Option (Bool × List Event)
     | none, .ready thisBuild => some (thisBuild, rest)
     | none, _ => none
 
-/-- The version the watcher starts on with this event. -/
+/-- The version the watcher starts on with this event, or leaves behind after `relaunch`. -/
 def Event.starts : Event → Option Version
-  | .compiling v _ | .unchanged v | .refused v => some v
+  | .compiling v _ | .unchanged v | .refused v | .leftBehind v => some v
   | _ => none
 
+/-- An event after which the app may run something else than the file as built, or the watcher took the file up. A
+version left behind is neither. -/
 def Event.aboutTheFile : Event → Bool
-  | .ready _ | .building | .rebuildFailed _ | .watching | .asked | .other _ => false
+  | .ready _ | .building | .rebuildFailed _ | .watching | .leftBehind _ | .asked | .other _ => false
   | _ => true
 
 def Event.aboutARebuild : Event → Bool
@@ -124,6 +129,10 @@ def fileAnswer (onDisk : Version) (since : List Event) : Option Answer :=
   | some (.refused v, _) => if v = onDisk then some .rebuild else none
   | _ => none
 
+/-- Whether the watcher left this version behind and has started on no other since. -/
+def isLeftBehind (onDisk : Version) (since : List Event) : Bool :=
+  (lastStart since).any (·.1 = .leftBehind onDisk)
+
 /-- Exit 0 says the app runs this version now. Once that app ended, `wait` waits for a fresh rebuild that is under
 way and otherwise says the app ended. -/
 def standing (now : Now) (building : Bool) (a : Answer) : Answer :=
@@ -143,8 +152,7 @@ def waitAnswer (log : List Event) (now : Now) : Answer :=
           else if now.onDisk = .built ∧ since.any Event.aboutTheFile = false then .unchanged
           else if now.appRuns = false then .stale
           else if now.watcherRuns = false then .stale
-          else if .watching ∈ since ∧ now.changedBeforeWatching = true
-              ∧ since.any (·.starts = some now.onDisk) = false then .stale
+          else if isLeftBehind now.onDisk since then .stale
           else .pending
 
 /-- The events after the last `ready`, or all of them when there is none: the ones `wait` reads for a rebuild. -/
@@ -174,9 +182,13 @@ structure Reply where
   why : Option Why
 deriving DecidableEq
 
-/-- A file outside the hot build needs a rebuild, whatever the log says. -/
-def reply (log : List Event) (now : Now) (inTheHotBuild : Bool) : Reply where
-  answer := if inTheHotBuild then waitAnswer log now else .rebuild
+/-- A file outside the hot build needs a rebuild, and one that cannot be read has no version the app could run, whatever
+the log says. -/
+def reply (log : List Event) (now : Now) (file : File) : Reply where
+  answer := match file with
+    | .inTheHotBuild => waitAnswer log now
+    | .outside => .rebuild
+    | .unreadable => .stale
   why := whyIn now (current log)
 
 /-- What `wait` says at its timeout of a version that has no answer: the watcher still compiles it, or its bundle is in
@@ -364,12 +376,11 @@ theorem still_compiling_is_said_exactly_while_it_compiles (log : List Event) (no
     simp [unanswered, found, none, absent, nothingElse, own]
 
 /-- The rules are not met by never answering 0: a file nobody edited answers 0 while the app runs. -/
-example : (waitAnswer [.ready true, .watching] ⟨.built, true, true, true⟩).exit = some 0 := by decide
+example : (waitAnswer [.ready true, .watching] ⟨.built, true, true⟩).exit = some 0 := by decide
 
 /-- Nor by waiting for ever: once a rebuild failed, a file nobody edited is answered again. -/
-example : waitAnswer [.ready true, .watching, .building] ⟨.built, true, true, true⟩ = .pending
-    ∧ waitAnswer [.ready true, .watching, .building, .rebuildFailed 0] ⟨.built, true, true, true⟩ = .unchanged := by
-  decide
+example : waitAnswer [.ready true, .watching, .building] ⟨.built, true, true⟩ = .pending
+    ∧ waitAnswer [.ready true, .watching, .building, .rebuildFailed 0] ⟨.built, true, true⟩ = .unchanged := by decide
 
 /-! What `wait` does about an edit that only a rebuild brings into the app, and which asks the watcher takes up. -/
 
@@ -455,10 +466,10 @@ theorem a_wait_gives_up_only_on_a_rebuild_that_is_over (log : List Event) (now :
   all_goals simp_all
 
 /-- The first rule is not met by never holding, nor the second by never giving up. -/
-example : rebuildStep [.ready true, .refused .edited] none ⟨.edited, true, true, true⟩ = .ask
-    ∧ rebuildStep [.ready true, .refused .edited, .asked] (some []) ⟨.edited, true, true, true⟩ = .hold
+example : rebuildStep [.ready true, .refused .edited] none ⟨.edited, true, true⟩ = .ask
+    ∧ rebuildStep [.ready true, .refused .edited, .asked] (some []) ⟨.edited, true, true⟩ = .hold
     ∧ rebuildStep [.ready true, .refused .edited, .asked, .building, .rebuildFailed 0]
-        (some [.building, .rebuildFailed 0]) ⟨.edited, true, true, true⟩ = .answer := by decide
+        (some [.building, .rebuildFailed 0]) ⟨.edited, true, true⟩ = .answer := by decide
 
 /-! The words for a log and for what `wait` finds beside it, in docs/proofs/wait-answers.txt and in the cases of R9 and
 R10, which proofs/cases/wait.py describes. No rule rests on them. -/
@@ -474,6 +485,7 @@ def Event.word : Event → String
   | .compiling v g => s!"compiling-{v.word}-{g}"
   | .unchanged v => s!"unchanged-{v.word}"
   | .refused v => s!"refused-{v.word}"
+  | .leftBehind v => s!"left-behind-{v.word}"
   | .reloaded g => s!"reloaded-{g}"
   | .failed g => s!"failed-{g}"
   | .loadFailed g => s!"load-failed-{g}"
@@ -500,6 +512,7 @@ def Event.read (place : Nat) (word : String) : Except String Event :=
   | ["compiling", v, g] => return .compiling (← Version.read v) (← readNumber g)
   | ["unchanged", v] => return .unchanged (← Version.read v)
   | ["refused", v] => return .refused (← Version.read v)
+  | ["left", "behind", v] => return .leftBehind (← Version.read v)
   | ["reloaded", g] => return .reloaded (← readNumber g)
   | ["failed", g] => return .failed (← readNumber g)
   | ["load", "failed", g] => return .loadFailed (← readNumber g)
@@ -531,18 +544,20 @@ def Unanswered.words : Unanswered → String
   | .compiling => ", still compiling"
   | .notLoaded => ", compiled and not loaded"
 
-/-- What the spec answers to one case. `dropped-1` is a bundle in drop/ and no line of the log. -/
+/-- What the spec answers to one case. When the file was last saved plays no part in the answer. `dropped-1` is a bundle
+in drop/ and no line of the log. -/
 def answerCase (line : String) : Except String String := do
   let [found, log] := line.splitOn " | " | .error "a case has two parts"
-  let [_, file, app, watcher, saved] := found.splitOn " " | .error "the first part has five words"
+  let [_, word, app, watcher, saved] := found.splitOn " " | .error "the first part has five words"
+  let _ ← readEither "saved-before" "saved-after" saved
+  let file := if word = "outside" then File.outside else if word = "unreadable" then .unreadable else .inTheHotBuild
   let now : Now := {
-    onDisk := ← if file = "outside" then .ok .edited else Version.read file
+    onDisk := ← if file = .inTheHotBuild then Version.read word else .ok .edited
     appRuns := ← readEither "app-runs" "app-ended" app
-    watcherRuns := ← readEither "watcher-runs" "watcher-stopped" watcher
-    changedBeforeWatching := ← readEither "saved-before" "saved-after" saved }
+    watcherRuns := ← readEither "watcher-runs" "watcher-stopped" watcher }
   let (dropped, lines) := ((log.splitOn " ").filter (· ≠ "")).partition (·.startsWith "dropped-")
   let dropped ← dropped.mapM fun word => readNumber (word.drop "dropped-".length).toString
   let log ← readLog 0 lines
-  let reply := reply log now (file ≠ "outside")
+  let reply := reply log now file
   let unanswered := if reply.answer = .pending then unanswered log now dropped else none
   return reply.words ++ (unanswered.map Unanswered.words).getD ""

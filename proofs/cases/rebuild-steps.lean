@@ -25,7 +25,7 @@ def Step.letter : Step → String
 
 def row (log : List Event) : String :=
   let steps := [true, false].flatMap fun watcherRuns => (ownAsks log).map fun own =>
-    (rebuildStep log own ⟨.edited, true, watcherRuns, true⟩).letter
+    (rebuildStep log own ⟨.edited, true, watcherRuns⟩).letter
   (if openAsk log then "open " else "none ") ++ String.join steps ++ " " ++ " ".intercalate (log.map Event.word)
 
 /-- Prints one line for each log of up to `length` events: whether the watcher finds an open ask, the next step of
