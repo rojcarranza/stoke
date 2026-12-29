@@ -68,14 +68,11 @@ final class WaitAnswerTableTests: XCTestCase {
         for onDisk in ["built", "edited"] {
             for appRunning in [true, false] {
                 for watcherRunning in [true, false] {
-                    for changedBeforeWatching in [true, false] {
-                        let answer = WaitDecision.decide(
-                            events: events, file: Self.file, digest: Self.digests[onDisk]!,
-                            builtDigest: Self.digests["built"], sourceId: Self.thisBuild,
-                            modified: changedBeforeWatching ? events.first?.t ?? 0 : .infinity,
-                            watcherRunning: watcherRunning, appRunning: appRunning)
-                        letters += Self.letter(answer)
-                    }
+                    let answer = WaitDecision.decide(
+                        events: events, file: Self.file, digest: Self.digests[onDisk]!,
+                        builtDigest: Self.digests["built"], sourceId: Self.thisBuild, watcherRunning: watcherRunning,
+                        appRunning: appRunning)
+                    letters += Self.letter(answer)
                 }
             }
         }
@@ -116,6 +113,7 @@ final class WaitAnswerTableTests: XCTestCase {
                 event = Event(
                     "rebuild", file: file, digest: digests[parts[1]],
                     reason: "ContentView.taps: stored property changed")
+            case "left-behind-edited": event = Event("left-behind", file: file, digest: digests["edited"])
             default:
                 let generation = try XCTUnwrap(generation, "unknown event \(word)")
                 let name = try XCTUnwrap(

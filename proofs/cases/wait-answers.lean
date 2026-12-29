@@ -15,8 +15,8 @@ def logs (length compiled : Nat) (unanswered : List Nat) (rebuilding : Bool) : L
       ++ [true, false].flatMap (fun b => (logs length 0 [] false).map (.ready b :: ·))
       ++ (logs length compiled unanswered true).map (.building :: ·)
       ++ (if rebuilding then (logs length compiled unanswered false).map (.rebuildFailed 0 :: ·) else [])
-      ++ [.watching, .unchanged .built, .unchanged .edited, .refused .built, .refused .edited].flatMap
-        (fun e => (logs length compiled unanswered rebuilding).map (e :: ·))
+      ++ [.watching, .unchanged .built, .unchanged .edited, .refused .built, .refused .edited,
+          .leftBehind .edited].flatMap (fun e => (logs length compiled unanswered rebuilding).map (e :: ·))
       ++ [.built, .edited].flatMap
         (fun v => (logs length next (next :: unanswered) rebuilding).map (.compiling v next :: ·))
       ++ unanswered.flatMap (fun g => [.reloaded g, .failed g, .loadFailed g].flatMap
@@ -27,11 +27,10 @@ def Answer.letter : Answer → String
 
 def row (log : List Event) : String :=
   let answers := [Version.built, .edited].flatMap fun onDisk => [true, false].flatMap fun appRuns =>
-    [true, false].flatMap fun watcherRuns => [true, false].map fun changedBeforeWatching =>
-      (waitAnswer log ⟨onDisk, appRuns, watcherRuns, changedBeforeWatching⟩).letter
+    [true, false].map fun watcherRuns => (waitAnswer log ⟨onDisk, appRuns, watcherRuns⟩).letter
   String.join answers ++ " " ++ " ".intercalate (log.map Event.word)
 
-/-- Prints the table, one log per line after its 16 answers (R reloaded, U unchanged, 1, 2 and 3 the exit codes, a
+/-- Prints the table, one log per line after its 8 answers (R reloaded, U unchanged, 1, 2 and 3 the exit codes, a
 dot no answer yet), in the order `row` lists them: every log of up to two events with no `ready`, of up to `length`
 events after a `ready` of this session's build, of one fewer after a `ready` of another build, and every log of two
 events after a `ready` of this session's build and then a failed rebuild. -/

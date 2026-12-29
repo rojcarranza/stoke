@@ -11,8 +11,7 @@ log. `wait` may then wait for the one under way, and the reason of the one that 
 The session's build is one of the things `wait` takes as they are now. A rebuild that built and whose app did not come
 up leaves state.json with the new build, so an old app that still runs is then an app of another build, and R3 says 3.
 
-The proof covers every reply that `wait` gives from the log. When it cannot read the file it is asked about, it exits 3
-before it has a reply, and prints no reason of a failed rebuild; no case tries that.
+The proof covers every reply that `wait` gives, also about a file outside the hot build or one it cannot read.
 -/
 
 /-- Neither an app that reported ready nor anything about a fresh rebuild. -/
@@ -82,6 +81,12 @@ theorem fileAnswer_without (now : Now) (v : Version) (events : List Event) :
   cases lastStart events with
   | none => rfl
   | some found => obtain ⟨e, rest⟩ := found; cases e <;> simp [outcome_without]
+
+theorem isLeftBehind_without (now : Now) (v : Version) (events : List Event) :
+    isLeftBehind v (withoutFailedRebuilds now events) = isLeftBehind v events := by
+  unfold isLeftBehind
+  rw [lastStart_without]
+  cases lastStart events <;> rfl
 
 theorem any_without (now : Now) (p : Event → Bool) (rebuilds : ∀ e : Event, e.aboutARebuild = true → p e = false)
     (events : List Event) : (withoutFailedRebuilds now events).any p = events.any p := by
@@ -156,21 +161,14 @@ theorem a_failed_rebuild_changes_no_answer (log : List Event) (now : Now) :
     waitAnswer log now = waitAnswer (withoutFailedRebuilds now log) now := by
   have about := any_without now Event.aboutTheFile
     (by intro e; cases e <;> simp [Event.aboutARebuild, Event.aboutTheFile])
-  have starts := any_without now (·.starts = some now.onDisk)
-    (by intro e; cases e <;> simp [Event.aboutARebuild, Event.starts])
-  have watching (events : List Event) : Event.watching ∈ withoutFailedRebuilds now events ↔ Event.watching ∈ events := by
-    have same := any_without now (· = .watching) (by intro e; cases e <;> simp [Event.aboutARebuild]) events
-    have holds (events : List Event) : events.any (· = .watching) = true ↔ Event.watching ∈ events := by
-      simp only [List.any_eq_true, decide_eq_true_eq, exists_eq_right]
-    rw [← holds, ← holds, same]
   unfold waitAnswer
   rw [sinceReady_without]
   cases h : sinceReady log with
   | none => simp only [Option.map_none, rebuildUnderWay_without (sinceReady_none h)]
   | some found =>
     obtain ⟨thisBuild, since⟩ := found
-    simp only [Option.map_some, rebuildUnderWay_without (sinceReady_some h).2, fileAnswer_without, about, starts,
-      watching]
+    simp only [Option.map_some, rebuildUnderWay_without (sinceReady_some h).2, fileAnswer_without, about,
+      isLeftBehind_without]
 
 theorem current_is_the_end (log : List Event) :
     (∃ before, log = before ++ current log) ∧ ∀ e ∈ current log, ∀ b, e ≠ .ready b := by
@@ -296,16 +294,21 @@ theorem a_named_reason_is_of_a_failed_rebuild {now : Now} {log : List Event} {wh
         · subst named
           exact .wroteAndTriedAgain _ _ _ _ one two runs
 
-theorem R9 (log : List Event) (now : Now) (inTheHotBuild : Bool) :
-    (reply log now inTheHotBuild).answer = (reply (withoutFailedRebuilds now log) now inTheHotBuild).answer
-    ∧ ∀ why, (reply log now inTheHotBuild).why = some why ↔ LastFailedRebuild now log why := by
+theorem R9 (log : List Event) (now : Now) (file : File) :
+    (reply log now file).answer = (reply (withoutFailedRebuilds now log) now file).answer
+    ∧ ∀ why, (reply log now file).why = some why ↔ LastFailedRebuild now log why := by
   constructor
   · simp [reply, a_failed_rebuild_changes_no_answer log now]
   · exact fun why => ⟨a_named_reason_is_of_a_failed_rebuild, a_failed_rebuild_is_named⟩
 
 /-- A rebuild can fail, its reason stays while the next one runs, and an app that reports ready again ends it. -/
-example : (reply [.ready true, .building, .rebuildFailed 7] ⟨.built, true, true, true⟩ true) = ⟨.unchanged, some (.wrote 7)⟩
-    ∧ (reply [.ready true, .building, .rebuildFailed 7, .building] ⟨.built, true, true, true⟩ true)
+example : (reply [.ready true, .building, .rebuildFailed 7] ⟨.built, true, true⟩ .inTheHotBuild)
+      = ⟨.unchanged, some (.wrote 7)⟩
+    ∧ (reply [.ready true, .building, .rebuildFailed 7, .building] ⟨.built, true, true⟩ .inTheHotBuild)
       = ⟨.pending, some (.wrote 7)⟩
-    ∧ (reply [.ready true, .building, .rebuildFailed 7, .building, .ready true] ⟨.built, true, true, true⟩ true)
+    ∧ (reply [.ready true, .building, .rebuildFailed 7, .building, .ready true] ⟨.built, true, true⟩ .inTheHotBuild)
       = ⟨.unchanged, none⟩ := by decide
+
+/-- A file that cannot be read exits 3 with the reason. -/
+example : reply [.ready true, .building, .rebuildFailed 7] ⟨.edited, true, true⟩ .unreadable
+    = ⟨.stale, some (.wrote 7)⟩ := by decide

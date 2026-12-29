@@ -11,11 +11,9 @@
 \* `wait` looks again when a look finds no answer, and its timeout ends it with 3. So "pending" is an answer here.
 \* It also looks again after it asked the watcher for a rebuild, with an edit that cannot be loaded. The ask is a line in
 \* the log that no look answers from, and what follows is the fresh rebuild below, so both need no step of their own.
-\* Time is counted in saves: a file's modification time is the number of saves so far.
 \* There is one app, whatever simulator each launch is on: `start` and `relaunch` end the session's earlier app before
 \* they launch, and Rules/R11.lean proves that no two run.
-\* Every save changes the text. Saving the same text again is left out: it gives the file a new modification time and
-\* the watcher nothing to take up, so for a file that `relaunch` left behind `wait` then exits 3 only at its timeout.
+\* A save may leave the text as it was: the watcher then has nothing to take up.
 EXTENDS Naturals, Sequences
 
 CONSTANTS
@@ -23,7 +21,7 @@ CONSTANTS
   FreshRebuilds, \* how often the load limit, 50 in stoke, or a `wait` sets off a rebuild
   Commands,   \* how often `start` or `relaunch` runs
   AskLoader,  \* TRUE is the design: 0 needs the loader's `reloaded`. FALSE takes a finished compile for a reload
-  AskWatching \* TRUE is the design: an edit older than `watching` that has no line of its own is stale. FALSE waits
+  NoteLeftBehind \* TRUE is the design: the watcher `relaunch` starts names an edit it does not load. FALSE is silence
 
 \* The texts the file can hold. Text 2 is text 0 with only a comment changed, so both are the same code.
 Texts == 0..2
@@ -51,13 +49,13 @@ vars == <<disk, saves, rebuilds, touched, state, folder, app, drop, told, log, w
 ----------------------------------------------------------------------------
 \* The log
 
-\* `n` is the launch for `ready`, and for `watching` when the watcher began reading the files.
+\* `n` is the launch.
 Ready(n, built)   == [event |-> "ready", n |-> n, text |-> built, gen |-> 0]
-Watching(began)   == [event |-> "watching", n |-> began, text |-> 0, gen |-> 0]
 Line(event, t, g) == [event |-> event, n |-> 0, text |-> t, gen |-> g]
 
 \* A refusal is a `rebuild` with generation 0 here: it answers a text, and no generation.
-Starts(e) == e.event \in {"compiling", "unchanged"} \/ (e.event = "rebuild" /\ e.gen = 0)
+Starts(e) == e.event \in {"compiling", "unchanged", "left-behind"} \/ (e.event = "rebuild" /\ e.gen = 0)
+\* `left-behind` is not one of these: the app still runs the file as built.
 AboutFile(e) == e.event \in {"compiling", "unchanged", "rebuild", "failed", "reloaded"}
 AboutRebuild(e) == e.event \in {"building", "rebuild-failed"}
 
@@ -67,7 +65,6 @@ Last(events, Wanted(_)) ==
   IN IF places = {} THEN 0 ELSE CHOOSE i \in places : \A j \in places : j <= i
 
 IsReady(e) == e.event = "ready"
-IsWatching(e) == e.event = "watching"
 SinceReady(events) == SubSeq(events, Last(events, IsReady) + 1, Len(events))
 
 RebuildUnderWay(events, watcherRuns) ==
@@ -80,7 +77,7 @@ Outcome(events, i) ==
   IN IF found = {} THEN "none" ELSE events[CHOOSE j \in found : \A k \in found : j <= k].event
 
 \* Section 8: what the log says about a text, before `wait` asks whether the app still runs. "building" waits for a
-\* fresh rebuild, and "untouched" is a text that no line is about although the watcher read the files.
+\* fresh rebuild.
 Says(events, built, watcherRuns, text) ==
   IF Last(events, IsReady) = 0 THEN (IF RebuildUnderWay(events, watcherRuns) THEN "building" ELSE "stale")
   ELSE
@@ -89,46 +86,42 @@ Says(events, built, watcherRuns, text) ==
         building == RebuildUnderWay(since, watcherRuns)
         start == Last(since, Starts)
         mine == start > 0 /\ since[start].text = text
+        leftBehind == mine /\ since[start].event = "left-behind"
         outcome == IF since[start].event # "compiling" THEN since[start].event ELSE Outcome(since, start)
     IN IF ready.text # built /\ ~building THEN "stale"
-       ELSE IF mine /\ outcome # "none" THEN outcome
-       ELSE IF mine /\ ~AskLoader THEN "reloaded"
+       ELSE IF mine /\ ~leftBehind /\ outcome # "none" THEN outcome
+       ELSE IF mine /\ ~leftBehind /\ ~AskLoader THEN "reloaded"
        ELSE IF building THEN "building"
        ELSE IF text = built /\ Last(since, AboutFile) = 0 THEN "unchanged"
-       ELSE IF ~watcherRuns THEN "stale"
-       ELSE IF /\ AskWatching /\ Last(since, IsWatching) > 0
-               /\ \A i \in 1..Len(since) : AboutFile(since[i]) => since[i].text # text
-            THEN "untouched"
+       ELSE IF ~watcherRuns \/ leftBehind THEN "stale"
        ELSE "pending"
-
-\* When the watcher last began reading the files, and 0 when it has not said so.
-Began(events) == LET last == Last(events, IsWatching) IN IF last = 0 THEN 0 ELSE events[last].n
 
 ----------------------------------------------------------------------------
 Whole(text) == [text |-> text, kept |-> FALSE]
 Building    == [text |-> disk, kept |-> TRUE]
 
 \* What an ended watcher or app remembered plays no part any more.
-DeadWatcher == [step |-> "dead", handled |-> 0, built |-> 0, gen |-> 0, live |-> FALSE, text |-> 0, began |-> 0,
-                first |-> FALSE]
-\* A watcher reads every file once before it says `watching`: `first` is that pass, and `began` is when it began.
-Begins(handled, built) == [DeadWatcher EXCEPT !.step = "begin", !.handled = handled, !.built = built, !.first = TRUE]
-Looks == [step |-> "state", built |-> 0, watcherRuns |-> FALSE, says |-> [t \in Texts |-> "pending"], began |-> 0,
-          building |-> FALSE, n |-> 0, code |-> 0, loads |-> {}, text |-> 0, saved |-> 0, answer |-> "none",
-          up |-> FALSE]
+DeadWatcher == [step |-> "dead", handled |-> 0, built |-> 0, gen |-> 0, live |-> FALSE, text |-> 0, first |-> FALSE]
+\* A watcher reads every file once before it says `watching`: `first` is that pass. An edit it takes as already seen is
+\* one it leaves behind.
+Begins(handled, built) ==
+  [DeadWatcher EXCEPT !.step = IF NoteLeftBehind /\ handled # built THEN "note" ELSE "begin",
+                      !.handled = handled, !.built = built, !.first = TRUE]
+Looks == [step |-> "state", built |-> 0, watcherRuns |-> FALSE, says |-> [t \in Texts |-> "pending"],
+          building |-> FALSE, n |-> 0, code |-> 0, loads |-> {}, text |-> 0, answer |-> "none", up |-> FALSE]
 
 Init ==
   /\ disk = 0 /\ saves = 0 /\ rebuilds = 0 /\ touched = FALSE /\ state = 0 /\ folder = Whole(0)
   /\ app = [n |-> 1, up |-> TRUE, said |-> TRUE, built |-> 0, code |-> 0, loads |-> {}]
   /\ drop = <<>> /\ told = <<>>
-  /\ log = <<Ready(1, 0), Watching(0)>>
+  /\ log = <<Ready(1, 0), Line("watching", 0, 0)>>
   /\ watcher = [DeadWatcher EXCEPT !.step = "idle"]
   /\ command = "none" /\ commands = 0
   /\ look = Looks
 
 Save ==
   /\ saves < Saves /\ saves' = saves + 1 /\ touched' = TRUE
-  /\ \E t \in Texts \ {disk} : disk' = t
+  /\ \E t \in Texts : disk' = t
   /\ UNCHANGED <<rebuilds, state, folder, app, drop, told, log, watcher, command, commands, look>>
 
 ----------------------------------------------------------------------------
@@ -166,8 +159,13 @@ AppEnds ==
 
 WatcherAlone == UNCHANGED <<disk, saves, rebuilds, state, folder, app, told, command, commands, look>>
 
+NotesLeftBehind ==
+  /\ watcher.step = "note" /\ watcher' = [watcher EXCEPT !.step = "begin"]
+  /\ log' = Append(log, Line("left-behind", watcher.handled, 0))
+  /\ UNCHANGED <<touched, drop>> /\ WatcherAlone
+
 BeginsReading ==
-  /\ watcher.step = "begin" /\ watcher' = [watcher EXCEPT !.step = "read", !.began = saves]
+  /\ watcher.step = "begin" /\ watcher' = [watcher EXCEPT !.step = "read"]
   /\ UNCHANGED <<touched, drop, log>> /\ WatcherAlone
 
 \* What it does once it is done with a text.
@@ -181,8 +179,8 @@ Reads ==
   /\ UNCHANGED <<touched, drop, log>> /\ WatcherAlone
 
 SaysWatching ==
-  /\ watcher.step = "say" /\ watcher' = [watcher EXCEPT !.step = "idle", !.began = 0, !.first = FALSE]
-  /\ log' = Append(log, Watching(watcher.began))
+  /\ watcher.step = "say" /\ watcher' = [watcher EXCEPT !.step = "idle", !.first = FALSE]
+  /\ log' = Append(log, Line("watching", 0, 0))
   /\ UNCHANGED <<touched, drop>> /\ WatcherAlone
 
 \* The edit check. Whether it may refuse is another rule's matter, so here it may refuse any text.
@@ -348,12 +346,12 @@ ReadsLog ==
   /\ LET last == Last(log, IsReady) IN
      look' = [look EXCEPT !.step = "file", !.built = 0, !.watcherRuns = FALSE,
                           !.says = [t \in Texts |-> Says(log, look.built, look.watcherRuns, t)],
-                          !.building = RebuildUnderWay(SinceReady(log), look.watcherRuns), !.began = Began(log),
+                          !.building = RebuildUnderWay(SinceReady(log), look.watcherRuns),
                           !.n = IF last = 0 THEN 0 ELSE log[last].n, !.code = app.code, !.loads = app.loads]
   /\ WaitAlone
 
 ReadsFile ==
-  /\ look.step = "file" /\ look' = [look EXCEPT !.step = "app", !.text = disk, !.saved = saves] /\ WaitAlone
+  /\ look.step = "file" /\ look' = [look EXCEPT !.step = "app", !.text = disk] /\ WaitAlone
 
 \* The app that last reported ready is asked for by its process, so a later launch does not count as that app.
 AsksApp ==
@@ -361,9 +359,8 @@ AsksApp ==
   /\ LET says == look.says[look.text]
          runs == app.up /\ app.n = look.n
          answer == IF says = "building" THEN "pending"
-                   ELSE IF says \in {"reloaded", "unchanged", "untouched", "pending"} /\ ~runs
+                   ELSE IF says \in {"reloaded", "unchanged", "pending"} /\ ~runs
                         THEN IF look.building THEN "pending" ELSE "stale"
-                   ELSE IF says = "untouched" THEN (IF look.saved <= look.began THEN "stale" ELSE "pending")
                    ELSE says
      IN look' = [look EXCEPT !.step = "done", !.answer = answer, !.up = runs]
   /\ WaitAlone
@@ -371,7 +368,8 @@ AsksApp ==
 ----------------------------------------------------------------------------
 Next ==
   \/ Save \/ Reports \/ Load \/ Tell \/ AppEnds
-  \/ BeginsReading \/ Reads \/ SaysWatching \/ Refuses \/ Accepts \/ CompileFails \/ TriesAgain \/ Drops
+  \/ NotesLeftBehind \/ BeginsReading \/ Reads \/ SaysWatching \/ Refuses \/ Accepts \/ CompileFails \/ TriesAgain
+  \/ Drops
   \/ Rebuilds \/ RebuildFails \/ BuildsAgain \/ RebuildWorks \/ Empties \/ Relaunches \/ LaunchFails \/ SeesReady
   \/ WatcherEnds
   \/ Start \/ StartEmptiesLog \/ StartFails \/ StartBuilds \/ Relaunch \/ CommandEmpties \/ CommandLaunches

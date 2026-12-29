@@ -6,15 +6,18 @@
 \*
 \* `wait` reads one thing after another, so each condition is one that held from its first read until it read the log.
 \* The file is the one it read, and the app is asked for last. A file outside the hot build is left out: R2 says that
-\* it answers 2.
+\* it answers 2. So is one that cannot be read: `wait` answers 3 before it asks anything that is here.
+\*
+\* Time is counted in saves. A file changed when a save gave it another text: the same text saved again is no change.
 EXTENDS Wait
 
 VARIABLES
   newest,  \* the version that the watcher took up last since an app reported ready, its generation and its answer
+  changed, \* the save that gave the file the text it holds
   began,   \* when the watcher last began reading the files
   truth    \* what held while `wait` looked, whatever `wait` made of it
 
-r3vars == <<vars, newest, began, truth>>
+r3vars == <<vars, newest, changed, began, truth>>
 
 ----------------------------------------------------------------------------
 \* The answer of a version, told one line of the log at a time. The app that reports ready runs the text it was built
@@ -45,24 +48,26 @@ Stopped    == watcher.step = "dead"
 Settled    == ~Stopped /\ ~watcher.first
 
 Now == [noRebuild |-> ~FreshRebuild, other |-> OtherBuild, stopped |-> Stopped, settled |-> Settled,
-        built |-> state, newest |-> newest, began |-> began]
+        built |-> state, newest |-> newest, began |-> began, changed |-> changed]
 
-R3Init == Init /\ newest = After(NoApp, Ready(1, 0)) /\ began = 0 /\ truth = Now
+R3Init == Init /\ newest = After(NoApp, Ready(1, 0)) /\ changed = 0 /\ began = 0 /\ truth = Now
 
 R3Next ==
   /\ Next
   /\ newest' = NewestAfter
+  /\ changed' = IF disk' = disk THEN changed ELSE saves'
   /\ began' = IF watcher.step = "begin" /\ watcher'.step = "read" THEN saves ELSE began
   /\ truth' = IF look'.step = "state" THEN Now'
               ELSE IF look.step \in {"state", "watcher", "log"} 
                 THEN [Now' EXCEPT !.noRebuild = @ /\ truth.noRebuild, !.other = @ /\ truth.other,
                                   !.stopped = @ /\ truth.stopped, !.settled = @ /\ truth.settled]
+              ELSE IF look.step = "file" THEN [truth EXCEPT !.changed = changed]
               ELSE truth
 
 R3Spec == R3Init /\ [][R3Next]_r3vars
 
 R3Seen == IF look.step \in {"file", "app", "done"}
-          THEN <<look, truth, disk, saves, app.up /\ app.n = look.n>> ELSE r3vars
+          THEN <<look, truth, disk, saves, changed, app.up /\ app.n = look.n>> ELSE r3vars
 
 ----------------------------------------------------------------------------
 HasAnswer == truth.newest.text = look.text /\ truth.newest.answer # "none"
@@ -77,7 +82,7 @@ R3 ==
     /\ ~look.up => \/ look.answer = "stale"
                    \/ HasAnswer /\ truth.newest.answer \in {"failed", "rebuild"} /\ look.answer = truth.newest.answer
     /\ ~HasAnswer /\ truth.stopped => look.answer = "stale"
-    /\ ~HasAnswer /\ look.text # truth.built /\ look.saved <= truth.began =>
+    /\ ~HasAnswer /\ look.text # truth.built /\ truth.changed <= truth.began =>
          \/ look.answer = "stale"
          \/ look.answer = "pending" /\ (~truth.settled \/ truth.newest.text = look.text)
 

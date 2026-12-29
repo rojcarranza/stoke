@@ -48,6 +48,8 @@ def edits_and_relaunches(replay):
 
     replay.run("relaunch")
     replay.check("the same edit, saved before the relaunch", 3, "stale: ")
+    replay.save(edited("First"))
+    replay.check("that edit, saved again without a change", 3, "stale: ")
     replay.check("a file as built, after the relaunch", 0, "unchanged", "Badge.swift")
     replay.save(edited("Second"))
     session.load(1)

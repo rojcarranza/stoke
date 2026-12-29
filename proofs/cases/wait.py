@@ -4,10 +4,12 @@ which looks once and says "no answer" where `wait` would keep waiting.
 A case is `<how> <file> <app> <watcher> <saved> | <events>`, in the words that proofs/Rules/Wait.lean reads too:
   how      written: this script writes the log and holds the watcher's lock. Any other word is one of TRACES: stoke's
            own watcher runs, meets what the word says and writes the log, which must come out as the case says
-  file     built: its text is as built, edited: it is not, outside: it was not part of the hot build
+  file     built: its text is as built, edited: it is not, outside: it was not part of the hot build, unreadable: it
+           was, and is gone
   app      app-runs or app-ended: the app that last reported ready
   watcher  watcher-runs or watcher-stopped
-  saved    saved-before or saved-after: before or after the watcher began reading the files
+  saved    saved-before or saved-after: before or after the watcher had read the files, whether or not that save
+           changed the text. The answer must not depend on it. A file that is gone counts as saved-before
   events   the lines of events.jsonl about the session or this file, a generation as a number. other-1 is
            the watcher starting to compile another file as generation 1, other that it had nothing to compile there.
            dropped-1 is no line: it says that generation 1, which has no answer in the log, has its bundle in drop/"""
@@ -35,7 +37,7 @@ def write_log(session, words, pid):
     path, start, compiled, lines = f"{session.folder}/Card.swift", time.time(), {}, []
     for place, word in enumerate(words):
         event = {"t": start + place}
-        name, *rest = word.split("-")
+        name, *rest = word.replace("left-behind", "left_behind").split("-")
         if word in BUILDS:
             event |= {"event": "ready", "sourceId": BUILDS[word], "pid": pid}
         elif word in ["building", "watching", "rebuild-asked"]:
@@ -47,8 +49,8 @@ def write_log(session, words, pid):
             event |= {"event": "compiling", "generation": int(rest[0])} if rest else {"event": "unchanged"}
         else:
             event["file"] = path
-            if name in ["compiling", "unchanged", "refused"]:
-                event |= {"event": name, "digest": digest(TEXTS[rest[0]].encode())}
+            if name in ["compiling", "unchanged", "refused", "left_behind"]:
+                event |= {"event": name.replace("_", "-"), "digest": digest(TEXTS[rest[0]].encode())}
                 if name == "refused":
                     event |= {"event": "rebuild", "reason": "a stored property changed"}
             if rest[-1].isdigit():
@@ -80,8 +82,8 @@ def read_log(session, path, versions):
             name = "ready" if event["sourceId"] == build else "ready-other-build"
         elif name == "rebuild" and number is None:
             name = f"refused-{version}"
-        elif name == "unchanged":
-            name = f"unchanged-{version}"
+        elif name in ["unchanged", "left-behind"]:
+            name = f"{name}-{version}"
         elif name == "compiling":
             name = f"compiling-{version}-{number}"
         elif name in ["reloaded", "failed", "rebuild"]:
@@ -156,12 +158,13 @@ EDITS = {
 }
 
 
-def trace(folder, how, file, app, watcher):
+def trace(folder, how, file, app, watcher, saved):
     """Lets the shipped watcher write the log, and gives the case as it came out and what `wait` answers."""
     built = {f"{name}.swift": CARD.replace("Card", name) for name in ["Badge", "Card", "Footer"]}
     session = DeveloperSession(folder, built, generation=49 if how in REBUILDS else 0)
     outside = session.write("Outside.swift", "struct Outside {}\n")
-    path = {"built": f"{folder}/Badge.swift", "edited": f"{folder}/Card.swift", "outside": outside}[file]
+    unedited = f"{folder}/Badge.swift"
+    path = {"built": unedited, "unreadable": unedited, "edited": f"{folder}/Card.swift", "outside": outside}[file]
     edited = EDITS.get(how, TEXTS["edited"])
     versions = {digest(edited.encode()): "edited", **{digest(text.encode()): "built" for text in built.values()}}
     try:
@@ -172,6 +175,11 @@ def trace(folder, how, file, app, watcher):
         if how == "left-behind":
             session.write("Card.swift", edited)
             session.watch("--from-disk")
+            if saved == "saved-after":
+                session.write("Card.swift", edited)
+                # Taken up after Card.swift, so by then the watcher has seen that save too.
+                session.write("Footer.swift", built["Footer.swift"].replace('"Footer"', '"Edited"'))
+                session.until("the watcher to go on", lambda: session.last("compiling"))
         else:
             session.watch()
             session.write("Card.swift", edited)
@@ -201,16 +209,19 @@ def trace(folder, how, file, app, watcher):
                         session.until("its compile", lambda: session.last("compiling")["file"].endswith("Footer.swift"))
                 session.write("go", "")
                 session.until("the third file", lambda: session.last("compiling")["file"].endswith("Badge.swift"))
+        if file == "unreadable":
+            os.remove(path)
         if app == "app-ended":
             session.end_app()
         if watcher == "watcher-stopped":
             session.stop_watcher()
         words, reasons = read_log(session, path, versions)
+        gone = not os.path.exists(path)
         found = [
-            how, "outside" if file == "outside" else versions[digest(open(path, "rb").read())],
+            how, file if gone or file == "outside" else versions[digest(open(path, "rb").read())],
             "app-runs" if session.app.poll() is None else "app-ended",
             "watcher-runs" if session.watcher.poll() is None else "watcher-stopped",
-            "saved-before" if os.stat(path).st_mtime <= session.last("watching")["t"] else "saved-after"]
+            "saved-before" if gone or os.stat(path).st_mtime <= session.last("watching")["t"] else "saved-after"]
         return f"{' '.join(found)} | {' '.join(words)}", answer(session, path, reasons)
     finally:
         session.close()
@@ -240,6 +251,8 @@ class Written:
         path = self.session.write("Card.swift", TEXTS.get(file, CARD))
         moment = start - 10 if saved == "saved-before" else start + len(words) + 10
         os.utime(path, (moment, moment))
+        if file == "unreadable":
+            os.remove(path)
         fcntl.flock(self.lock, fcntl.LOCK_EX if watcher == "watcher-runs" else fcntl.LOCK_UN)
         reasons = [f"reason {place}" if word == "rebuild-failed" else None for place, word in enumerate(words)]
         return answer(self.session, f"{self.session.folder}/Outside.swift" if file == "outside" else path, reasons)
@@ -261,9 +274,8 @@ def answer_written(numbers):
 
 
 def answer_trace(number):
-    how, file, app, watcher, _ = cases[number][0].split()
     with ScratchFolder() as folder:
-        found, said = trace(folder, how, file, app, watcher)
+        found, said = trace(folder, *cases[number][0].split())
     asked = " | ".join(cases[number])
     answers[number] = said if found == asked else f"stoke came to: {found}"
 

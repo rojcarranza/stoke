@@ -42,7 +42,7 @@ final class WaitDecisionTests: XCTestCase {
             // The test app's ContentView.swift as committed.
             builtDigest: "1b06e5ac3befcedc4aff85812f47a10f19ff8916c55cb8b8eaf3ba6bcc5d54b0",
             sourceId: "54fc6047b0d326b0",
-            modified: 1_796_677_269.2, watcherRunning: true, appRunning: true)
+            watcherRunning: true, appRunning: true)
     }
 
     /// The events a test app session wrote up to the moment the app ended, as an added modifier ended it on iOS 27.0
@@ -139,8 +139,8 @@ final class WaitDecisionTests: XCTestCase {
         ]
         return WaitDecision.decide(
             events: events, file: "/Users/dev/StokeTestApp/StokeTestApp/\(name)", digest: digests[name]!,
-            builtDigest: digests["CounterModel.swift"], sourceId: sourceId, modified: 1_798_366_014.7,
-            watcherRunning: watcherRunning, appRunning: appRunning)
+            builtDigest: digests["CounterModel.swift"], sourceId: sourceId, watcherRunning: watcherRunning,
+            appRunning: appRunning)
     }
 
     /// Bug: `wait` answered unchanged with exit 0 for a file nobody edited since the hot build, though the app had
@@ -173,7 +173,7 @@ final class WaitDecisionTests: XCTestCase {
         ] {
             let answer = WaitDecision.decide(
                 events: events, file: file, digest: digest, builtDigest: nil, sourceId: "739e9ec9511fe6eb",
-                modified: 1_798_359_730.5, watcherRunning: true, appRunning: false)
+                watcherRunning: true, appRunning: false)
             XCTAssertEqual(answer, .stale("the app ended (pid 68919), so nothing runs \(file)"))
         }
     }
@@ -204,7 +204,7 @@ final class WaitDecisionTests: XCTestCase {
         let digest = "1b06e5ac3befcedc4aff85812f47a10f19ff8916c55cb8b8eaf3ba6bcc5d54b0"
         return WaitDecision.decide(
             events: events, file: Self.file, digest: digest, builtDigest: digest, sourceId: "ef002ef135ce6bad",
-            modified: 1_796_982_100, watcherRunning: true, appRunning: appRunning)
+            watcherRunning: true, appRunning: appRunning)
     }
 
     func decideEnded(_ events: [Event]) -> WaitAnswer {
@@ -214,7 +214,7 @@ final class WaitDecisionTests: XCTestCase {
             // The test app's PushedDetailScreen.swift as committed.
             builtDigest: "c6bbc190fa091b8e40ca42fb1ed38333b1496a4fae7d4c6983085c56c493706f",
             sourceId: "ef002ef135ce6bad",
-            modified: 1_796_982_146.3, watcherRunning: true, appRunning: false)
+            watcherRunning: true, appRunning: false)
     }
 
     /// What a test app session wrote for two waits that asked for a rebuild, with the project folder renamed: a stored

@@ -24,6 +24,8 @@ Release notes for each version are also on the [releases page](https://github.co
 - When `stoke wait` reaches its timeout, it says so when the edit is still compiling, and since when, or when it compiled and the app has not loaded it yet.
   It used to say that nothing came back, as for an edit that stoke missed.
   The exit code stays 3.
+- After `stoke relaunch`, `stoke wait` answers exit 3 at once for an edit made before it, also when the file was saved again without a change.
+  It used to wait out its timeout after such a save.
 - `stoke start`, `relaunch` and `stop` no longer signal the process number a past watcher left behind while a new watcher starts.
   By then it could be another program's.
 - A `stoke` command that looks for the watcher while one starts no longer makes that watcher fail with "another watcher already runs".
@@ -31,6 +33,7 @@ Release notes for each version are also on the [releases page](https://github.co
   It used to wait out its timeout and exit 3 with no reason.
 - After such a failure `stoke wait` also prints why for a file that is not part of the hot build, such as an added file that does not compile.
   It used to exit 2 without the reason or the hint to run `stoke start`.
+- It prints why for a file it cannot read too, and `stoke totals` counts that answer.
 - `stoke wait` goes on printing why the last fresh rebuild failed while the next load tries it again, until an app reports ready.
   It used to drop the reason for the time that rebuild ran.
 - An edit after a failed fresh rebuild is compiled against the build the running app has.

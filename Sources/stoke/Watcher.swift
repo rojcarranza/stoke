@@ -3,7 +3,8 @@ import StokeCore
 
 /// The background process `start` leaves running: it notices each saved file, checks the edit, compiles and links
 /// a generation, and drops it for the loader. It writes `compiling`, `failed`, `rebuild` (a refused edit or a link
-/// failure), `unchanged`, `watching`, `building` and `rebuild-failed` events; the loader writes the rest.
+/// failure), `unchanged`, `left-behind`, `watching`, `building` and `rebuild-failed` events; the loader writes the
+/// rest.
 final class Watcher {
     let context: Context
     var state: SessionState
@@ -41,8 +42,9 @@ final class Watcher {
             })
     }
 
-    /// - Parameter fromDisk: after `relaunch`, the app runs the build and edits already on disk are not loaded:
-    ///   `wait` answers those files with exit 3. After `start`, every file that differs from the build is loaded.
+    /// - Parameter fromDisk: after `relaunch`, the app runs the build and edits already on disk are not loaded: each
+    ///   gets a `left-behind` event, for which `wait` exits 3. After `start`, every file that differs from the build is
+    ///   loaded.
     func run(fromDisk: Bool) -> Never {
         // `start` and `relaunch` wait until the watcher they began watches, so one that has ended by now was stopped.
         // The next `start` may have looked for a watcher before this one held the lock, and may be building. While the
@@ -54,6 +56,11 @@ final class Watcher {
         }
         for source in sources {
             handled[source] = fromDisk ? fileDigest(source) : state.builtDigests[source]
+            // Noted by its text, since a file saved again without a change has a new time and nothing to take up.
+            // Before `watching`, which `relaunch` waits for, so that the first `wait` after it finds the note.
+            if let digest = handled[source], digest != state.builtDigests[source] {
+                log.append(Event("left-behind", file: source, digest: digest))
+            }
         }
         catchUp()
         while true {
@@ -64,16 +71,11 @@ final class Watcher {
     }
 
     /// Handles every file that differs from what the app runs, then writes `watching`. Each file is read again, so a
-    /// save made while the app was built or launched is loaded, never taken as already seen. The event carries the
-    /// time this pass began: `wait` calls a file stale when it changed before that time and has no answer, and this
-    /// pass read every such file.
+    /// save made while the app was built or launched is loaded, never taken as already seen.
     func catchUp() {
-        let began = now()
         stats = [:]
         poll()
-        var watching = Event("watching", generation: state.generation)
-        watching.t = began
-        log.append(watching)
+        log.append(Event("watching", generation: state.generation))
     }
 
     func stat(_ path: String) -> (Double, Int) {
