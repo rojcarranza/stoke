@@ -17,6 +17,14 @@ public enum WaitAnswer: Equatable, Sendable {
     case pending
 }
 
+/// What became of a file version that has no answer when `wait` reaches its timeout.
+public enum Unanswered: Equatable, Sendable {
+    /// The watcher still compiles it, since this `compiling` event.
+    case compiling(Event)
+    /// This `compiling` event's bundle is in `drop/`, and the app has not loaded it.
+    case notLoaded(Event)
+}
+
 public enum WaitDecision {
     /// - Parameters:
     ///   - file: the file's absolute path, as events name it.
@@ -87,6 +95,26 @@ public enum WaitDecision {
             return .stale("\(file) changed before the app launched, so the app runs an older version of it")
         }
         return .pending
+    }
+
+    /// What the log and `drop/` tell of a version while `decide` answers `pending`, or nil when the watcher has not
+    /// started on it, or went on to another file or a fresh rebuild first.
+    ///
+    /// - Parameter dropped: the generations whose bundle is in `drop/`, read after `events`: the watcher writes no event
+    ///   when a compile ends in a bundle.
+    public static func unanswered(events: [Event], file: String, digest: String, dropped: Set<Int>) -> Unanswered? {
+        let since = events[((events.lastIndex { $0.event == "ready" } ?? -1) + 1)...]
+        guard let index = since.lastIndex(where: { $0.file == file && startsVersion($0) }) else { return nil }
+        let started = since[index]
+        let after = since[(index + 1)...]
+        guard started.event == "compiling", started.digest == digest, let generation = started.generation,
+            !after.contains(where: { $0.generation == generation && ($0.file == file || startsVersion($0)) })
+        else { return nil }
+        if dropped.contains(generation) { return .notLoaded(started) }
+        // The watcher does one thing at a time, so it does not compile this version once it wrote about a rebuild or
+        // started on another file. That compile may be yet to come: before the watcher drops a bundle, it writes
+        // `compiling` for each file that it is about to try again, and another file may then take that generation.
+        return after.contains(where: { isAboutRebuild($0) || startsVersion($0) }) ? nil : .compiling(started)
     }
 
     /// Why the last fresh rebuild that failed since the app last reported ready gave no new app, or nil when none did.

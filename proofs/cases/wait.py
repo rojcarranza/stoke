@@ -8,11 +8,15 @@ A case is `<how> <file> <app> <watcher> <saved> | <events>`, in the words that p
   app      app-runs or app-ended: the app that last reported ready
   watcher  watcher-runs or watcher-stopped
   saved    saved-before or saved-after: before or after the watcher began reading the files
-  events   the lines of events.jsonl about the session or this file, a generation as a number"""
+  events   the lines of events.jsonl about the session or this file, a generation as a number. other-1 is
+           the watcher starting to compile another file as generation 1, other that it had nothing to compile there.
+           dropped-1 is no line: it says that generation 1, which has no answer in the log, has its bundle in drop/"""
 
 import fcntl
 import json
 import os
+import re
+import shlex
 import subprocess
 import sys
 import time
@@ -34,10 +38,13 @@ def write_log(session, words, pid):
         name, *rest = word.split("-")
         if word in BUILDS:
             event |= {"event": "ready", "sourceId": BUILDS[word], "pid": pid}
-        elif word in ["building", "watching"]:
+        elif word in ["building", "watching", "rebuild-asked"]:
             event |= {"event": word}
         elif word == "rebuild-failed":
             event |= {"event": word, "reason": f"reason {place}"}
+        elif name == "other":
+            event |= {"file": f"{session.folder}/Badge.swift", "digest": digest(b"")}
+            event |= {"event": "compiling", "generation": int(rest[0])} if rest else {"event": "unchanged"}
         else:
             event["file"] = path
             if name in ["compiling", "unchanged", "refused"]:
@@ -64,10 +71,12 @@ def read_log(session, path, versions):
         build = json.load(state)["sourceId"]
     words, reasons = [], []
     for event in session.events():
-        if event.get("file") not in [None, path]:
-            continue
         name, version, number = event["event"], versions.get(event.get("digest")), event.get("generation")
-        if name == "ready":
+        if event.get("file") not in [None, path]:
+            if name != "compiling" and (name not in ["unchanged", "rebuild"] or number is not None):
+                continue
+            name = f"other-{number}" if name == "compiling" else "other"
+        elif name == "ready":
             name = "ready" if event["sourceId"] == build else "ready-other-build"
         elif name == "rebuild" and number is None:
             name = f"refused-{version}"
@@ -79,30 +88,52 @@ def read_log(session, path, versions):
             name = f"{'load-failed' if name == 'rebuild' else name}-{number}"
         words.append(name)
         reasons.append(event.get("reason"))
+    answered = {word.split("-")[-1] for word in words if not word.startswith("compiling-")}
+    for number in [word.split("-")[-1] for word in words if word.startswith("compiling-")]:
+        if number not in answered and os.path.exists(f"{session.drop}/gen-{number}.bundle"):
+            words.append(f"dropped-{number}")
     return words, reasons
 
 
+def at_the_timeout(session, path, said, asked):
+    """What `wait` says of a version with no answer. The seconds it names are those since the compile began."""
+    if "has not loaded it yet" in said:
+        return ", compiled and not loaded"
+    named = re.search(r"is still compiling: its compile began (\d+) s ago", said)
+    if not named:
+        return ""
+    began = [e["t"] for e in session.events() if e["event"] == "compiling" and e["file"] == path][-1]
+    least, most = (max(0, int(moment - began)) for moment in [asked, time.time()])
+    return ", still compiling" if least <= int(named[1]) <= most else f", still compiling for {named[1]} s"
+
+
 def answer(session, path, reasons):
+    asked = time.time()
     code, said = session.wait(path, timeout=0)
     first = said.split(":")[0]
     found = {
         (0, "reloaded"): "exit 0, reloaded", (0, "unchanged"): "exit 0, unchanged", (2, "rebuild needed"): "exit 2",
         (3, "stale"): "exit 3", (3, "no answer"): "waits",
     }.get((code, first), "exit 1" if code == 1 and ": error: " in said else f"exit {code}: {said!r}")
+    unanswered = at_the_timeout(session, path, said, asked)
     if "fresh rebuild failed: " not in said:
-        return found
+        return found + unanswered
     why = said.split("fresh rebuild failed: ")[1].split("\nhint: ")[0]
     if why == "the watcher stopped before the rebuild finished":
-        return f"{found}, fresh rebuild failed as the watcher stopped"
+        return f"{found}, fresh rebuild failed as the watcher stopped{unanswered}"
     # The last one with these words, since the same failure may come twice.
     places = [place for place, reason in enumerate(reasons) if reason == why]
-    return f"{found}, fresh rebuild failed for reason {places[-1] if places else repr(why)}"
+    return f"{found}, fresh rebuild failed for reason {places[-1] if places else repr(why)}{unanswered}"
 
 
 # What the watcher meets. The app has loaded 49 generations when a fresh rebuild is to come: the next edit is the 50th.
 TRACES = {
     "loads": {}, "refused": {}, "same-code": {}, "left-behind": {},
+    "still-compiles": {"compile": "while :; do sleep 1; done"},
     "does-not-compile": {"compile": "echo 'Card.swift:2:27: error: no such thing'; exit 1"},
+    # The edit adds an import and does not compile, so it is tried again once another file's edit compiles. By then a
+    # third file is saved, and its compile comes first and never ends.
+    "tried-later": {"compile": "echo 'Card.swift:3:27: error: no such thing'; exit 1"},
     "build-fails": {"build": "exit 65"},
     "install-fails": {"install": "exit 1"},
     "launch-fails": {"on_launch": "exit 1"},
@@ -113,18 +144,21 @@ TRACES = {
     # The first rebuild fails, and the next load sets off one that never ends.
     "tries-again": {"build": '[ -f "$0.failed" ] || { : > "$0.failed"; exit 65; }; while :; do sleep 1; done'},
 }
-TAKEN_UP = {"loads": "compiling", "refused": "rebuild", "same-code": "unchanged", "does-not-compile": "failed"}
+TAKEN_UP = {
+    "loads": "compiling", "still-compiles": "compiling", "refused": "rebuild", "same-code": "unchanged",
+    "does-not-compile": "failed", "tried-later": "failed"}
 REBUILDS = [
     "build-fails", "install-fails", "launch-fails", "copy-fails", "restore-fails", "watcher-killed", "tries-again"]
 EDITS = {
     "refused": CARD.replace("count = 0", "count = 1"),
     "same-code": CARD.replace("    var count", "    // A comment.\n    var count"),
+    "tried-later": f"import Added\n{TEXTS['edited']}",
 }
 
 
 def trace(folder, how, file, app, watcher):
     """Lets the shipped watcher write the log, and gives the case as it came out and what `wait` answers."""
-    built = {f"{name}.swift": CARD.replace("Card", name) for name in ["Card", "Badge", "Footer"]}
+    built = {f"{name}.swift": CARD.replace("Card", name) for name in ["Badge", "Card", "Footer"]}
     session = DeveloperSession(folder, built, generation=49 if how in REBUILDS else 0)
     outside = session.write("Outside.swift", "struct Outside {}\n")
     path = {"built": f"{folder}/Badge.swift", "edited": f"{folder}/Card.swift", "outside": outside}[file]
@@ -155,6 +189,18 @@ def trace(folder, how, file, app, watcher):
                 session.until("the next rebuild", lambda: session.events()[-1]["event"] == "building")
         elif how != "left-behind":
             session.until("the watcher to take the edit up", lambda: session.last(TAKEN_UP[how]))
+            if how == "loads":
+                session.until("the bundle", lambda: os.path.exists(f"{session.drop}/gen-1.bundle"))
+            if how == "tried-later":
+                go = f"{folder}/go"
+                session.on("compile", 'case "$*" in *gen-2*) while :; do sleep 1; done ;; esac\n'
+                           f"while [ ! -f {shlex.quote(go)} ]; do sleep 0.05; done")
+                for name in ["Footer", "Badge"]:
+                    session.write(f"{name}.swift", built[f"{name}.swift"].replace(f'"{name}"', '"Edited"'))
+                    if name == "Footer":
+                        session.until("its compile", lambda: session.last("compiling")["file"].endswith("Footer.swift"))
+                session.write("go", "")
+                session.until("the third file", lambda: session.last("compiling")["file"].endswith("Badge.swift"))
         if app == "app-ended":
             session.end_app()
         if watcher == "watcher-stopped":
@@ -184,6 +230,12 @@ class Written:
         print(os.getpid(), file=self.lock, flush=True)
 
     def answer(self, file, app, watcher, saved, words):
+        for name in os.listdir(self.session.drop):
+            os.remove(f"{self.session.drop}/{name}")
+        for word in words:
+            if word.startswith("dropped-"):
+                self.session.write(f".stoke/{SCHEME}/session/drop/gen-{word.split('-')[1]}.bundle", "")
+        words = [word for word in words if not word.startswith("dropped-")]
         start = write_log(self.session, words, self.pids[app])
         path = self.session.write("Card.swift", TEXTS.get(file, CARD))
         moment = start - 10 if saved == "saved-before" else start + len(words) + 10

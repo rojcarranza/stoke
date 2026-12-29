@@ -1,15 +1,15 @@
 build-fails edited app-runs watcher-runs saved-after | ready watching compiling-edited-50 reloaded-50 building rebuild-failed
-build-fails built app-ended watcher-stopped saved-before | ready watching building rebuild-failed
+build-fails built app-ended watcher-stopped saved-before | ready watching other-50 building rebuild-failed
 install-fails edited app-runs watcher-stopped saved-after | ready-other-build watching compiling-edited-50 reloaded-50 building rebuild-failed
-install-fails built app-ended watcher-stopped saved-before | ready-other-build watching building rebuild-failed
+install-fails built app-ended watcher-stopped saved-before | ready-other-build watching other-50 building rebuild-failed
 launch-fails edited app-ended watcher-stopped saved-after | ready-other-build watching compiling-edited-50 reloaded-50 building rebuild-failed
 copy-fails edited app-runs watcher-runs saved-after | ready watching compiling-edited-50 reloaded-50 building rebuild-failed
 restore-fails edited app-runs watcher-stopped saved-after | ready watching compiling-edited-50 reloaded-50 building rebuild-failed
-restore-fails built app-runs watcher-stopped saved-before | ready watching building rebuild-failed
+restore-fails built app-runs watcher-stopped saved-before | ready watching other-50 building rebuild-failed
 watcher-killed edited app-runs watcher-stopped saved-after | ready watching compiling-edited-50 reloaded-50 building
-watcher-killed built app-ended watcher-stopped saved-before | ready watching building
-tries-again edited app-runs watcher-runs saved-after | ready watching compiling-edited-50 reloaded-50 building rebuild-failed building
-tries-again built app-runs watcher-runs saved-before | ready watching building rebuild-failed building
+watcher-killed built app-ended watcher-stopped saved-before | ready watching other-50 building
+tries-again edited app-runs watcher-runs saved-after | ready watching compiling-edited-50 reloaded-50 building rebuild-failed other-51 building
+tries-again built app-runs watcher-runs saved-before | ready watching other-50 building rebuild-failed other-51 building
 written built app-runs watcher-runs saved-before | ready watching building
 written built app-runs watcher-runs saved-after | ready watching building
 written built app-runs watcher-stopped saved-before | ready watching building

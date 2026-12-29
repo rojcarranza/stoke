@@ -162,14 +162,14 @@ enum Commands {
                     + "\(String(format: "%.1f", done.seconds)) s; reason: \(pending.why)"
             )
         }
-        /// Gives exit 3 once the timeout has passed, and otherwise pauses before the next look.
-        func outOfTime() -> Int32? {
+        /// Gives exit 3 once the timeout has passed, and otherwise pauses before the next look. `digest` is nil for a
+        /// file outside the hot build, which the watcher never compiles.
+        func outOfTime(_ events: [Event], digest: String?) -> Int32? {
             if now() > deadline {
-                return answered(
-                    3, "no answer: nothing came back for \(path) within \(Int(timeout)) s",
-                    hint: pending == nil
-                        ? "read \(context.paths.events) and \(context.paths.watcherLog), or run stoke start"
-                        : "the rebuild goes on without this command: run stoke wait again")
+                let (answer, hint) = noAnswer(
+                    context, events: events, file: path, digest: digest, timeout: timeout,
+                    rebuildAwaited: pending != nil)
+                return answered(3, answer, hint: hint)
             }
             sleepSeconds(0.05)
             return nil
@@ -195,7 +195,7 @@ enum Commands {
                 {
                     return exit
                 }
-                if let exit = outOfTime() { return exit }
+                if let exit = outOfTime(events, digest: nil) { return exit }
                 continue
             }
             guard let data = FileManager.default.contents(atPath: path) else {
@@ -203,8 +203,9 @@ enum Commands {
             }
             let ready = events.last { $0.event == "ready" }
             let modified = modificationTime(path)
+            let digest = sha256Hex(data)
             let answer = WaitDecision.decide(
-                events: events, file: path, digest: sha256Hex(data), builtDigest: state.builtDigests[path],
+                events: events, file: path, digest: digest, builtDigest: state.builtDigests[path],
                 sourceId: state.sourceId, modified: modified,
                 watcherRunning: watcherRunning, appRunning: ready.map(appRuns) ?? true)
             switch answer {
@@ -237,7 +238,7 @@ enum Commands {
                     hint: "run stoke start to rebuild and launch the app with the files on disk")
             case .pending: break
             }
-            if let exit = outOfTime() { return exit }
+            if let exit = outOfTime(events, digest: digest) { return exit }
         }
     }
 
@@ -255,6 +256,38 @@ enum Commands {
         let why: String
         let since: Double
         let asked: Event?
+    }
+
+    /// What `wait` prints at its timeout. An edit that is on its way must not read as one that stoke missed.
+    static func noAnswer(
+        _ context: Context, events: [Event], file: String, digest: String?, timeout: Double, rebuildAwaited: Bool
+    ) -> (answer: String, hint: String) {
+        let goOn =
+            rebuildAwaited
+            ? "the rebuild goes on without this command: run stoke wait again"
+            : "read \(context.paths.events) and \(context.paths.watcherLog), or run stoke start"
+        let dropped = try? FileManager.default.contentsOfDirectory(atPath: context.paths.drop)
+        let unanswered = dropped.flatMap { names in
+            digest.flatMap {
+                WaitDecision.unanswered(events: events, file: file, digest: $0, dropped: droppedGenerations(names))
+            }
+        }
+        switch unanswered {
+        case .compiling(let event):
+            // The clock may have been set back since the compile began.
+            let seconds = max(0, Int(now() - event.t))
+            return (
+                "no answer: \(file) is still compiling: its compile began \(seconds) s ago and goes on",
+                "run stoke wait again; the file needs no new save"
+            )
+        case .notLoaded(let event):
+            return (
+                "no answer: \(file) compiled as generation \(event.generation ?? 0), and the app has not loaded it yet",
+                goOn
+            )
+        case nil:
+            return ("no answer: nothing came back for \(file) within \(Int(timeout)) s", goOn)
+        }
     }
 
     /// `totals`: adds up this working copy's history of starts and wait answers.
