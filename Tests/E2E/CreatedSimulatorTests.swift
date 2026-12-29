@@ -15,6 +15,28 @@ final class CreatedSimulatorTests: XCTestCase {
         XCTAssertFalse(try simulators().contains(id), "\(id) was not deleted")
     }
 
+    /// Bug: a new simulator's own first-start work kept the Mac busy while the tests made their edits. One edit's
+    /// compile then took longer than the 120 s that `stoke wait` waits, and the test failed with "nothing came back".
+    func testCreatedSimulatorStartsWithoutUnneededServices() throws {
+        try XCTSkipUnless(SimulatorSessionCase.enabled, "set STOKE_E2E=1 to run the end-to-end tests on a simulator")
+        let id = try SimulatorSessionCase.createSimulator(runtime: nil)
+        defer { SimulatorSessionCase.deleteSimulator(id) }
+        // Boots the simulator and returns once it finished starting, when every service it has is in the list.
+        let booted = simctl(["bootstatus", id, "-b"])
+        XCTAssertEqual(booted.status, 0, booted.output)
+        // Each line of the list ends with a service's name; a service that is switched off is not in it.
+        let list = simctl(["spawn", id, "launchctl", "list"])
+        let services = Set(
+            list.output.split(separator: "\n").compactMap { $0.split(separator: "\t").last.map(String.init) })
+        XCTAssertTrue(services.contains("com.apple.SpringBoard"), "not a list of services: \(list.output)")
+        XCTAssertEqual(services.intersection(UnneededServices.labels).sorted(), [], "these are not switched off")
+    }
+
+    private func simctl(_ arguments: [String]) -> (status: Int32, output: String) {
+        SimulatorSessionCase.run(
+            "/usr/bin/xcrun", ["simctl"] + arguments, in: FileManager.default.temporaryDirectory)
+    }
+
     private func simulators() throws -> Set<String> {
         let list = SimulatorSessionCase.run(
             "/usr/bin/xcrun", ["simctl", "list", "devices", "--json"], in: FileManager.default.temporaryDirectory,

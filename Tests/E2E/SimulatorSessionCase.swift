@@ -53,7 +53,8 @@ class SimulatorSessionCase: XCTestCase {
         }
     }
 
-    /// Creates an iPhone 18 Pro simulator on a runtime, the newest one installed when nil, and returns its id.
+    /// Creates an iPhone 18 Pro simulator on a runtime, the newest one installed when nil, that starts without
+    /// `UnneededServices`, and returns its id. It is shut down, so `stoke start` boots it as it would any other.
     static func createSimulator(runtime: String?) throws -> String {
         // With no runtime named, simctl prints a note on standard error about the one it picks; the id is alone on
         // standard output.
@@ -68,12 +69,21 @@ class SimulatorSessionCase: XCTestCase {
                     + "\(reason)\ninstall the runtime in Xcode's Components settings, or name a simulator with "
                     + deviceVariable)
         }
-        return created.output.trimmingCharacters(in: .whitespacesAndNewlines)
+        let id = created.output.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            try UnneededServices.switchOff(in: id)
+        } catch {
+            deleteSimulator(id)
+            throw error
+        }
+        return id
     }
 
     static func deleteSimulator(_ id: String) {
         run("/usr/bin/xcrun", ["simctl", "shutdown", id], in: FileManager.default.temporaryDirectory)
         run("/usr/bin/xcrun", ["simctl", "delete", id], in: FileManager.default.temporaryDirectory)
+        // simctl leaves this folder behind.
+        try? FileManager.default.removeItem(at: UnneededServices.folder(of: id))
     }
 
     override class func tearDown() {
