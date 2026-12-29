@@ -53,14 +53,8 @@ class SimulatorSessionCase: XCTestCase {
         }
     }
 
-    /// The services of a simulator that render its wallpapers and its widgets, which no test looks at.
-    ///
-    /// Some minutes after its first boot a new simulator renders all of them once. On a hosted Mac with 3 CPUs the
-    /// load average then passed 500 and one edit's compile took over 160 s instead of 2 s, so `stoke wait` ran out.
-    static let previewServices = ["com.apple.PosterBoard", "com.apple.chronod"]
-
-    /// Creates an iPhone 18 Pro simulator on a runtime, the newest one installed when nil, switches its
-    /// `previewServices` off and returns its id. It is shut down, so `stoke start` boots it as it would any other.
+    /// Creates an iPhone 18 Pro simulator on a runtime, the newest one installed when nil, that starts without
+    /// `UnneededServices`, and returns its id. It is shut down, so `stoke start` boots it as it would any other.
     static func createSimulator(runtime: String?) throws -> String {
         // With no runtime named, simctl prints a note on standard error about the one it picks; the id is alone on
         // standard output.
@@ -76,14 +70,11 @@ class SimulatorSessionCase: XCTestCase {
                     + deviceVariable)
         }
         let id = created.output.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Only a booted simulator takes the change, and the change holds from its next boot on.
-        let disable = previewServices.map { ["spawn", id, "launchctl", "disable", "system/\($0)"] }
-        for step in [["boot", id]] + disable + [["shutdown", id]] {
-            let done = run("/usr/bin/xcrun", ["simctl"] + step, in: FileManager.default.temporaryDirectory)
-            guard done.status == 0 else {
-                deleteSimulator(id)
-                throw SimulatorNotCreated(description: "simctl \(step.joined(separator: " ")) failed: \(done.output)")
-            }
+        do {
+            try UnneededServices.switchOff(in: id)
+        } catch {
+            deleteSimulator(id)
+            throw error
         }
         return id
     }
@@ -91,6 +82,8 @@ class SimulatorSessionCase: XCTestCase {
     static func deleteSimulator(_ id: String) {
         run("/usr/bin/xcrun", ["simctl", "shutdown", id], in: FileManager.default.temporaryDirectory)
         run("/usr/bin/xcrun", ["simctl", "delete", id], in: FileManager.default.temporaryDirectory)
+        // simctl leaves this folder behind.
+        try? FileManager.default.removeItem(at: UnneededServices.folder(of: id))
     }
 
     override class func tearDown() {
