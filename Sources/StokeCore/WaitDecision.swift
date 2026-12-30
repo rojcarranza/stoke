@@ -23,6 +23,8 @@ public enum Unanswered: Equatable, Sendable {
     case compiling(Event)
     /// This `compiling` event's bundle is in `drop/`, and the app has not loaded it.
     case notLoaded(Event)
+    /// The watcher still compiles an earlier save, of this file or of another one, since this `compiling` event.
+    case waits(Event)
 }
 
 public enum WaitDecision {
@@ -96,24 +98,36 @@ public enum WaitDecision {
             ? .stale("\(file) changed before the app launched, so the app runs an older version of it") : .pending
     }
 
-    /// What the log and `drop/` tell of a version while `decide` answers `pending`, or nil when the watcher has not
-    /// started on it, or went on to another file or a fresh rebuild first.
+    /// What the log and `drop/` tell of a version while `wait` has no answer for it, or nil when the watcher compiles
+    /// nothing and this version has no bundle.
     ///
-    /// - Parameter dropped: the generations whose bundle is in `drop/`, read after `events`: the watcher writes no event
-    ///   when a compile ends in a bundle.
-    public static func unanswered(events: [Event], file: String, digest: String, dropped: Set<Int>) -> Unanswered? {
+    /// - Parameters:
+    ///   - digest: SHA-256 of the file as it is on disk now, or nil for a file outside the hot build, which the watcher
+    ///     never compiles.
+    ///   - dropped: the generations whose bundle is in `drop/`, read after `events`: the watcher writes no event when a
+    ///     compile ends in a bundle.
+    public static func unanswered(events: [Event], file: String, digest: String?, dropped: Set<Int>) -> Unanswered? {
         let since = events[((events.lastIndex { $0.event == "ready" } ?? -1) + 1)...]
-        guard let index = since.lastIndex(where: { $0.file == file && startsVersion($0) }) else { return nil }
-        let started = since[index]
-        let after = since[(index + 1)...]
-        guard started.event == "compiling", started.digest == digest, let generation = started.generation,
-            !after.contains(where: { $0.generation == generation && ($0.file == file || startsVersion($0)) })
+        if let index = since.lastIndex(where: { $0.file == file && startsVersion($0) }) {
+            let started = since[index]
+            // Another file may have taken this generation: before the watcher drops a bundle, it writes `compiling` for
+            // each file that it is about to try again.
+            if started.event == "compiling", started.digest == digest, let generation = started.generation,
+                dropped.contains(generation),
+                !since[(index + 1)...].contains(where: {
+                    $0.generation == generation && ($0.file == file || startsVersion($0))
+                })
+            {
+                return .notLoaded(started)
+            }
+        }
+        // The watcher does one thing at a time, so what it began last is what it does, until that has ended.
+        guard let index = since.lastIndex(where: { startsVersion($0) || isAboutRebuild($0) }) else { return nil }
+        let begun = since[index]
+        guard begun.event == "compiling", let generation = begun.generation, !dropped.contains(generation),
+            !since[(index + 1)...].contains(where: { $0.generation == generation && $0.file == begun.file })
         else { return nil }
-        if dropped.contains(generation) { return .notLoaded(started) }
-        // The watcher does one thing at a time, so it does not compile this version once it wrote about a rebuild or
-        // started on another file. That compile may be yet to come: before the watcher drops a bundle, it writes
-        // `compiling` for each file that it is about to try again, and another file may then take that generation.
-        return after.contains(where: { isAboutRebuild($0) || startsVersion($0) }) ? nil : .compiling(started)
+        return begun.file == file && begun.digest == digest ? .compiling(begun) : .waits(begun)
     }
 
     /// Why the last fresh rebuild that failed since the app last reported ready gave no new app, or nil when none did.

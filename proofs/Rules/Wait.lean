@@ -1,12 +1,15 @@
 /-!
 What `stoke wait` answers for one file, written from docs/ARCHITECTURE.md section 8. R9.lean and R10.lean prove their
-rules for it. Three more rules are proved here. The first two are parts of R1 and R3 for a log of any length:
+rules for it. Four more rules are proved here. The first two are parts of R1 and R3 for a log of any length:
 
   - `stoke wait` never exits 0 once the app that last reported ready has ended.
   - Once that app has ended and no fresh rebuild is under way, `stoke wait` answers at once: 1 or 2 when that is
     the answer to this version of the file, and 3 otherwise.
   - At its timeout, `stoke wait` says that this version of the file is still compiling exactly when the watcher began
     to compile it last, that compile has not ended and the watcher has begun nothing else.
+  - At its timeout, `stoke wait` says that this version of the file waits for a compile exactly when the watcher began
+    last to compile another version of the file or another file, that compile has not ended, and no bundle of this
+    version is waiting for the app to load it.
 
 An edit that only a rebuild brings into the app makes `wait` ask the watcher for one, and look again. Two rules are
 proved for that, for a log of any length too:
@@ -43,8 +46,10 @@ inductive Event
   /-- `wait` asks the watcher for a rebuild. -/
   | asked
   /-- The watcher starts on another file, and compiles it as this generation unless it refuses it or has nothing to
-  load. The one line about another file that matters here: the watcher does one thing at a time. -/
+  load. It matters here because the watcher does one thing at a time. -/
   | other (generation : Option Nat)
+  /-- The loader, the compiler or the linker tells how another file's generation ended. -/
+  | otherEnded (generation : Nat)
 deriving DecidableEq
 
 inductive Answer | reloaded | unchanged | compileError | rebuild | stale | pending
@@ -84,7 +89,7 @@ def Event.starts : Event → Option Version
 /-- An event after which the app may run something else than the file as built, or the watcher took the file up. A
 version left behind is neither. -/
 def Event.aboutTheFile : Event → Bool
-  | .ready _ | .building | .rebuildFailed _ | .watching | .leftBehind _ | .asked | .other _ => false
+  | .ready _ | .building | .rebuildFailed _ | .watching | .leftBehind _ | .asked | .other _ | .otherEnded _ => false
   | _ => true
 
 def Event.aboutARebuild : Event → Bool
@@ -191,23 +196,39 @@ def reply (log : List Event) (now : Now) (file : File) : Reply where
     | .unreadable => .stale
   why := whyIn now (current log)
 
-/-- What `wait` says at its timeout of a version that has no answer: the watcher still compiles it, or its bundle is in
-drop/ and the app has not loaded it. -/
-inductive Unanswered | compiling | notLoaded
+/-- What `wait` says at its timeout of a version that has no answer: the watcher still compiles it, its bundle is in
+drop/ and the app has not loaded it, or it waits for the compile of another version or file. -/
+inductive Unanswered | compiling | notLoaded | waits
 deriving DecidableEq
 
-/-- `dropped` holds the generations whose bundle is in drop/: the watcher writes no line when a compile ends in one. It
-does one thing at a time, so once it wrote about a fresh rebuild or started on another file, it does not compile this
-one. That compile is over then, or it is yet to come: before the watcher drops a bundle, it writes `compiling` for each
-file that it is about to try again. Another file may then take the generation of that line. -/
+/-- `dropped` holds the generations whose bundle is in drop/: the watcher writes no line when a compile ends in one.
+Another file may have taken the generation of this version's line: before the watcher drops a bundle, it writes
+`compiling` for each file that it is about to try again. -/
+def awaitsLoad (onDisk : Version) (since : List Event) (dropped : List Nat) : Bool :=
+  match lastStart since with
+  | some (.compiling v g, rest) => v = onDisk ∧ outcome g rest = none ∧ .other (some g) ∉ rest ∧ g ∈ dropped
+  | _ => false
+
+/-- The watcher begins a version, another file or a fresh rebuild with this line, or tells that a rebuild failed. -/
+def Event.begins (e : Event) : Bool := e.starts.isSome || e.isOther || e.aboutARebuild
+
+/-- The line the watcher last began something with, and the lines after it. -/
+def lastBegun : List Event → Option (Event × List Event)
+  | [] => none
+  | e :: rest =>
+    match lastBegun rest with
+    | some found => some found
+    | none => if e.begins then some (e, rest) else none
+
+/-- The watcher does one thing at a time, so what it began last is what it does, until that has ended. -/
 def unanswered (log : List Event) (now : Now) (dropped : List Nat) : Option Unanswered :=
-  match lastStart (current log) with
-  | some (.compiling v g, rest) =>
-    if v = now.onDisk ∧ outcome g rest = none ∧ .other (some g) ∉ rest then
-      if g ∈ dropped then some .notLoaded
-      else if rest.any (fun e => e.aboutARebuild || e.isOther) then none else some .compiling
-    else none
-  | _ => none
+  if awaitsLoad now.onDisk (current log) dropped then some .notLoaded
+  else match lastBegun (current log) with
+    | some (.compiling v g, rest) =>
+      if g ∈ dropped ∨ outcome g rest ≠ none then none
+      else if v = now.onDisk then some .compiling else some .waits
+    | some (.other (some g), rest) => if g ∈ dropped ∨ .otherEnded g ∈ rest then none else some .waits
+    | _ => none
 
 /-- The lines that tell how a compiled generation ended: from the loader, the compiler or the linker. -/
 def Event.ends (g : Nat) (e : Event) : Prop := e = .reloaded g ∨ e = .failed g ∨ e = .loadFailed g
@@ -217,6 +238,18 @@ ready, the watcher started on no other version or file and on no rebuild, the ge
 def StillCompiling (log : List Event) (v : Version) (dropped : List Nat) : Prop :=
   ∃ before g after, log = before ++ .compiling v g :: after ∧ g ∉ dropped
     ∧ ∀ e ∈ after, (∀ b, e ≠ .ready b) ∧ e.starts = none ∧ e.aboutARebuild = false ∧ e.isOther = false ∧ ¬ e.ends g
+
+/-- The same of another file. -/
+def OtherStillCompiling (log : List Event) (dropped : List Nat) : Prop :=
+  ∃ before g after, log = before ++ .other (some g) :: after ∧ g ∉ dropped
+    ∧ ∀ e ∈ after, (∀ b, e ≠ .ready b) ∧ e.starts = none ∧ e.aboutARebuild = false ∧ e.isOther = false
+      ∧ e ≠ .otherEnded g
+
+/-- The watcher compiled this version last of the file's, its bundle is in drop/, and no line since tells what became of
+it: no app reported ready, the generation has no outcome and no other file took it. -/
+def AwaitsLoad (log : List Event) (v : Version) (dropped : List Nat) : Prop :=
+  ∃ before g after, log = before ++ .compiling v g :: after ∧ g ∈ dropped
+    ∧ ∀ e ∈ after, (∀ b, e ≠ .ready b) ∧ e.starts = none ∧ e ≠ .other (some g) ∧ ¬ e.ends g
 
 theorem standing_zero {now : Now} {building : Bool} {a : Answer}
     (h : (standing now building a).exit = some 0) : now.appRuns = true := by
@@ -327,53 +360,195 @@ theorem outcome_none {g : Nat} {events : List Event} : outcome g events = none �
   | nil => simp [outcome]
   | cons e rest ih => cases e <;> simp [outcome, Event.ends, ih] <;> split <;> simp_all [Event.ends]
 
+theorem lastBegun_none {events : List Event} (nothing : lastBegun events = none) : ∀ e ∈ events, e.begins = false := by
+  induction events with
+  | nil => simp
+  | cons e rest ih => cases later : lastBegun rest <;> simp_all [lastBegun]
+
+theorem lastBegun_some {events after : List Event} {e : Event} (found : lastBegun events = some (e, after)) :
+    (∃ before, events = before ++ e :: after) ∧ ∀ other ∈ after, other.begins = false := by
+  induction events with
+  | nil => simp [lastBegun] at found
+  | cons first rest ih =>
+    cases later : lastBegun rest with
+    | some other =>
+      simp only [lastBegun, later, Option.some.injEq] at found
+      obtain ⟨⟨before, split⟩, quiet⟩ := ih (later.trans (congrArg some found))
+      exact ⟨⟨first :: before, by simp [split]⟩, quiet⟩
+    | none =>
+      simp only [lastBegun, later, Option.ite_none_right_eq_some, Option.some.injEq, Prod.mk.injEq] at found
+      obtain ⟨_, rfl, rfl⟩ := found
+      exact ⟨⟨[], rfl⟩, lastBegun_none later⟩
+
+theorem lastBegun_end (before after : List Event) (e : Event) (begins : e.begins = true)
+    (lasting : ∀ other ∈ after, other.begins = false) : lastBegun (before ++ e :: after) = some (e, after) := by
+  have quiet : lastBegun after = none := by
+    induction after with
+    | nil => rfl
+    | cons first rest ih => simp_all [lastBegun]
+  induction before with
+  | nil => simp [lastBegun, quiet, begins]
+  | cons first rest ih => simp [lastBegun, ih]
+
+theorem begins_nothing {e : Event} :
+    e.begins = false ↔ e.starts = none ∧ e.aboutARebuild = false ∧ e.isOther = false := by
+  cases e <;> simp [Event.begins, Event.starts, Event.isOther, Event.aboutARebuild]
+
+theorem current_split (log : List Event) :
+    (∃ before, log = before ++ current log) ∧ ∀ e ∈ current log, ∀ b, e ≠ .ready b := by
+  unfold current
+  cases h : sinceReady log with
+  | none => exact ⟨⟨[], rfl⟩, by simpa using sinceReady_none h⟩
+  | some found => exact sinceReady_some h
+
+theorem current_end (before after : List Event) (noReady : ∀ e ∈ after, ∀ b, e ≠ .ready b) :
+    ∃ first, current (before ++ after) = first ++ after := by
+  unfold current
+  rw [sinceReady_end _ _ noReady]
+  cases sinceReady before <;> simp
+
+/-- What the spec finds is there: the last thing the watcher began, for any log. -/
+theorem begun_last (log : List Event) (e : Event) (after : List Event) (begins : e.begins = true) :
+    lastBegun (current log) = some (e, after)
+      ↔ (∃ before, log = before ++ e :: after) ∧ ∀ other ∈ after, (∀ b, other ≠ .ready b) ∧ other.begins = false := by
+  constructor
+  · intro found
+    obtain ⟨⟨between, split⟩, quiet⟩ := lastBegun_some found
+    obtain ⟨⟨first, whole⟩, noReady⟩ := current_split log
+    exact ⟨⟨first ++ between, by rw [whole, split]; simp⟩,
+      fun other inside => ⟨noReady other (by simp [split, inside]), quiet other inside⟩⟩
+  · rintro ⟨⟨before, rfl⟩, quiet⟩
+    obtain ⟨first, split⟩ := current_end before (e :: after) (by
+      intro other inside b same
+      rcases List.mem_cons.mp inside with rfl | inside
+      · simp [same, Event.begins, Event.starts, Event.isOther, Event.aboutARebuild] at begins
+      · exact (quiet other inside).1 b same)
+    rw [split]
+    exact lastBegun_end _ _ _ begins fun other inside => (quiet other inside).2
+
+theorem compiling_last {log : List Event} {v : Version} {dropped : List Nat} :
+    StillCompiling log v dropped
+      ↔ ∃ g after, lastBegun (current log) = some (.compiling v g, after) ∧ g ∉ dropped ∧ outcome g after = none := by
+  constructor
+  · rintro ⟨before, g, after, split, absent, quiet⟩
+    exact ⟨g, after, (begun_last _ _ _ rfl).mpr ⟨⟨before, split⟩, fun e inside => ⟨(quiet e inside).1,
+      begins_nothing.mpr ⟨(quiet e inside).2.1, (quiet e inside).2.2.1, (quiet e inside).2.2.2.1⟩⟩⟩, absent,
+      outcome_none.mpr fun e inside => (quiet e inside).2.2.2.2⟩
+  · rintro ⟨g, after, found, absent, noEnd⟩
+    obtain ⟨⟨before, split⟩, quiet⟩ := (begun_last _ _ _ rfl).mp found
+    refine ⟨before, g, after, split, absent, fun e inside => ?_⟩
+    obtain ⟨starts, rebuild, other⟩ := begins_nothing.mp (quiet e inside).2
+    exact ⟨(quiet e inside).1, starts, rebuild, other, outcome_none.mp noEnd e inside⟩
+
+theorem other_compiling_last {log : List Event} {dropped : List Nat} :
+    OtherStillCompiling log dropped
+      ↔ ∃ g after, lastBegun (current log) = some (.other (some g), after) ∧ g ∉ dropped ∧ .otherEnded g ∉ after := by
+  constructor
+  · rintro ⟨before, g, after, split, absent, quiet⟩
+    exact ⟨g, after, (begun_last _ _ _ rfl).mpr ⟨⟨before, split⟩, fun e inside => ⟨(quiet e inside).1,
+      begins_nothing.mpr ⟨(quiet e inside).2.1, (quiet e inside).2.2.1, (quiet e inside).2.2.2.1⟩⟩⟩, absent,
+      fun inside => (quiet _ inside).2.2.2.2 rfl⟩
+  · rintro ⟨g, after, found, absent, noEnd⟩
+    obtain ⟨⟨before, split⟩, quiet⟩ := (begun_last _ _ _ rfl).mp found
+    refine ⟨before, g, after, split, absent, fun e inside => ?_⟩
+    obtain ⟨starts, rebuild, other⟩ := begins_nothing.mp (quiet e inside).2
+    exact ⟨(quiet e inside).1, starts, rebuild, other, fun same => noEnd (same ▸ inside)⟩
+
+theorem awaitsLoad_iff (log : List Event) (v : Version) (dropped : List Nat) :
+    awaitsLoad v (current log) dropped = true ↔ AwaitsLoad log v dropped := by
+  constructor
+  · intro awaits
+    unfold awaitsLoad at awaits
+    split at awaits
+    case h_2 => simp at awaits
+    case h_1 w g rest found =>
+      simp only [decide_eq_true_eq] at awaits
+      obtain ⟨rfl, noEnd, notTaken, inDrop⟩ := awaits
+      obtain ⟨⟨between, split⟩, quiet⟩ := lastStart_some found
+      obtain ⟨⟨first, whole⟩, noReady⟩ := current_split log
+      exact ⟨first ++ between, g, rest, by rw [whole, split]; simp, inDrop, fun e inside =>
+        ⟨noReady e (by simp [split, inside]), quiet e inside, fun same => notTaken (same ▸ inside),
+          outcome_none.mp noEnd e inside⟩⟩
+  · rintro ⟨before, g, after, rfl, inDrop, quiet⟩
+    obtain ⟨first, split⟩ := current_end before (.compiling v g :: after) (by
+      intro e inside
+      rcases List.mem_cons.mp inside with rfl | inside
+      · simp
+      · exact (quiet e inside).1)
+    have found := lastStart_end first after (.compiling v g) rfl fun e inside => (quiet e inside).2.1
+    have noEnd : outcome g after = none := outcome_none.mpr fun e inside => (quiet e inside).2.2.2
+    have notTaken : .other (some g) ∉ after := fun inside => (quiet _ inside).2.2.1 rfl
+    simp [awaitsLoad, split, found, noEnd, notTaken, inDrop]
+
+/-- A version whose compile goes on has no bundle that waits for the app. -/
+theorem compiling_awaits_no_load {log : List Event} {v : Version} {dropped : List Nat}
+    (compiling : StillCompiling log v dropped) : awaitsLoad v (current log) dropped = false := by
+  obtain ⟨before, g, after, rfl, absent, quiet⟩ := compiling
+  obtain ⟨first, split⟩ := current_end before (.compiling v g :: after) (by
+    intro e inside
+    rcases List.mem_cons.mp inside with rfl | inside
+    · simp
+    · exact (quiet e inside).1)
+  have found := lastStart_end first after (.compiling v g) rfl fun e inside => (quiet e inside).2.1
+  simp [awaitsLoad, split, found, absent]
+
 theorem still_compiling_is_said_exactly_while_it_compiles (log : List Event) (now : Now) (dropped : List Nat) :
     unanswered log now dropped = some .compiling ↔ StillCompiling log now.onDisk dropped := by
   constructor
   · intro said
     unfold unanswered at said
     split at said
-    case h_2 => simp at said
-    case h_1 v g rest found =>
-      split at said
-      case isFalse => simp at said
-      case isTrue same =>
+    · simp at said
+    · split at said
+      case h_1 v g rest found =>
         split at said
-        case isTrue => simp at said
-        case isFalse absent =>
+        · simp at said
+        · rename_i goesOn
+          simp only [not_or, Decidable.not_not] at goesOn
           split at said
-          case isTrue => simp at said
-          case isFalse nothingElse =>
-            obtain ⟨⟨between, split⟩, quiet⟩ := lastStart_some found
-            obtain ⟨⟨first, whole⟩, noReady⟩ : (∃ before, log = before ++ current log)
-                ∧ ∀ e ∈ current log, ∀ b, e ≠ .ready b := by
-              unfold current
-              cases h : sinceReady log with
-              | none => exact ⟨⟨[], rfl⟩, by simpa using sinceReady_none h⟩
-              | some found => exact sinceReady_some h
-            refine ⟨first ++ between, g, rest, by rw [← same.1, whole, split]; simp, absent, fun e inside => ?_⟩
-            simp at nothingElse
-            obtain ⟨noRebuild, notOther⟩ := nothingElse e inside
-            exact ⟨noReady e (by simp [split, inside]), quiet e inside, noRebuild, notOther,
-              outcome_none.mp same.2.1 e inside⟩
-  · rintro ⟨before, g, after, rfl, absent, quiet⟩
-    have noReady : ∀ e ∈ Event.compiling now.onDisk g :: after, ∀ b, e ≠ .ready b := by
-      intro e inside
-      rcases List.mem_cons.mp inside with rfl | inside
-      · simp
-      · exact (quiet e inside).1
-    have started (before : List Event) := lastStart_end before after (.compiling now.onDisk g) rfl
-      fun e inside => (quiet e inside).2.1
-    have found : lastStart (current (before ++ .compiling now.onDisk g :: after))
-        = some (.compiling now.onDisk g, after) := by
-      unfold current
-      rw [sinceReady_end _ _ noReady]
-      cases sinceReady before <;> simp [started]
-    have none : outcome g after = none := outcome_none.mpr fun e inside => (quiet e inside).2.2.2.2
-    have nothingElse : after.any (fun e => e.aboutARebuild || e.isOther) = false :=
-      List.any_eq_false.mpr fun e inside => by simp [(quiet e inside).2.2.1, (quiet e inside).2.2.2.1]
-    have own : .other (some g) ∉ after := fun inside => by simpa [Event.isOther] using (quiet _ inside).2.2.2.1
-    simp [unanswered, found, none, absent, nothingElse, own]
+          · rename_i same
+            exact compiling_last.mpr ⟨g, rest, same ▸ found, goesOn.1, goesOn.2⟩
+          · simp at said
+      case h_2 => split at said <;> simp at said
+      case h_3 => simp at said
+  · intro compiling
+    obtain ⟨g, after, found, absent, noEnd⟩ := compiling_last.mp compiling
+    simp [unanswered, compiling_awaits_no_load compiling, found, absent, noEnd]
+
+theorem waiting_is_said_exactly_while_another_compile_goes_on (log : List Event) (now : Now) (dropped : List Nat) :
+    unanswered log now dropped = some .waits
+      ↔ ¬ AwaitsLoad log now.onDisk dropped
+        ∧ (OtherStillCompiling log dropped ∨ ∃ v, v ≠ now.onDisk ∧ StillCompiling log v dropped) := by
+  rw [← awaitsLoad_iff]
+  constructor
+  · intro said
+    unfold unanswered at said
+    split at said
+    · simp at said
+    · rename_i noLoad
+      refine ⟨noLoad, ?_⟩
+      split at said
+      case h_1 v g rest found =>
+        split at said
+        · simp at said
+        · rename_i goesOn
+          simp only [not_or, Decidable.not_not] at goesOn
+          split at said
+          · simp at said
+          · rename_i older
+            exact .inr ⟨v, older, compiling_last.mpr ⟨g, rest, found, goesOn.1, goesOn.2⟩⟩
+      case h_2 g rest found =>
+        split at said
+        · simp at said
+        · rename_i goesOn
+          simp only [not_or] at goesOn
+          exact .inl (other_compiling_last.mpr ⟨g, rest, found, goesOn.1, goesOn.2⟩)
+      case h_3 => simp at said
+  · rintro ⟨noLoad, other | ⟨v, older, compiling⟩⟩
+    · obtain ⟨g, after, found, absent, noEnd⟩ := other_compiling_last.mp other
+      simp [unanswered, noLoad, found, absent, noEnd]
+    · obtain ⟨g, after, found, absent, noEnd⟩ := compiling_last.mp compiling
+      simp [unanswered, noLoad, found, absent, noEnd, older]
 
 /-- The rules are not met by never answering 0: a file nobody edited answers 0 while the app runs. -/
 example : (waitAnswer [.ready true, .watching] ⟨.built, true, true⟩).exit = some 0 := by decide
@@ -492,6 +667,7 @@ def Event.word : Event → String
   | .asked => "rebuild-asked"
   | .other none => "other"
   | .other (some g) => s!"other-{g}"
+  | .otherEnded g => s!"other-reloaded-{g}"
 
 def Version.read : String → Except String Version
   | "built" => .ok .built
@@ -518,6 +694,8 @@ def Event.read (place : Nat) (word : String) : Except String Event :=
   | ["load", "failed", g] => return .loadFailed (← readNumber g)
   | ["other"] => .ok (.other none)
   | ["other", g] => return .other (some (← readNumber g))
+  | ["other", "reloaded", g] | ["other", "failed", g] | ["other", "load", "failed", g] =>
+    return .otherEnded (← readNumber g)
   | _ => .error s!"{word} is no event"
 
 def readLog (place : Nat) : List String → Except String (List Event)
@@ -543,6 +721,7 @@ def Reply.words (r : Reply) : String :=
 def Unanswered.words : Unanswered → String
   | .compiling => ", still compiling"
   | .notLoaded => ", compiled and not loaded"
+  | .waits => ", waits for a compile"
 
 /-- What the spec answers to one case. When the file was last saved plays no part in the answer. `dropped-1` is a bundle
 in drop/ and no line of the log. -/

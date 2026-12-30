@@ -22,6 +22,7 @@ Release notes for each version are also on the [releases page](https://github.co
   It used to answer exit 0, also for a file that no longer compiled.
 - `stoke wait` exits 3 once the app has ended, also for a file nobody edited or one it had already answered, instead of 0.
 - When `stoke wait` reaches its timeout, it says so when the edit is still compiling, and since when, or when it compiled and the app has not loaded it yet.
+  For an edit that waits for the compile of an earlier save, of the same file or of another one, it names that compile and says since when it runs.
   It used to say that nothing came back, as for an edit that stoke missed.
   The exit code stays 3.
 - After `stoke relaunch`, `stoke wait` answers exit 3 at once for an edit made before it, also when the file was saved again without a change.

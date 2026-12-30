@@ -489,14 +489,17 @@ It is 3 too when the rebuild built and its app did not come up: `state.json` the
 Under every answer `wait` then prints `fresh rebuild failed:` with the reason, such as the compile errors, until an app reports `ready` again.
 That includes the 2 for a file that is not part of the hot build, such as an added file that stopped the rebuild itself, the 3 for a file that cannot be read, and the answers while the next load tries the rebuild again.
 
-**Rule: at its timeout `wait` says that an edit is still compiling exactly while that compile goes on.**
+**Rule: at its timeout `wait` says that an edit is still compiling, or waits for another compile, exactly while that compile goes on.**
 The exit code is 3 whatever became of the edit, and the words after `no answer:` say which of these holds:
 
 - the watcher still compiles this version: `is still compiling: its compile began N s ago and goes on`, with the hint to run `wait` again;
 - its bundle is in `drop/` and the app has not loaded it: `compiled as generation N, and the app has not loaded it yet`;
-- anything else, such as an edit the watcher has not started on because it still compiles another one: `nothing came back`.
+- the watcher still compiles an earlier save: `waits for the compile of` that file, or of `its earlier save`, `which began N s ago and goes on`, with the hint to run `wait` again;
+- anything else, such as an edit that waits for a fresh rebuild: `nothing came back`.
 
 The watcher does one thing at a time, so its compile of a version is over, or yet to come, once it has started on another file or a fresh rebuild.
+So the log also tells a busy watcher from one that has not seen a save yet: while a compile goes on, the watcher takes up no other version, and once that has ended it looks at every file within a moment.
+An edit whose rebuild `wait` asked for waits for that compile too.
 An edit about to be tried again (section 7) counts as compiling from the event that says so until the watcher starts on something else.
 
 **events.jsonl.**
@@ -701,7 +704,7 @@ Apps never copy them.
   - `wait` when the fresh rebuild did not build, when its app ended at launch and when its watcher stopped
   - `wait` on every case of the tables its written spec prints (below), for its answer and for when it asks for a rebuild
   - which rebuild a `wait` reports, and which lines of a failed build are compile errors
-  - what `wait` says at its timeout of an edit whose compile took 114 s
+  - what `wait` says at its timeout of an edit whose compile took 114 s, and of one saved during that compile
   - whether the app runs, for one that ended a moment ago and for a later program with its process number
   - the watcher's lock: a look halfway through a watcher's start, a watcher's start halfway through a look, and a second watcher
   - `totals` on the history the test app's sessions wrote
@@ -730,10 +733,11 @@ Apps never copy them.
   A simulator named with `STOKE_E2E_DEVICE` keeps its services.
 - A second simulator end to end (`Tests/E2E/SecondSimulatorTests.swift`): after a `start` there, an edit answers 0 only once the app on it loaded the edit, the screen shows the edit and no other app loads it
 - A written spec of what `wait` answers, `proofs/Rules/Wait.lean`, in Lean 4.
-  R9 and R10 below are proved for it, and in the file itself three more rules, for every event log:
+  R9 and R10 below are proved for it, and in the file itself four more rules, for every event log:
   - `wait` never exits 0 once the app that last reported `ready` has ended
   - unless a fresh rebuild is under way, `wait` then answers at once, with 1 or 2 when that is the file's answer and 3 otherwise
   - at its timeout, `wait` says that a version is still compiling exactly while the watcher compiles it (section 8)
+  - at its timeout, `wait` says that a version waits for a compile exactly while the watcher compiles another version or file, unless the app has yet to load this version's bundle
 
   And two for a `wait` whose edit needs a rebuild:
   - it holds only while the watcher runs, and a rebuild is under way or is one that the watcher takes up next
@@ -807,10 +811,10 @@ Apps never copy them.
   - R9 and R10: `proofs/Rules/R9.lean` and `proofs/Rules/R10.lean` prove them for the spec of `wait` above, for every event log.
     `proofs/cases/R9.txt` and `R10.txt` list logs with what `wait` finds beside them, and the spec and `stoke wait` must answer each one alike, with what `wait` says at its timeout.
     The script writes most of these logs itself.
-    In the others stoke's own watcher loads or refuses an edit, is held up in its compile or tries it again later, or its fresh rebuild fails, and the log it writes must be the one in the list.
+    In the others stoke's own watcher loads or refuses an edit, is held up in its compile or in an earlier one, or tries it again later, or its fresh rebuild fails, and the log it writes must be the one in the list.
     That rebuild fails while it copies the kept build, builds, puts the kept build back, installs or launches, or because the watcher is killed, and once the next load tries it again.
     R10 is about waiting for the answer: after an exit 0, `wait --check` also waits up to 30 s for the screen's tree, which that proof leaves out.
-- `scripts/check-wait-proof.sh` checks the proof in `docs/proofs`, the five rules proved in `Wait.lean` itself and the tables.
+- `scripts/check-wait-proof.sh` checks the proof in `docs/proofs`, the six rules proved in `Wait.lean` itself and the tables.
   Run it after a change to `WaitDecision.swift`, `KeptBuild.swift`, `docs/proofs` or `proofs/Rules/Wait.lean`.
 - A build check, `scripts/check-normal-builds.sh`: normal Debug and Release builds of the test app carry none of the hot flags, the loader or the hook.
 - The screen tree end to end (`Tests/E2E/ScreenTreeTests.swift`), on the screens in `TestApp/StokeTestApp/LayoutScreens.swift`:

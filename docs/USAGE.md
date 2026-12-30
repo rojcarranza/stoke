@@ -47,7 +47,7 @@ rebuilt: the app runs /path/to/StokeTestApp/CatalogView.swift after a rebuild an
 A session has one app: `start` on another simulator ends the app on the earlier one.
 Words after `--` go to the app as launch arguments, such as `stoke start -- -screen catalog`.
 `wait` stops after 120 s, or after `--timeout <seconds>`, and exits 3.
-When its answer is then `still compiling`, the edit is on its way, as on a busy Mac: run `stoke wait` again, with no new save.
+When its answer is then `still compiling`, or that the file `waits for the compile of` an earlier save, the edit is on its way, as on a busy Mac: run `stoke wait` again, with no new save.
 `stoke relaunch` starts the same build again with no loaded edits.
 After 50 loads stoke rebuilds and relaunches the app by itself.
 When that fails, `wait` prints `fresh rebuild failed:` and the reason under its answer, whatever the exit code: fix it, then do what the hint says.
