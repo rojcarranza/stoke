@@ -10,9 +10,10 @@ A case is `<how> <file> <app> <watcher> <saved> | <events>`, in the words that p
   watcher  watcher-runs or watcher-stopped
   saved    saved-before or saved-after: before or after the watcher had read the files, whether or not that save
            changed the text. The answer must not depend on it. A file that is gone counts as saved-before
-  events   the lines of events.jsonl about the session or this file, a generation as a number. other-1 is
-           the watcher starting to compile another file as generation 1, other that it had nothing to compile there.
-           dropped-1 is no line: it says that generation 1, which has no answer in the log, has its bundle in drop/"""
+  events   the lines of events.jsonl about the session, this file or another one, a generation as a number. other-1 is
+           the watcher starting to compile another file as generation 1, other that it had nothing to compile there,
+           and other-reloaded-1, other-failed-1 or other-load-failed-1 what became of it. dropped-1 is no line: it says
+           that generation 1, which has no answer in the log, has its bundle in drop/"""
 
 import fcntl
 import json
@@ -45,8 +46,10 @@ def write_log(session, words, pid):
         elif word == "rebuild-failed":
             event |= {"event": word, "reason": f"reason {place}"}
         elif name == "other":
+            ended = {"reloaded": "reloaded", "failed": "failed", "load": "rebuild"}
             event |= {"file": f"{session.folder}/Badge.swift", "digest": digest(b"")}
-            event |= {"event": "compiling", "generation": int(rest[0])} if rest else {"event": "unchanged"}
+            event |= {"event": ended.get(rest[0], "compiling"), "generation": int(rest[-1])} if rest else {
+                "event": "unchanged"}
         else:
             event["file"] = path
             if name in ["compiling", "unchanged", "refused", "left_behind"]:
@@ -75,9 +78,10 @@ def read_log(session, path, versions):
     for event in session.events():
         name, version, number = event["event"], versions.get(event.get("digest")), event.get("generation")
         if event.get("file") not in [None, path]:
-            if name != "compiling" and (name not in ["unchanged", "rebuild"] or number is not None):
+            if name == "left-behind":
                 continue
-            name = f"other-{number}" if name == "compiling" else "other"
+            ended = {"compiling": "", "reloaded": "reloaded-", "failed": "failed-", "rebuild": "load-failed-"}
+            name = "other" if number is None else f"other-{ended[name]}{number}"
         elif name == "ready":
             name = "ready" if event["sourceId"] == build else "ready-other-build"
         elif name == "rebuild" and number is None:
@@ -90,23 +94,29 @@ def read_log(session, path, versions):
             name = f"{'load-failed' if name == 'rebuild' else name}-{number}"
         words.append(name)
         reasons.append(event.get("reason"))
-    answered = {word.split("-")[-1] for word in words if not word.startswith("compiling-")}
-    for number in [word.split("-")[-1] for word in words if word.startswith("compiling-")]:
-        if number not in answered and os.path.exists(f"{session.drop}/gen-{number}.bundle"):
+    # The last word with each number: after a compile that failed, the next one takes its number.
+    last = {word.split("-")[-1]: word for word in words}
+    for number, word in last.items():
+        if re.fullmatch(r"compiling-.*|other-\d+", word) and os.path.exists(f"{session.drop}/gen-{number}.bundle"):
             words.append(f"dropped-{number}")
     return words, reasons
 
 
 def at_the_timeout(session, path, said, asked):
-    """What `wait` says of a version with no answer. The seconds it names are those since the compile began."""
+    """What `wait` says of a version with no answer. The compile it names is the one the log began last, and the seconds
+    are those since then."""
     if "has not loaded it yet" in said:
         return ", compiled and not loaded"
-    named = re.search(r"is still compiling: its compile began (\d+) s ago", said)
-    if not named:
+    own = re.search(r"is still compiling: its compile began (\d+) s ago", said)
+    earlier = re.search(r"waits for the compile of (.+), which began (\d+) s ago", said)
+    if not own and not earlier:
         return ""
-    began = [e["t"] for e in session.events() if e["event"] == "compiling" and e["file"] == path][-1]
-    least, most = (max(0, int(moment - began)) for moment in [asked, time.time()])
-    return ", still compiling" if least <= int(named[1]) <= most else f", still compiling for {named[1]} s"
+    began = [event for event in session.events() if event["event"] == "compiling"][-1]
+    file, seconds = (path, own[1]) if own else (earlier[1].replace("its earlier save", path), earlier[2])
+    least, most = (max(0, int(moment - began["t"])) for moment in [asked, time.time()])
+    if file != began["file"] or not least <= int(seconds) <= most:
+        return f", names the compile of {file} for {seconds} s"
+    return ", still compiling" if own else ", waits for a compile"
 
 
 def answer(session, path, reasons):
@@ -132,6 +142,9 @@ def answer(session, path, reasons):
 TRACES = {
     "loads": {}, "refused": {}, "same-code": {}, "left-behind": {},
     "still-compiles": {"compile": "while :; do sleep 1; done"},
+    # The edit is saved while the compile of an earlier save, of this file or of another one, goes on.
+    "saved-again": {"compile": "while :; do sleep 1; done"},
+    "saved-behind": {"compile": "while :; do sleep 1; done"},
     "does-not-compile": {"compile": "echo 'Card.swift:2:27: error: no such thing'; exit 1"},
     # The edit adds an import and does not compile, so it is tried again once another file's edit compiles. By then a
     # third file is saved, and its compile comes first and never ends.
@@ -147,8 +160,8 @@ TRACES = {
     "tries-again": {"build": '[ -f "$0.failed" ] || { : > "$0.failed"; exit 65; }; while :; do sleep 1; done'},
 }
 TAKEN_UP = {
-    "loads": "compiling", "still-compiles": "compiling", "refused": "rebuild", "same-code": "unchanged",
-    "does-not-compile": "failed", "tried-later": "failed"}
+    "loads": "compiling", "still-compiles": "compiling", "saved-again": "compiling", "saved-behind": "compiling",
+    "refused": "rebuild", "same-code": "unchanged", "does-not-compile": "failed", "tried-later": "failed"}
 REBUILDS = [
     "build-fails", "install-fails", "launch-fails", "copy-fails", "restore-fails", "watcher-killed", "tries-again"]
 EDITS = {
@@ -165,6 +178,8 @@ def trace(folder, how, file, app, watcher, saved):
     outside = session.write("Outside.swift", "struct Outside {}\n")
     unedited = f"{folder}/Badge.swift"
     path = {"built": unedited, "unreadable": unedited, "edited": f"{folder}/Card.swift", "outside": outside}[file]
+    if how == "saved-again":
+        path = f"{folder}/Card.swift"
     edited = EDITS.get(how, TEXTS["edited"])
     versions = {digest(edited.encode()): "edited", **{digest(text.encode()): "built" for text in built.values()}}
     try:
@@ -182,6 +197,9 @@ def trace(folder, how, file, app, watcher, saved):
                 session.until("the watcher to go on", lambda: session.last("compiling"))
         else:
             session.watch()
+            if how == "saved-behind":
+                session.write("Badge.swift", built["Badge.swift"].replace('"Badge"', '"Edited"'))
+                session.until("its compile", lambda: session.last("compiling"))
             session.write("Card.swift", edited)
         if how in REBUILDS:
             session.load(50)
@@ -197,6 +215,8 @@ def trace(folder, how, file, app, watcher, saved):
                 session.until("the next rebuild", lambda: session.events()[-1]["event"] == "building")
         elif how != "left-behind":
             session.until("the watcher to take the edit up", lambda: session.last(TAKEN_UP[how]))
+            if how == "saved-again":
+                session.write("Card.swift", built["Card.swift"])
             if how == "loads":
                 session.until("the bundle", lambda: os.path.exists(f"{session.drop}/gen-1.bundle"))
             if how == "tried-later":

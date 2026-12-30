@@ -265,19 +265,18 @@ enum Commands {
             ? "the rebuild goes on without this command: run stoke wait again"
             : "read \(context.paths.events) and \(context.paths.watcherLog), or run stoke start"
         let dropped = try? FileManager.default.contentsOfDirectory(atPath: context.paths.drop)
-        let unanswered = dropped.flatMap { names in
-            digest.flatMap {
-                WaitDecision.unanswered(events: events, file: file, digest: $0, dropped: droppedGenerations(names))
-            }
+        let unanswered = dropped.flatMap {
+            WaitDecision.unanswered(events: events, file: file, digest: digest, dropped: droppedGenerations($0))
         }
+        // The clock may have been set back since the compile began.
+        func ago(_ event: Event) -> String { "\(max(0, Int(now() - event.t))) s ago and goes on" }
+        let noNewSave = "run stoke wait again; the file needs no new save"
         switch unanswered {
         case .compiling(let event):
-            // The clock may have been set back since the compile began.
-            let seconds = max(0, Int(now() - event.t))
-            return (
-                "no answer: \(file) is still compiling: its compile began \(seconds) s ago and goes on",
-                "run stoke wait again; the file needs no new save"
-            )
+            return ("no answer: \(file) is still compiling: its compile began \(ago(event))", noNewSave)
+        case .waits(let event):
+            let earlier = event.file == file ? "its earlier save" : event.file ?? "another file"
+            return ("no answer: \(file) waits for the compile of \(earlier), which began \(ago(event))", noNewSave)
         case .notLoaded(let event):
             return (
                 "no answer: \(file) compiled as generation \(event.generation ?? 0), and the app has not loaded it yet",

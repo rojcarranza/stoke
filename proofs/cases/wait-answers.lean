@@ -45,3 +45,4 @@ def main (arguments : List String) : IO Unit := do
 #print axioms exit_zero_only_while_the_app_runs
 #print axioms an_ended_app_is_answered_at_once
 #print axioms still_compiling_is_said_exactly_while_it_compiles
+#print axioms waiting_is_said_exactly_while_another_compile_goes_on

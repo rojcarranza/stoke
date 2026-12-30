@@ -5,14 +5,17 @@ still-compiles edited app-runs watcher-runs saved-after | ready watching compili
 still-compiles built app-runs watcher-runs saved-before | ready watching other-1
 still-compiles edited app-ended watcher-runs saved-after | ready watching compiling-edited-1
 still-compiles edited app-runs watcher-stopped saved-after | ready watching compiling-edited-1
-loads built app-runs watcher-runs saved-before | ready watching other-1
-loads outside app-runs watcher-runs saved-before | ready watching other-1
+saved-again built app-runs watcher-runs saved-after | ready watching compiling-edited-1
+saved-behind edited app-runs watcher-runs saved-after | ready watching other-1
+saved-behind edited app-runs watcher-stopped saved-after | ready watching other-1
+loads built app-runs watcher-runs saved-before | ready watching other-1 dropped-1
+loads outside app-runs watcher-runs saved-before | ready watching other-1 dropped-1
 refused edited app-runs watcher-runs saved-after | ready watching refused-edited
 refused edited app-ended watcher-stopped saved-after | ready watching refused-edited
 same-code edited app-runs watcher-runs saved-after | ready watching unchanged-edited
 does-not-compile edited app-runs watcher-runs saved-after | ready watching compiling-edited-1 failed-1
 does-not-compile edited app-ended watcher-runs saved-after | ready watching compiling-edited-1 failed-1
-tried-later edited app-runs watcher-runs saved-after | ready watching compiling-edited-1 failed-1 other-1 compiling-edited-2 other-2
+tried-later edited app-runs watcher-runs saved-after | ready watching compiling-edited-1 failed-1 other-1 compiling-edited-2 other-2 dropped-1
 left-behind edited app-runs watcher-runs saved-before | ready left-behind-edited watching
 left-behind edited app-runs watcher-runs saved-after | ready left-behind-edited watching other-1
 left-behind built app-runs watcher-stopped saved-before | ready watching
@@ -382,3 +385,44 @@ written edited app-runs watcher-runs saved-after | ready watching compiling-edit
 written edited app-runs watcher-runs saved-after | ready watching other-1 compiling-edited-2
 written edited app-runs watcher-runs saved-after | ready watching compiling-edited-1 failed-1 other-50 compiling-edited-51 building
 written edited app-runs watcher-runs saved-after | ready watching compiling-edited-1 rebuild-asked
+written built app-runs watcher-runs saved-after | ready watching other-1
+written edited app-runs watcher-runs saved-after | ready watching other-1
+written built app-runs watcher-runs saved-after | ready watching other-1 dropped-1
+written edited app-runs watcher-runs saved-after | ready watching other-1 dropped-1
+written built app-runs watcher-runs saved-after | ready watching other-1 other-reloaded-1
+written edited app-runs watcher-runs saved-after | ready watching other-1 other-reloaded-1
+written built app-runs watcher-runs saved-after | ready watching other-1 other-failed-1
+written edited app-runs watcher-runs saved-after | ready watching other-1 other-failed-1
+written built app-runs watcher-runs saved-after | ready watching other-1 other-load-failed-1
+written edited app-runs watcher-runs saved-after | ready watching other-1 other-load-failed-1
+written built app-runs watcher-runs saved-after | ready watching other-1 other-failed-1 other-1
+written edited app-runs watcher-runs saved-after | ready watching other-1 other-failed-1 other-1
+written built app-runs watcher-runs saved-after | ready watching other
+written edited app-runs watcher-runs saved-after | ready watching other
+written built app-runs watcher-runs saved-after | ready watching other-1 rebuild-asked
+written edited app-runs watcher-runs saved-after | ready watching other-1 rebuild-asked
+written built app-runs watcher-runs saved-after | ready watching other-1 dropped-1 compiling-edited-2 other-reloaded-1
+written edited app-runs watcher-runs saved-after | ready watching other-1 dropped-1 compiling-edited-2 other-reloaded-1
+written built app-runs watcher-runs saved-after | ready watching compiling-edited-1 other-2 reloaded-1
+written edited app-runs watcher-runs saved-after | ready watching compiling-edited-1 other-2 reloaded-1
+written built app-runs watcher-runs saved-after | ready watching compiling-edited-1 dropped-1 other-2
+written built app-runs watcher-runs saved-after | ready watching compiling-edited-1 dropped-1 other-2 dropped-2
+written edited app-runs watcher-runs saved-after | ready watching compiling-edited-1 dropped-1 other-2 dropped-2
+written built app-runs watcher-runs saved-after | ready watching compiling-edited-1 reloaded-1 other-2
+written edited app-runs watcher-runs saved-after | ready watching compiling-edited-1 reloaded-1 other-2
+written built app-runs watcher-runs saved-after | ready watching compiling-edited-1 failed-1 other-1
+written edited app-runs watcher-runs saved-after | ready watching compiling-edited-1 failed-1 other-1
+written built app-runs watcher-runs saved-after | ready watching compiling-edited-1 failed-1 other-1 dropped-1
+written edited app-runs watcher-runs saved-after | ready watching compiling-edited-1 failed-1 other-1 dropped-1
+written built app-runs watcher-runs saved-after | ready watching refused-edited other-1
+written edited app-runs watcher-runs saved-after | ready watching refused-edited other-1
+written built app-runs watcher-runs saved-after | ready watching unchanged-edited other-1
+written edited app-runs watcher-runs saved-after | ready watching unchanged-edited other-1
+written built app-runs watcher-runs saved-after | ready watching other-50 building
+written edited app-runs watcher-runs saved-after | ready watching other-50 building
+written built app-runs watcher-runs saved-after | ready watching other-50 building rebuild-failed
+written edited app-runs watcher-runs saved-after | ready watching other-50 building rebuild-failed
+written built app-runs watcher-runs saved-after | ready watching building rebuild-failed other-51
+written edited app-runs watcher-runs saved-after | ready watching building rebuild-failed other-51
+written built app-runs watcher-runs saved-after | ready watching other-1 ready watching
+written edited app-runs watcher-runs saved-after | ready watching other-1 ready watching
